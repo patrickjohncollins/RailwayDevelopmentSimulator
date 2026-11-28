@@ -22,7 +22,7 @@ In scope:
 Out of scope for phase 1:
 - accounts, a server, published proposals, votes (phase 2);
 - regions other than Colorado (the data build supports them, but we ship one);
-- real elevation and population grids (DATA-006, DATA-007). Phase 1 keeps the prototype's terrain index for Colorado and uses OSM town populations;
+- a real population grid (DATA-007). Phase 1 uses OSM town populations. Elevation (DATA-006) is in scope through WEB-017 to WEB-020;
 - mobile app wrappers.
 
 ## Requirements
@@ -129,8 +129,29 @@ A user SHALL be able to shape a line's path without adding a station, using the 
 - bend points SHALL be kept in saved proposals, share codes and `#p=` links, and links without them SHALL keep working;
 - every bend point edit SHALL be covered by undo and redo.
 
+### WEB-017 Hillshade and 3D terrain
+Status: Accepted · Verification: manual
+
+When the region has terrain tiles (DATA-013), the map SHALL show hillshade from them under the railways at every zoom, and a "3D" control SHALL turn on MapLibre terrain from the same tiles with an exaggeration of 1.5 (placeholder) and allow tilting up to 60°. Turning 3D off SHALL return the map to flat and north-up. Drag rotation SHALL stay locked in both modes; on touch screens two-finger drag SHALL tilt only while 3D is on. The terrain credit of DATA-014 SHALL be shown while terrain is drawn. A region without terrain tiles SHALL show no hillshade and no 3D control.
+
+### WEB-018 Drawing while tilted
+Status: Accepted · Verification: manual
+
+Drawing and editing (WEB-007, WEB-012, WEB-016) SHALL work in 3D up to 45° of tilt, snapping by screen distance as on a flat map. Above 45° a click SHALL NOT add a station or bend point, and the app SHALL show a hint to tilt the map down to draw.
+
+### WEB-019 Tunnels, viaducts and grades on the map
+Status: Accepted · Verification: manual
+
+When SIM-022 applies, each proposal segment SHALL be drawn as its runs: tunnels dashed and faded, viaducts with a dark casing, and surface track in the line's colour. OSM railways tagged `tunnel=yes` (or any `tunnel` value other than `no`) SHALL be drawn dashed and faded in the same way, which requires the `tunnel` and `bridge` tags in the railway tiles.
+
+### WEB-020 Elevation profile
+Status: Accepted · Verification: manual
+
+When SIM-022 applies, the panel of the selected line SHALL show its elevation profile from the first station to the last: ground and track height against track distance, tunnels and viaducts marked, stations labelled, and the line's largest grade compared with the mode's maximum.
+
 ## Decisions
 
 - 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
 - 2026-11-28: the app uses React with TypeScript (owner's choice).
 - 2026-11-28: the app is hosted on GitHub Pages (owner's choice). WEB-015 becomes a SHALL.
+- 2026-11-28: terrain tiles and the elevation grid are built by the data workflow and hosted on GitHub Pages with the rest of the data, capped at zoom 12 to fit the 1 GB limit (owner's choice, from the 3D terrain analysis). External terrain tile hosts are not used, so WEB-003 is unchanged.
