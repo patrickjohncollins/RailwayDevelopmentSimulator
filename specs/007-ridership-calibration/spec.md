@@ -121,14 +121,14 @@ Calibration inputs SHALL be data that the project can redistribute or that the b
 ### CAL-008 Seasonal profiles fitted from continuous counters
 Status: Implemented · Verification: test
 
-For a US region, the data build SHALL fit seasonal profiles from one year of FHWA TMAS continuous count station volumes for the region's state (Colorado: state 08, 2025, the twelve monthly files). A script outside the engine (`data/scripts/fit-profiles.mjs`) SHALL:
+For a US region, the data build SHALL fit seasonal profiles from one year of FHWA TMAS continuous count station volumes for the region's state (Colorado: state 08, 2025, the twelve monthly files). FHWA's site refuses downloads from the build servers, so the monthly files are downloaded by hand and attached to a release of this repository tagged `tmas-YEAR` (such as `tmas-2025`), and the data build reads them from there. A script outside the engine (`data/scripts/fit-profiles.mjs`) SHALL:
 - read hourly volume records in the pipe-delimited format with a header (2020 onward), matching columns by name, or in the fixed-width 2001 Traffic Monitoring Guide layout, and drop records with a missing hour;
 - add up each counter's 24 hours over all directions and lanes into daily totals, and assign each date a CAL-004 day type: winter is December to March, summer is June to August, weekends are Saturday and Sunday, and every other day is spring and autumn;
 - keep a counter only if it has at least 8 valid days of every day type (placeholder), and compute its factor per day type as the mean daily total of that type divided by the day-weighted annual average;
 - sort counters into profiles by their factors: `resort` when the winter weekend factor is at least 1.2, otherwise `commute` when the day-weighted weekday average is at least 1.1 times the weekend average, otherwise `intercity` (thresholds are placeholders);
 - for each profile with at least 3 counters (placeholder), take the median factor per day type and record the interquartile range as its spread.
 
-The region file SHALL carry the fitted profiles (`profiles`), which override the built-in ones (CAL-003), and their source, year and counter count (`profileSource`). If the download or the fit fails, the data build SHALL carry on with the built-in placeholder profiles. The web app SHALL say whether seasonal profiles are fitted or placeholders. Which town uses which profile stays a curated placeholder.
+The region file SHALL carry the fitted profiles (`profiles`), which override the built-in ones (CAL-003), and their source, year and counter count (`profileSource`). If that release or one of its files is missing, or the fit fails, the data build SHALL carry on with the built-in placeholder profiles. The web app SHALL say whether seasonal profiles are fitted or placeholders. Which town uses which profile stays a curated placeholder.
 
 Acceptance:
 - Given synthetic counters generated from known factors, the fit recovers each factor within 0.001.
