@@ -7,6 +7,7 @@ import { start, push, undo, redo, LIMIT } from '../apps/web/src/lib/history.ts';
 import { townsConnected } from '../apps/web/src/lib/scenarios.ts';
 import { sampleProposal, SAMPLE_NAMES } from '../apps/web/src/lib/samples.ts';
 import * as B from '../apps/web/src/lib/bends.ts';
+import { stationKind, stationTitle } from '../apps/web/src/lib/labels.ts';
 import * as E from '../packages/engine/src/index.ts';
 
 const c = (name, x, y, id) => ({ station: { id, name, lon: x / 100, lat: y / 100 }, x, y });
@@ -100,4 +101,14 @@ test('WEB-016 inserting a station splits the bend points, and removing the last 
 test('WEB-016 bend points survive a #p= link', () => {
   const p = { name: 'P', author: '', scen: 'sandbox', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, color: '', st: [{ name: 'A', lon: -105, lat: 39.7, via: [[-105.3, 39.8]] }, { name: 'B', lon: -106, lat: 39.6 }] }] };
   assert.deepEqual(proposalFromHash(proposalHash(p)).lines[0].st[0].via, [[-105.3, 39.8]]);
+});
+
+test('WEB-006 station tooltips use the name and plain words for the kind, not the data source', () => {
+  assert.equal(stationKind('station'), 'Railway station');
+  assert.equal(stationKind('halt'), 'Halt (small station)');
+  assert.equal(stationKind('tram_stop'), 'Tram stop');
+  assert.equal(stationKind(undefined), 'Station');
+  assert.equal(stationTitle('Union Station'), 'Union Station');
+  assert.equal(stationTitle('  '), 'Unnamed station');
+  for (const k of ['station', 'halt', 'tram_stop', 'x']) assert.doesNotMatch(stationKind(k), /OpenStreetMap|_/);
 });
