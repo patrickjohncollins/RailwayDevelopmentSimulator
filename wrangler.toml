@@ -1,6 +1,6 @@
 # Cloudflare Pages configuration (WEB-015, WEB-023). With this file in the repository, Pages takes the
 # build output folder and the R2 binding from here rather than from the dashboard.
-name = "railsim"
+name = "railsimulator"
 pages_build_output_dir = "apps/web/dist"
 compatibility_date = "2026-11-01"
 
