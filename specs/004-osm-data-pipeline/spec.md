@@ -1,6 +1,7 @@
 # 004 OpenStreetMap data pipeline
 
-Status: Draft
+Status: Implemented in part (DATA-003, DATA-005 and DATA-007 are Draft)
+Code: [`data/scripts/`](../../data/scripts/), run by [`.github/workflows/data-colorado.yml`](../../.github/workflows/data-colorado.yml)
 Related: constitution principles 1, 3 and 7
 
 ## Purpose
@@ -10,14 +11,18 @@ Replace the prototype's hand-entered Colorado data with real, global data: exist
 ## Requirements
 
 ### DATA-001 Railway extraction
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-The pipeline SHALL extract OSM ways tagged `railway=rail|light_rail|tram|subway|narrow_gauge|disused|abandoned|construction|proposed|preserved` with their `usage`, `service`, `gauge`, `electrified`, `maxspeed` and `name` tags, from Geofabrik regional extracts, filtered with osmium, into PostGIS.
+The pipeline SHALL take a Geofabrik regional extract, filter it with `osmium tags-filter` to every way with a `railway` tag (so `rail`, `light_rail`, `tram`, `subway`, `narrow_gauge`, `disused`, `abandoned`, `construction`, `proposed`, `preserved` and any other value), the stations of DATA-002 and the places of DATA-010, and export the result with `osmium export` as GeoJSON sequence with each feature's OSM type and id. The converter SHALL then:
+- write every railway way to the railway tiles (WEB-005) with its engine kind (DATA-009), or its `railway` value when it has none, and its `railway`, `usage`, `service`, `name`, `operator`, `gauge`, `electrified`, `maxspeed`, `ref`, `tunnel` and `bridge` tags where present (WEB-020 needs `tunnel` and `bridge`);
+- write the classified, simplified railways to the engine's region file (DATA-009, DATA-012).
+
+The data is published as files (WEB-010, WEB-023); there is no database.
 
 ### DATA-002 Stations and stops
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-The pipeline SHALL extract `railway=station|halt|tram_stop` and `public_transport=station` nodes. It SHALL leave out stations of aerial lifts and other non-rail transport: any node tagged `aerialway=*`, `station=aerialway`, or `public_transport=station` without a `railway` tag and without `train`, `light_rail`, `tram` or `subway` set to `yes`. Only named stations go into the region file; all rail stations go into the tiles.
+The pipeline SHALL extract `railway=station|halt|tram_stop` and `public_transport=station` nodes. It SHALL leave out stations of aerial lifts and other non-rail transport: any node tagged `aerialway=*`, `station=aerialway`, or `public_transport=station` without a `railway` tag and without `train`, `light_rail`, `tram` or `subway` set to `yes`. In other words, a `public_transport=station` node counts only when it is also tagged `railway=station|halt|tram_stop`, or when one of `train`, `light_rail`, `tram` or `subway` is `yes`. Only named stations go into the region file; all rail stations go into the tiles.
 
 ### DATA-003 Weekly refresh
 Status: Draft · Verification: manual
@@ -25,9 +30,9 @@ Status: Draft · Verification: manual
 Data SHALL be refreshed at least weekly using OSM replication diffs or fresh extracts.
 
 ### DATA-004 Self-hosted tiles
-Status: Draft · Verification: review
+Status: Implemented · Verification: review
 
-Basemap and railway tiles SHALL be built with Planetiler (or equivalent) into PMTiles files served from our own object storage and CDN. The app SHALL NOT request tiles from tile.openstreetmap.org, OpenRailMap or other volunteer-run servers.
+Railway and station tiles SHALL be built from the converter's output with tippecanoe into `rail.pmtiles`, and the basemap SHALL be cut for the region's bounding box from a Protomaps daily planet build with `pmtiles extract` into `basemap.pmtiles` (WEB-010). Both SHALL be served from our own object storage through the app's own site (WEB-023). The app SHALL NOT request tiles from tile.openstreetmap.org, OpenRailMap or other volunteer-run servers.
 
 ### DATA-005 Licence separation and attribution
 Status: Draft · Verification: review
@@ -51,7 +56,7 @@ Status: Draft · Verification: test
 Station catchment population SHALL come from a global population grid (GHSL or WorldPop) within a radius per mode: 0.8 km for tram, 5 km for regional and 25 km for high speed, replacing the prototype's town kernel.
 
 ### DATA-008 Licences recorded
-Status: Draft · Verification: review
+Status: Implemented · Verification: review
 
 Every dataset SHALL be listed in `docs/data-sources.md` with its source URL, licence, attribution text and retrieval date.
 

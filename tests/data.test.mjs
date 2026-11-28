@@ -1,4 +1,4 @@
-// Tests for the OpenStreetMap converter and Census places: specs/004-osm-data-pipeline DATA-009 to DATA-014, WEB-006.
+// Tests for the OpenStreetMap converter and Census places: specs/004-osm-data-pipeline DATA-001, DATA-002 and DATA-009 to DATA-014, WEB-006.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync } from 'node:fs';
@@ -91,6 +91,25 @@ test('DATA-012 railway geometry is simplified at 50 m, keeps its ends, and leave
     assert.equal(x, Math.round(x * 1e5) / 1e5);
     assert.equal(y, Math.round(y * 1e5) / 1e5);
   }
+});
+
+test('DATA-001 every railway way goes to the tiles with its tags; the region file keeps classified lines only', () => {
+  const way = (id, tags, coords) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: { '@type': 'way', '@id': id, ...tags } });
+  const line = [[-105.0, 39.7], [-104.9, 39.8]];
+  const features = [
+    way(1, { railway: 'rail', usage: 'main', name: 'Joint Line', operator: 'BNSF', gauge: '1435', electrified: 'no', maxspeed: '79 mph', ref: 'X', tunnel: 'yes', bridge: 'no', fixme: 'dropped' }, line),
+    way(2, { railway: 'razed' }, line),
+    way(3, { railway: 'rail', service: 'yard' }, line),
+  ];
+  const { region, railTiles } = convert(features, { id: 't', name: 'T', bbox: COLORADO_BBOX });
+  assert.equal(railTiles.length, 3);
+  assert.deepEqual(railTiles[0].properties, { kind: 'main', railway: 'rail', usage: 'main', name: 'Joint Line', operator: 'BNSF', gauge: '1435', electrified: 'no', maxspeed: '79 mph', ref: 'X', tunnel: 'yes', bridge: 'no' });
+  assert.equal(railTiles[1].properties.kind, 'razed');
+  assert.equal(railTiles[2].properties.kind, 'siding');
+  assert.deepEqual(region.railways.map((r) => r.k), ['main']);
+  const workflow = readFileSync(join(root, '.github/workflows/data-colorado.yml'), 'utf8');
+  assert.match(workflow, /osmium tags-filter[^\n]*\n\s*w\/railway /);
+  assert.match(workflow, /osmium export [^\n]*-f geojsonseq -a type,id/);
 });
 
 test('DATA-002 ski lifts, gondolas and buses are not rail stations', () => {
