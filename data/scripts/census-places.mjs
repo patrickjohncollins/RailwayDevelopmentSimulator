@@ -71,7 +71,11 @@ function main(argv) {
     process.exit(2);
   }
   const gaz = parseGazetteer(readFileSync(files[0], 'latin1'));
-  const result = censusPlaces(gaz, files.slice(1).map((f) => JSON.parse(readFileSync(f, 'utf8'))));
+  const tables = files.slice(1).map((f) => {
+    const text = readFileSync(f, 'utf8');
+    try { return JSON.parse(text); } catch { throw new Error(`${f} is not JSON. It starts: ${text.slice(0, 600)}`); }
+  });
+  const result = censusPlaces(gaz, tables);
   writeFileSync(out, JSON.stringify(result));
   const kinds = {};
   for (const p of result.places) kinds[p.kind] = (kinds[p.kind] || 0) + 1;
