@@ -118,6 +118,17 @@ Status: Accepted · Verification: review
 
 The app SHALL be deployed from the main branch to GitHub Pages by a GitHub Actions workflow, at no cost. Any paid hosting or storage SHALL need the owner's approval first.
 
+### WEB-016 Bend points
+Status: Implemented · Verification: manual
+
+A user SHALL be able to shape a line's path without adding a station, using the bend points of SIM-021:
+- on the selected line, pressing on a segment and dragging SHALL add a bend point there and move it with the pointer. A click without dragging still inserts a station (WEB-012);
+- dragging a bend point SHALL move it, and double-clicking it SHALL remove it;
+- bend points SHALL show as small hollow dots on the selected line only, and SHALL NOT snap to stations or towns;
+- inserting a station into a segment SHALL keep the bend points on the path before the new station on the first half and move those after it to the second half, keeping their order. Removing the last station SHALL drop the bend points that led to it;
+- bend points SHALL be kept in saved proposals, share codes and `#p=` links, and links without them SHALL keep working;
+- every bend point edit SHALL be covered by undo and redo.
+
 ## Decisions
 
 - 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
