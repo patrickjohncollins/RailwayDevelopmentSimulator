@@ -1,4 +1,4 @@
-// Tests for SIM-019 (region data as input), WEB-008 (corridor weights) and WEB-013 (engine speed).
+// Tests for SIM-019 (region data as input), WEB-008 (corridor weights), WEB-009 (engine package) and WEB-013 (engine speed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -146,4 +146,14 @@ test('SIM-022 WEB-013 scorecard with an elevation grid for 10 lines and 100 stat
   const first = E.network(lines, {}, reg); // warm up and build the region indexes
   assert.ok(first.A.some((a) => a.segs.some((s) => s.runs.length > 0)));
   withinBudget(medianMs(() => E.network(lines, {}, reg)));
+});
+
+test('WEB-009 the engine is a package with no runtime dependencies, and the built prototype inlines it', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../packages/engine/package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.name, '@rds/engine');
+  assert.equal(pkg.dependencies, undefined);
+  const src = readFileSync(new URL('../packages/engine/src/index.ts', import.meta.url), 'utf8');
+  assert.deepEqual(src.match(/^import .* from ['"][^.][^'"]*['"]/gm) ?? [], []);
+  const prototype = readFileSync(new URL('../prototype/index.html', import.meta.url), 'utf8');
+  for (const fn of ['function network', 'function sanitizeProposal', 'function analyzeLine']) assert.ok(prototype.includes(fn), fn);
 });

@@ -1,7 +1,7 @@
 # 003 Proposals and discussion
 
-Status: Partly implemented (prototype covers local saving and share codes)
-Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), [`prototype/src/app.html`](../../prototype/src/app.html)
+Status: Implemented in part (SHR-001 to SHR-006 in the prototype and the web app; SHR-007 to SHR-011 are Draft)
+Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), [`apps/web/src/lib/share.ts`](../../apps/web/src/lib/share.ts), [`prototype/src/app.html`](../../prototype/src/app.html)
 
 ## Purpose
 
@@ -12,7 +12,7 @@ A proposal is the unit people share and discuss, like a pull request on the worl
 ### SHR-001 Proposal format
 Status: Implemented · Verification: test
 
-A proposal SHALL be a JSON object with `name`, `author`, `scen` (scenario id), `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat`, an optional town `id` and optional `via` bend points to the next station (SIM-021).
+A proposal SHALL be a JSON object with `name`, `author`, `scen` (scenario id), `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat`, an optional `id` (a town, or an OSM station on the real map), optional `via` bend points to the next station (SIM-021) and an optional `pass: true` for a station trains pass (SIM-033). Inside the app a line MAY also carry `base`, the timetable of an existing service (SVC-008); it is never kept on import (SHR-003). The format has no version field yet.
 
 ### SHR-002 Share codes
 Status: Implemented · Verification: test
@@ -26,8 +26,9 @@ Importing a proposal from someone else SHALL validate and limit it:
 - reject input that is not an object with a `lines` array;
 - drop lines with an unknown mode and stations with non-numeric or out-of-range coordinates;
 - clamp headway to 2 to 240 minutes and service hours to 1 to 24;
-- accept only `#rrggbb` colors;
-- keep a station's town `id` only if the current region has a place with that id;
+- accept only `#rrggbb` colors, and only a scenario id of 1 to 20 lowercase letters or digits, otherwise `sandbox`;
+- keep a station's `id` only if the current region has a place with that id;
+- keep `pass` only when it is exactly `true`, and drop any line's `base` (SVC-008);
 - keep at most 20 bend points per station, dropping any with non-numeric or out-of-range coordinates;
 - cut names to 80 characters (proposal), 60 (line, station), 40 (author, commenter) and comment text to 1,000;
 - keep at most 50 lines, 100 stations per line and 200 comments.

@@ -1,6 +1,6 @@
 # 006 Existing services from GTFS
 
-Status: Implemented in part (SVC-010 and SVC-014 await a manual check on a real data build)
+Status: Implemented in part (SVC-010 and SVC-014 are built and await their manual check; SVC-011 to SVC-013 are Draft)
 Owner: Patrick
 Related: constitution principles 3, 4, 5, 7 and 8; specs 001 (SIM-008, SIM-009, SIM-017), 003 (SHR-001), 004 (DATA-002, DATA-003, DATA-008), 005 (WEB-010)
 
