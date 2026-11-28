@@ -9,6 +9,7 @@ import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
 import { asset, RAIL_COLORS, SPIKE_COLORS } from './mapStyle.ts';
 import { removeLastStation } from './lib/bends.ts';
+import { TOOLS, lineWarnings, toolForKey, type Tool } from './lib/preview.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
 import { Profile } from './Profile.tsx';
 
@@ -60,6 +61,7 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
   const proposal = hist.present;
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
+  const [tool, setTool] = useState<Tool>('select'); // UI-001
   const [ski, setSki] = useState(true);
   const [spikes, setSpikes] = useState(false);
   const [hover, setHover] = useState<HoverInfo | null>(null);
@@ -87,18 +89,28 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
     const onKey = (e: KeyboardEvent) => {
       if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); setHist((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') { finish(); setTool('select'); return; } // UI-001: Escape returns to Select
+      const t = toolForKey(e.key);
+      if (t) { e.preventDefault(); pickTool(t); return; }
       if (drawing < 0) return;
-      if (e.key === 'Enter' || e.key === 'Escape') finish();
+      if (e.key === 'Enter') finish();
       if (e.key === 'Backspace') { e.preventDefault(); edit((p) => { p.lines[drawing].st.pop(); return p; }); }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [drawing, finish, edit]);
+  });
 
-  const newLine = (mode: ModeId) => {
-    finish();
-    const n = proposal.lines.filter((l) => l.mode === mode).length;
-    edit((p) => { p.lines.push({ name: `${MODES[mode].n} line ${n + 1}`, mode, hw: MODES[mode].hw, hours: 18, color: PALETTE[mode][n % 3], st: [] }); return p; });
+  /** UI-001: choosing a tool ends the line being drawn, unless it is the same line tool. */
+  const pickTool = (t: Tool) => {
+    if (drawing >= 0 && proposal.lines[drawing]?.mode !== t) finish();
+    setTool(t);
+  };
+  /** UI-001: a click with a line tool starts a new line of that mode at s. */
+  const startLine = (s: Station) => {
+    if (tool !== 'hsr' && tool !== 'reg' && tool !== 'tram') return;
+    const mode: ModeId = tool, n = proposal.lines.filter((l) => l.mode === mode).length;
+    edit((p) => { p.lines.push({ name: `${MODES[mode].n} line ${n + 1}`, mode, hw: MODES[mode].hw, hours: 18, color: PALETTE[mode][n % 3], st: [s] }); return p; });
     setSel(proposal.lines.length); setDrawing(proposal.lines.length);
   };
 
@@ -121,11 +133,12 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
   return (
     <div className="app">
       <div className="mapwrap">
-        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d}
+        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
-        {hover && <div className="tip" style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i}>{l}</div>)}</div>}
+        {hover && <div className={'tip' + (hover.html.warn ? ' warn' : '')} style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i} className={l.startsWith('⚠') ? 'w' : undefined}>{l}</div>)}</div>}
+        <Toolbar tool={tool} onPick={pickTool} />
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
         <Legend spikes={spikes} onSpikes={setSpikes} />
@@ -159,13 +172,14 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
           <h2>Build a new line</h2>
           <div className="modes">
             {(Object.keys(MODES) as ModeId[]).map((m) => (
-              <button key={m} className="mode" onClick={() => newLine(m)}>
+              <button key={m} className="mode" aria-pressed={tool === m} onClick={() => pickTool(m)}>
                 <b><i className="sw" style={{ background: MODES[m].col }} />{MODES[m].n}</b>
                 <small>{m === 'hsr' ? 'Cities, 300 km/h' : m === 'reg' ? 'Towns, 130 km/h' : 'Streets, 50 km/h'}</small>
               </button>))}
           </div>
+          {drawing < 0 && (tool === 'hsr' || tool === 'reg' || tool === 'tram') && <div className="hint">Click the map to start a {MODES[tool].n.toLowerCase()} line. Escape returns to Select.</div>}
           {drawing >= 0 && proposal.lines[drawing] && (
-            <div className="hint">Drawing <b>{proposal.lines[drawing].name}</b>: click stations, towns or anywhere on the map ({proposal.lines[drawing].st.length} so far). Enter or Done finishes, Backspace undoes.
+            <div className="hint">Drawing <b>{proposal.lines[drawing].name}</b>: click stations, towns or anywhere on the map ({proposal.lines[drawing].st.length} so far). Enter or Done finishes, Backspace undoes, Escape finishes and returns to Select.
               <div className="row"><button onClick={finish}>Done</button><button onClick={() => edit((p) => { p.lines[drawing].st.pop(); return p; })}>Undo station</button></div></div>)}
           <div className="row" style={{ marginTop: 10 }}>
             <button onClick={() => setHist(undo)} disabled={!hist.past.length}>Undo</button>
@@ -181,7 +195,7 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
             region={region} onSelect={() => setSel(sel === i ? -1 : i)}
             onChange={(f) => edit((p) => { p.lines[i] = f(p.lines[i]); return p; })}
             onDelete={() => { edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); }}
-            onExtend={() => { setSel(i); setDrawing(i); }} />)}
+            onExtend={() => { setSel(i); setDrawing(i); setTool(l.mode); }} />)}
           {sel >= 0 && drawing < 0 && <p className="small">Drag a station of the selected line to move it. Click on the selected line to add a station there.</p>}
         </section>
 
@@ -264,6 +278,7 @@ function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelet
         <div className="scroll"><table><thead><tr><th>Segment</th><th>km</th><th>min</th><th>grade</th><th>tunnel</th>{dem && <th>viaduct</th>}<th>cost</th></tr></thead><tbody>
           {a.segs.map((s, j) => <tr key={j}><td>{l.st[j].name} to {l.st[j + 1].name}{s.ex > 0.4 && <span className="small"> (existing corridor)</span>}</td><td>{s.len.toFixed(0)}</td><td>{s.time.toFixed(0)}</td><td>{(s.grade * 100).toFixed(1)}%</td><td>{s.tunnel ? s.tunnel.toFixed(1) + ' km' : '–'}</td>{dem && <td>{s.viaduct ? s.viaduct.toFixed(1) + ' km' : '–'}</td>}<td>{money(s.cost)}</td></tr>)}
         </tbody></table></div>
+        {lineWarnings(l, a.segs).map((w, j) => <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}</p>) /* UI-003 */}
         <p className="small">Round trip {Math.round(a.rt)} min, needs {a.fleet} trains ({money(a.trains)}). Stations {money(a.stations)}, track and structures {money(a.civil)}.</p>
         <div className="row"><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>
       </div>}
@@ -294,5 +309,15 @@ function Legend({ spikes, onSpikes }: { spikes: boolean; onSpikes(on: boolean): 
     {/* WEB-017 */}
     <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
     {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span></>}
+  </div>;
+}
+
+/** UI-001: the map tool bar. Each button names its tool and key. */
+function Toolbar({ tool, onPick }: { tool: Tool; onPick(t: Tool): void }) {
+  return <div className="toolbar" role="toolbar" aria-label="Map tools">
+    {TOOLS.map((t) => <button key={t.id} aria-pressed={tool === t.id} title={`${t.label} (${t.key === 'Delete' ? 'Delete key' : t.key})`} onClick={() => onPick(t.id)}>
+      {(t.id === 'hsr' || t.id === 'reg' || t.id === 'tram') && <i className="sw" style={{ background: MODES[t.id].col }} />}
+      <span>{t.id === 'hsr' ? 'High speed' : t.id === 'reg' ? 'Regional' : t.id === 'tram' ? 'Tram' : t.id === 'station' ? 'Station' : t.id === 'bend' ? 'Bend' : t.label}</span><kbd>{t.key === 'Delete' ? 'Del' : t.key}</kbd>
+    </button>)}
   </div>;
 }
