@@ -377,8 +377,9 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
   const types = opt.seasons ? DAY_TYPES : [{ id: 'average', n: 'Average day', days: 340, ski: !!opt.ski }];
   const allDays = types.reduce((s, d) => s + d.days, 0), w = types.map((d) => d.days / allDays);
   const dayRiders = types.map(() => 0), factors = new Map<string, number[]>();
+  const ONE = [1];
   const fac = (s: Station): number[] => {
-    if (!opt.seasons) return [1];
+    if (!opt.seasons) return ONE;
     const k = s.id ?? '';
     let f = factors.get(k);
     if (!f) factors.set(k, (f = seasonalFactors(place(region, s.id), region)));
@@ -412,7 +413,7 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
       const tRail = tr + 8;
       const base = (0.012 * Math.pow(stationPop(sa, region, cache), 0.75) * Math.pow(stationPop(sb, region, cache), 0.75)) / Math.pow(Math.max(d, 5), 1.4);
       const fa = fac(sa), fb = fac(sb);
-      let used: Set<number> | null = null, hsr = false, Tavg = 0, any = false;
+      let used: Set<number> | null = null, hsr = false, tramOnly = false, Tavg = 0, any = false;
       for (let k = 0; k < types.length; k++) {
         const tCar = types[k].ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
         const T = base * share * (opt.seasons ? Math.sqrt(fa[k] * fb[k]) : 1);
@@ -421,9 +422,11 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
           used = new Set<number>();
           let u = 'out:' + b;
           while (prev.has(u)) { const p = u.split('|'); if (p.length > 1) used.add(+p[1]); u = prev.get(u)!; }
-          hsr = [...used].some((i) => lines[i].mode === 'hsr');
+          const modes = [...used].map((i) => lines[i].mode);
+          hsr = modes.includes('hsr');
+          tramOnly = d < 15 && modes.every((x) => x === 'tram');
         }
-        if ([...used].every((i) => lines[i].mode === 'tram') && d < 15) break;
+        if (tramOnly) break;
         const R = w[k] * 2 * T;
         used.forEach((i) => (lineRiders[i] += R));
         total += R;
