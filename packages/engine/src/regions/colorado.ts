@@ -34,6 +34,15 @@ export const RANGES: TerrainRange[] = [
 
 const terrain = rangesTerrain(RANGES);
 
+/** CAL-003: seasonal profile per town. Placeholder assignments until CAL-002 fits profiles from road counters. */
+export const PROFILE_OF: Record<string, string> = {
+  den: 'commute', aur: 'commute', lak: 'commute', gol: 'commute', bou: 'commute', lon: 'commute', lov: 'commute', foc: 'commute',
+  gre: 'commute', cas: 'commute', cos: 'commute', pue: 'commute', dia: 'intercity',
+  ids: 'resort', geo: 'resort', sil: 'resort', key: 'resort', fri: 'resort', bre: 'resort', cop: 'resort', vai: 'resort', avo: 'resort',
+  gws: 'resort', asp: 'resort', bvi: 'resort', sal: 'resort', wip: 'resort', gra: 'resort', ste: 'resort', est: 'resort',
+};
+for (const p of PLACES) p.prof = PROFILE_OF[p.id] ?? 'flat'; // every place gets one, so all places keep one object shape (WEB-013)
+
 const byId = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 const P = (id: string): [number, number] => [byId[id].lon, byId[id].lat];
 

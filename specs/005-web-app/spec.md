@@ -161,6 +161,13 @@ Status: Implemented · Verification: manual
 
 When SIM-022 applies, the panel of the selected line SHALL show its elevation profile from the first station to the last: ground and track height against track distance, tunnels and viaducts marked, stations labelled, and the line's largest grade compared with the mode's maximum.
 
+### WEB-022 Seasonal demand control
+Status: Implemented · Verification: manual
+
+The assumptions panel SHALL have a "Seasonal demand" checkbox, on by default, that runs the engine with CAL-004 day types. While it is on, the scorecard SHALL label riders as average daily riders and SHALL show the busiest day type, with riders and days per year for every day type in an expandable list, and the separate ski traffic checkbox SHALL be hidden because winter weekends already carry ski traffic. While it is off, the ski traffic checkbox SHALL work as before.
+
+Manual check: with a Denver to Breckenridge line, the busiest day is a winter weekend; turning seasons off brings back the ski checkbox.
+
 ## Decisions
 
 - 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.

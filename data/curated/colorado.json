@@ -1,6 +1,6 @@
 {
  "region": "colorado",
- "note": "Hand-curated inputs that OpenStreetMap does not provide. Visitor multipliers and terrain ranges are placeholders (see specs/001 SIM-012 and DATA-006).",
+ "note": "Hand-curated inputs that OpenStreetMap does not provide. Visitor multipliers and terrain ranges are placeholders (see specs/001 SIM-012 and DATA-006). Seasonal profiles (CAL-003) are placeholder assignments.",
  "visitors": {
   "Denver": 0.3,
   "Golden": 0.3,
@@ -31,6 +31,37 @@
   "Kremmling": 0.5,
   "Steamboat Springs": 2.5,
   "Estes Park": 3
+ },
+ "profiles": {
+  "Denver": "commute",
+  "Aurora": "commute",
+  "Lakewood": "commute",
+  "Golden": "commute",
+  "Boulder": "commute",
+  "Longmont": "commute",
+  "Loveland": "commute",
+  "Fort Collins": "commute",
+  "Greeley": "commute",
+  "Castle Rock": "commute",
+  "Colorado Springs": "commute",
+  "Pueblo": "commute",
+  "Idaho Springs": "resort",
+  "Georgetown": "resort",
+  "Silverthorne": "resort",
+  "Keystone": "resort",
+  "Frisco": "resort",
+  "Breckenridge": "resort",
+  "Copper Mountain": "resort",
+  "Vail": "resort",
+  "Avon": "resort",
+  "Glenwood Springs": "resort",
+  "Aspen": "resort",
+  "Buena Vista": "resort",
+  "Salida": "resort",
+  "Winter Park": "resort",
+  "Granby": "resort",
+  "Steamboat Springs": "resort",
+  "Estes Park": "resort"
  },
  "ranges": [
   [

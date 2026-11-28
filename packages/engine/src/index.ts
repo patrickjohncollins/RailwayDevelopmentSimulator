@@ -6,8 +6,8 @@
 export type ModeId = 'hsr' | 'reg' | 'tram';
 export type LngLat = [number, number];
 
-/** A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012). */
-export interface Place { id: string; n: string; lon: number; lat: number; pop: number; el: number; vis: number }
+/** A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012), optional seasonal profile id (CAL-003). */
+export interface Place { id: string; n: string; lon: number; lat: number; pop: number; el: number; vis: number; prof?: string }
 
 /** Railway status used for corridor reuse (WEB-008). */
 export type RailKind = 'main' | 'branch' | 'urban' | 'disused' | 'abandoned' | 'heritage' | 'siding';
@@ -21,6 +21,8 @@ export interface Region {
   railways: Railway[];
   /** Terrain index 0 (flat) to 1 (high mountains) at a point. */
   terrain(lon: number, lat: number): number;
+  /** CAL-003: the region's own seasonal profiles, by id. They override the built-in PROFILES of the same id. */
+  profiles?: Record<string, SeasonalProfile>;
   /** Ground elevation grid (DATA-006). When present, SIM-022 replaces the terrain index for grades and tunnels. */
   elevation?: ElevationGrid;
 }
@@ -29,7 +31,42 @@ export interface Station { id?: string; name: string; lon: number; lat: number; 
 export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[] }
 export interface Comment { who: string; at: string; text: string }
 export interface Proposal { name: string; author: string; scen: string; lines: Line[]; comments: Comment[] }
-export interface NetworkOptions { ski?: boolean }
+/** ski: SIM-010 ski traffic on the average day. seasons: CAL-004 representative day types instead of one average day. */
+export interface NetworkOptions { ski?: boolean; seasons?: boolean }
+
+// ---------- CAL-003, CAL-004 Seasonal profiles and day types ----------
+
+export type DayTypeId = 'winterWeekend' | 'winterWeekday' | 'summerWeekend' | 'summerWeekday' | 'shoulderWeekday';
+export interface DayType { id: DayTypeId; n: string; days: number; ski: boolean }
+
+/** CAL-004: representative day types. Day counts are placeholders that sum to SIM-014's 340 operating days. */
+export const DAY_TYPES: DayType[] = [
+  { id: 'winterWeekend', n: 'Winter weekend', days: 34, ski: true },
+  { id: 'winterWeekday', n: 'Winter weekday', days: 85, ski: false },
+  { id: 'summerWeekend', n: 'Summer weekend', days: 26, ski: false },
+  { id: 'summerWeekday', n: 'Summer weekday', days: 65, ski: false },
+  { id: 'shoulderWeekday', n: 'Spring and autumn', days: 130, ski: false },
+];
+
+/** CAL-003: a demand factor per day type. The engine scales it so the day-weighted average is 1. */
+export type SeasonalProfile = Record<DayTypeId, number>;
+
+/** CAL-003: built-in profiles. Placeholders until CAL-002 fits them from continuous road counters. */
+export const PROFILES: Record<string, SeasonalProfile> = {
+  flat: { winterWeekend: 1, winterWeekday: 1, summerWeekend: 1, summerWeekday: 1, shoulderWeekday: 1 },
+  commute: { winterWeekend: 0.75, winterWeekday: 1.05, summerWeekend: 0.8, summerWeekday: 1, shoulderWeekday: 1.05 },
+  resort: { winterWeekend: 2.2, winterWeekday: 1.3, summerWeekend: 1.5, summerWeekday: 1, shoulderWeekday: 0.5 },
+  intercity: { winterWeekend: 0.9, winterWeekday: 0.85, summerWeekend: 1.3, summerWeekday: 1.15, shoulderWeekday: 1 },
+};
+
+/** CAL-003: a place's factor for each day type, scaled so the average over DAY_TYPES' days is 1. No profile is flat. */
+export function seasonalFactors(p: Place | undefined, region: Region): number[] {
+  const prof = (p?.prof && (region.profiles?.[p.prof] ?? PROFILES[p.prof])) || PROFILES.flat;
+  const raw = DAY_TYPES.map((d) => Math.max(0, +prof[d.id] || 0));
+  const days = DAY_TYPES.reduce((s, d) => s + d.days, 0);
+  const mean = DAY_TYPES.reduce((s, d, i) => s + d.days * raw[i], 0) / days;
+  return mean > 0 ? raw.map((f) => f / mean) : DAY_TYPES.map(() => 1);
+}
 
 export interface Mode {
   n: string; vmax: number; grade: number; newC: number; upgC: number; st: number; train: number;
@@ -395,6 +432,9 @@ export interface Pair { a: Station; b: Station; T: number; tRail: number; tCar: 
 export interface NetworkResult {
   A: LineResult[]; lineRiders: number[]; total: number; capex: number; opex: number; revY: number;
   recovery: number; co2: number; perTrip: number; pairs: Pair[];
+  /** CAL-004: riders per day type, and the busiest one. Without seasons, one 340-day "average" type. */
+  days: { id: string; n: string; days: number; riders: number }[];
+  peak: { id: string; n: string; riders: number };
 }
 
 /** Minimal binary heap for Dijkstra. Ties pop in insertion order, so results are deterministic (SIM-016). */
@@ -426,6 +466,14 @@ class Heap {
 }
 const less = (a: [string, number, number], b: [string, number, number]) => a[1] < b[1] || (a[1] === b[1] && a[2] < b[2]);
 
+/** SIM-009: the lines a shortest path to station b rides, from the Dijkstra predecessors. */
+function pathLines(prev: Map<string, string>, b: string): number[] {
+  const used = new Set<number>();
+  let u = 'out:' + b;
+  while (prev.has(u)) { const p = u.split('|'); if (p.length > 1) used.add(+p[1]); u = prev.get(u)!; }
+  return [...used];
+}
+
 export function network(lines: Line[], opt: NetworkOptions, region: Region): NetworkResult {
   const cache = stationCache(); // SIM-020
   const A = lines.map((l) => analyzeLine(l, region, cache));
@@ -448,7 +496,41 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
   });
   for (const k of nodes) add('out:' + k, 'in:' + k, 5); // transfer penalty
   const keys = [...nodes], lineRiders = lines.map(() => 0), pairs: Pair[] = [];
+  // CAL-004: day types. Without seasons there is one 340-day average day, exactly as SIM-014.
+  const types = opt.seasons ? DAY_TYPES : [{ id: 'average', n: 'Average day', days: 340, ski: !!opt.ski }];
+  const allDays = types.reduce((s, d) => s + d.days, 0), w = types.map((d) => d.days / allDays);
+  const dayRiders = types.map(() => 0), factors = new Map<string, number[]>();
+  const fac = (s: Station): number[] => {
+    const k = s.id ?? '';
+    let f = factors.get(k);
+    if (!f) factors.set(k, (f = seasonalFactors(place(region, s.id), region)));
+    return f;
+  };
   let total = 0, rev = 0, carKm = 0;
+  // CAL-004: SIM-011 ridership for each day type, × √(fa × fb), with ski traffic on ski days.
+  // Kept out of the pair loop so the average-day path stays as fast as before (WEB-013).
+  const seasonal = (sa: Station, sb: Station, b: string, d: number, dCar: number, tRail: number, tCarN: number, tCarS: number, base: number, prev: Map<string, string>) => {
+    const fa = fac(sa), fb = fac(sb);
+    let used: number[] | null = null, hsr = false, Tavg = 0;
+    for (let k = 0; k < types.length; k++) {
+      const share = 0.5 / (1 + Math.exp((tRail - (types[k].ski ? tCarS : tCarN)) / 25));
+      const T = base * share * Math.sqrt(fa[k] * fb[k]);
+      if (T < 1) continue;
+      if (!used) {
+        used = pathLines(prev, b);
+        if (d < 15 && used.every((i) => lines[i].mode === 'tram')) break;
+        hsr = used.some((i) => lines[i].mode === 'hsr');
+      }
+      const R = w[k] * 2 * T;
+      for (const i of used) lineRiders[i] += R;
+      total += R;
+      dayRiders[k] += 2 * T;
+      rev += R * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
+      carKm += R * dCar * 0.6;
+      Tavg += R;
+    }
+    if (Tavg > 0) pairs.push({ a: sa, b: sb, T: Tavg, tRail, tCar: tCarN, share: 0.5 / (1 + Math.exp((tRail - tCarN) / 25)) });
+  };
   for (const a of keys) {
     const dist = new Map<string, number>([['in:' + a, 0]]), prev = new Map<string, string>(), done = new Set<string>();
     const q = new Heap(); q.push('in:' + a, 0);
@@ -471,36 +553,46 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
       let m = 0;
       for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
       const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
-      let tCar = (dCar / vCar) * 60 + 10;
-      if (opt.ski && m > 0.15) tCar *= 1.35;
-      // SIM-011 ridership
-      const tRail = tr + 8, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
-      const T = (0.012 * Math.pow(stationPop(sa, region, cache), 0.75) * Math.pow(stationPop(sb, region, cache), 0.75)) / Math.pow(Math.max(d, 5), 1.4) * share;
-      if (T < 1) continue;
-      const used = new Set<number>();
-      let u = 'out:' + b;
-      while (prev.has(u)) { const p = u.split('|'); if (p.length > 1) used.add(+p[1]); u = prev.get(u)!; }
-      const hsr = [...used].some((i) => lines[i].mode === 'hsr');
-      if ([...used].every((i) => lines[i].mode === 'tram') && d < 15) continue;
-      used.forEach((i) => (lineRiders[i] += 2 * T));
-      total += 2 * T;
-      rev += 2 * T * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
-      carKm += 2 * T * dCar * 0.6;
-      pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
+      const tCarN = (dCar / vCar) * 60 + 10, tCarS = m > 0.15 ? tCarN * 1.35 : tCarN;
+      const tRail = tr + 8;
+      const base = (0.012 * Math.pow(stationPop(sa, region, cache), 0.75) * Math.pow(stationPop(sb, region, cache), 0.75)) / Math.pow(Math.max(d, 5), 1.4);
+      if (!opt.seasons) {
+        // SIM-011 ridership on the one average day, kept as lean as before seasons existed (WEB-013)
+        const tCar = opt.ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
+        const T = base * share;
+        if (T < 1) continue;
+        const used = pathLines(prev, b);
+        if (d < 15 && used.every((i) => lines[i].mode === 'tram')) continue;
+        const hsr = used.some((i) => lines[i].mode === 'hsr');
+        for (const i of used) lineRiders[i] += 2 * T;
+        total += 2 * T;
+        dayRiders[0] += 2 * T;
+        rev += 2 * T * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
+        carKm += 2 * T * dCar * 0.6;
+        pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
+        continue;
+      }
+      seasonal(sa, sb, b, d, dCar, tRail, tCarN, tCarS, base, prev);
     }
   }
-  // SIM-013 tram local riders
+  // SIM-013 tram local riders (the same on every day type)
   lines.forEach((L, li) => {
     if (L.mode !== 'tram' || L.st.length < 2) return;
     const f = Math.sqrt(10 / L.hw) * Math.min(1, L.hours / 18);
     let r = 0;
     L.st.forEach((s) => { r += 900 * Math.pow(Math.min(4, urbanPop(s, region) / 100000), 0.7) * f; });
     lineRiders[li] += r; total += r; rev += r * 2.5; carKm += r * 4 * 0.4;
+    dayRiders.forEach((_, k) => (dayRiders[k] += r));
   });
-  // SIM-015 scorecard
+  // SIM-015 scorecard. Daily figures are day-weighted averages, so × 340 gives the CAL-004 annual sum.
   const capex = A.reduce((s, x) => s + x.capex, 0), opex = A.reduce((s, x) => s + x.opex, 0), revY = (rev * 340) / 1e6;
   const life = ((capex + 30 * (opex - revY)) / (Math.max(total, 1) * 340 * 30)) * 1e6;
-  return { A, lineRiders, total, capex, opex, revY, recovery: opex ? revY / opex : 0, co2: (carKm * 340 * 0.17) / 1000, perTrip: life, pairs };
+  const days = types.map((d, k) => ({ id: d.id, n: d.n, days: d.days, riders: dayRiders[k] }));
+  const peak = days.reduce((x, y) => (y.riders > x.riders ? y : x));
+  return {
+    A, lineRiders, total, capex, opex, revY, recovery: opex ? revY / opex : 0, co2: (carKm * 340 * 0.17) / 1000, perTrip: life, pairs,
+    days, peak: { id: peak.id, n: peak.n, riders: peak.riders },
+  };
 }
 
 /** SIM-015: letter grade from lifetime cost per trip (USD). */
