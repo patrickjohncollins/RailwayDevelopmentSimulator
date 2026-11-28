@@ -10,23 +10,26 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 4. **Status moves with the code.** Set a requirement to `Implemented` in the same change that implements it, and not before its test passes.
 5. **Comment where rules live.** Put the requirement ID in a short comment next to the code that implements it (`// SIM-006`).
 6. **Keep the constitution.** If a change conflicts with `specs/000-constitution.md`, stop and raise it instead of working around it.
-7. **Label placeholders.** Any number not calibrated against a cited source is a placeholder and must be described as one.
+7. **Erasable TypeScript only.** Engine code must run under Node's type stripping: no enums, namespaces or parameter properties (`erasableSyntaxOnly` enforces this).
+8. **Label placeholders.** Any number not calibrated against a cited source is a placeholder and must be described as one.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Runs engine tests and the spec traceability check (Node 20 or later, no dependencies) |
+| `npm ci` | Installs the only dev dependency, TypeScript (Node 22.18 or later) |
+| `npm test` | Runs engine tests and the spec traceability check. Node runs the TypeScript directly |
+| `npm run typecheck` | Type-checks the packages with `tsc` |
 | `npm run build` | Rebuilds `prototype/index.html` from `prototype/src/` |
-| `npm run check` | Verifies the built prototype is up to date, then runs the tests (what CI runs) |
+| `npm run check` | Type-checks, verifies the built prototype is up to date, then runs the tests (what CI runs) |
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
 | `specs/` | Constitution, feature specs, plans, tasks, templates |
-| `prototype/src/engine.js` | Simulation engine (pure, deterministic, no DOM) |
-| `prototype/src/app.html` | Prototype user interface; the engine is inlined at `/*ENGINE*/` |
+| `packages/engine/` | Simulation engine package in TypeScript (pure, deterministic, no DOM). Region data is an input; Colorado lives in `src/regions/colorado.ts` |
+| `prototype/src/app.html` | Prototype user interface; the build strips the engine's types and inlines it at `/*ENGINE*/` |
 | `prototype/index.html` | Built single-file prototype. Do not edit by hand |
-| `tests/` | `node:test` tests, named by requirement ID |
+| `tests/` | `node:test` tests, named by requirement ID; `fixtures/prototype-golden.json` holds results from the original JavaScript engine |
 | `docs/` | Design background and data sources |

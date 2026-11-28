@@ -138,6 +138,7 @@ svg text{font-family:Overpass,system-ui,sans-serif}
 <script>
 /*ENGINE*/
 {
+const REGION=COLORADO,TOWNS=REGION.places,TOWN=Object.fromEntries(TOWNS.map(t=>[t.id,t])),RANGES=COLORADO_RANGES,EXIST=REGION.railways;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const X=lon=>(lon+108)/3.8*1000,Y=lat=>(40.85-lat)*340,LON=x=>x/1000*3.8-108,LAT=y=>40.85-y/340;
@@ -223,7 +224,7 @@ function links(){const par={},f=x=>par[x]===undefined||par[x]===x?(par[x]=par[x]
  prop.lines.forEach(l=>{for(let i=1;i<l.st.length;i++){const a=f(l.st[i-1].id||'p'+l.st[i-1].lon+l.st[i-1].lat),b=f(l.st[i].id||'p'+l.st[i].lon+l.st[i].lat);par[a]=b}});
  return (a,b)=>par[a]!==undefined&&par[b]!==undefined&&f(a)===f(b)}
 function renderScore(){
- const lines=prop.lines.filter(l=>l.st.length>1);R=network(lines,{ski:$('ski').checked});
+ const lines=prop.lines.filter(l=>l.st.length>1);R=network(lines,{ski:$('ski').checked},REGION);
  const sc=SCEN[$('scen').value],pct=R.capex/sc.budget,ln=links();
  const goals=sc.goals.map(g=>{let ok,txt;if(g[0]==='link'){ok=ln(g[1],g[2]);txt=`Connect ${TOWN[g[1]].n} to ${TOWN[g[2]].n}`}else if(g[0]==='riders'){ok=R.total>=g[1];txt=`At least ${fmt(g[1])} riders a day`}else{ok=lines.some(l=>l.mode===g[1]);txt='Build at least one tram line'}return `<li class="${ok?'ok':'no'}">${ok?'✓':'○'} ${txt}</li>`});
  if(sc.goals.length)goals.push(`<li class="${pct<=1?'ok':'no'}">${pct<=1?'✓':'○'} Stay within ${money(sc.budget)}</li>`);
@@ -236,7 +237,7 @@ function renderScore(){
 function renderLines(){
  if(!prop.lines.length){$('lines').innerHTML='<p class="small" style="margin:0">No lines yet. Pick a mode above, then click towns on the map.</p>';return}
  const live=prop.lines.filter(l=>l.st.length>1);
- $('lines').innerHTML=prop.lines.map((l,i)=>{const a=analyzeLine(l),li=live.indexOf(l),rid=li>=0?R.lineRiders[li]:0,M=MODES[l.mode];
+ $('lines').innerHTML=prop.lines.map((l,i)=>{const a=analyzeLine(l,REGION),li=live.indexOf(l),rid=li>=0?R.lineRiders[li]:0,M=MODES[l.mode];
   let det='';if(i===sel){det=`<div class="detail">
    <label for="ln${i}">Line name</label><input type="text" id="ln${i}" data-f="name" data-i="${i}" value="${esc(l.name)}">
    <div class="row" style="flex-wrap:nowrap"><div style="flex:1"><label for="hw${i}">Train every</label><select id="hw${i}" data-f="hw" data-i="${i}">${[5,8,10,15,20,30,60,120].map(v=>`<option value="${v}" ${v===l.hw?'selected':''}>${v} min</option>`).join('')}</select></div>
@@ -280,7 +281,7 @@ svg.addEventListener('pointermove',e=>{
  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){const k=vb.w/svg.clientWidth;vb.x=drag.vx-dx*k;vb.y=drag.vy-dy*k;setVB();return}}
  const pt=toSvg(e),tip=$('tip'),wr=$('wrap').getBoundingClientRect();
  if(drawing>=0){hoverPt=snap(pt);drawPreview();const l=prop.lines[drawing];
-  if(l.st.length){const s=seg(l.st.at(-1),hoverPt,l.mode);tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>${s.len.toFixed(0)} km, ${s.time.toFixed(0)} min, ${money(s.cost)}${s.tunnel?`<br>${s.tunnel.toFixed(1)} km of tunnel (climb ${Math.round(s.climb)} m)`:''}${s.ex>.4?'<br>Reuses an existing corridor':''}`}else tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>Click to place the first station`;
+  if(l.st.length){const s=seg(l.st.at(-1),hoverPt,l.mode,REGION);tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>${s.len.toFixed(0)} km, ${s.time.toFixed(0)} min, ${money(s.cost)}${s.tunnel?`<br>${s.tunnel.toFixed(1)} km of tunnel (climb ${Math.round(s.climb)} m)`:''}${s.ex>.4?'<br>Reuses an existing corridor':''}`}else tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>Click to place the first station`;
   tip.style.display='block'}
  else{const t=e.target.dataset&&e.target.dataset.town;if(t){const o=TOWN[t];tip.innerHTML=`<b>${esc(o.n)}</b><br>Population ${fmt(o.pop)}<br>Elevation ${fmt(o.el)} m${o.vis?`<br>Visitors add ${Math.round(o.vis*100)}% to demand`:''}`;tip.style.display='block'}else tip.style.display='none'}
  tip.style.left=Math.min(e.clientX-wr.left+14,wr.width-250)+'px';tip.style.top=(e.clientY-wr.top+14)+'px';
@@ -309,7 +310,7 @@ $('newp').onclick=()=>{load({name:'My proposal',author:'',scen:$('scen').value,l
 const enc=encodeProposal,dec=decodeProposal;
 $('share').onclick=async()=>{const code=enc(prop);try{await navigator.clipboard.writeText(code);msg('Share code copied. Paste it to a friend; they choose Import code.')}catch(e){$('imp').style.display='block';$('impText').value=code;$('impText').select();msg('Copy the code from the box below.')}};
 $('impBtn').onclick=()=>{$('imp').style.display=$('imp').style.display==='none'?'block':'none'};
-$('impGo').onclick=()=>{try{const p=sanitizeProposal(dec($('impText').value));load(p);msg('Imported.');$('imp').style.display='none'}catch(e){msg('That code could not be read.')}};
+$('impGo').onclick=()=>{try{const p=sanitizeProposal(dec($('impText').value),REGION);load(p);msg('Imported.');$('imp').style.display='none'}catch(e){msg('That code could not be read.')}};
 $('cadd').onclick=()=>{const t=$('ctext').value.trim();if(!t)return;(prop.comments=prop.comments||[]).push({who:$('cname').value.trim().slice(0,40)||'Anonymous',at:$('canchor').value,text:t.slice(0,1000)});$('ctext').value='';renderComments()};
 drawStatic();drawExisting();load(SAMPLES[0]);setVB();
 }

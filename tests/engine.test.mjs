@@ -2,11 +2,19 @@
 // Each test names the requirement IDs it verifies; tests/traceability.test.mjs checks the links.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
+import * as engine from '../packages/engine/src/index.ts';
 
-const require = createRequire(import.meta.url);
-const E = require('../prototype/src/engine.js');
-const { TOWN, MODES } = E;
+const R = engine.COLORADO;
+// Bind the Colorado region so each test reads like the spec.
+const E = {
+  ...engine,
+  seg: (a, b, mode) => engine.seg(a, b, mode, R),
+  analyzeLine: (l) => engine.analyzeLine(l, R),
+  network: (lines, opt = {}) => engine.network(lines, opt, R),
+  stationPop: (s) => engine.stationPop(s, R),
+};
+const { MODES } = E;
+const TOWN = Object.fromEntries(R.places.map((p) => [p.id, p]));
 const T = (id) => ({ id, name: TOWN[id].n, lon: TOWN[id].lon, lat: TOWN[id].lat });
 const line = (mode, ids, hw = MODES[mode].hw, hours = 18) => ({ name: 'L', mode, hw, hours, st: ids.map(T) });
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);

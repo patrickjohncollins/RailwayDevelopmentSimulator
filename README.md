@@ -28,9 +28,10 @@ Background: [docs/design.md](docs/design.md).
 
 ## Develop
 
-Requires Node 20 or later. There are no dependencies to install.
+Requires Node 22.18 or later. The only dependency is TypeScript, for type checking.
 
 ```sh
+npm ci            # install TypeScript
 npm test          # engine tests and spec traceability
 npm run build     # rebuild prototype/index.html from prototype/src/
 npm run check     # what CI runs

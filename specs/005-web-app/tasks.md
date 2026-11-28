@@ -6,11 +6,11 @@ Each task names the requirements it serves. Tests come before the code they cove
 
 ## Engine
 
-- [ ] T001 Set up npm workspaces with `packages/engine` (TypeScript, `node:test` through `tsx` or compiled output) (WEB-009)
-- [ ] T002 Port the engine to TypeScript and move the SIM and SHR tests, all passing unchanged (WEB-009)
-- [ ] T003 Write SIM-019 tests with a small fixture region, then make region data an input (SIM-019)
-- [ ] T004 Make the prototype build inline the compiled engine and confirm it still works (WEB-009)
-- [ ] T005 Add a grid index for nearest-railway lookups and a performance test for 10 lines and 100 stations (WEB-013)
+- [x] T001 Set up npm workspaces with `packages/engine` (TypeScript, `node:test` through `tsx` or compiled output) (WEB-009)
+- [x] T002 Port the engine to TypeScript and move the SIM and SHR tests, all passing unchanged (WEB-009)
+- [x] T003 Write SIM-019 tests with a small fixture region, then make region data an input (SIM-019)
+- [x] T004 Make the prototype build inline the compiled engine and confirm it still works (WEB-009)
+- [x] T005 Add a grid index for nearest-railway lookups and a performance test for 10 lines and 100 stations (WEB-013)
 
 ## Data
 
