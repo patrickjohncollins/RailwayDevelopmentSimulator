@@ -142,22 +142,22 @@ A "Population spikes" switch, in the map legend and in the panel's map section (
 The 240 pixel scale and the 2.5 pixel radius are display choices, not model parameters.
 
 ### WEB-018 Hillshade and 3D terrain
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 When the region has terrain tiles (DATA-015), the map SHALL show hillshade from them under the railways at every zoom, and a "3D" control SHALL turn on MapLibre terrain from the same tiles with an exaggeration of 1.5 (placeholder), tilt the map to 45°, and allow tilting up to 60°. Turning 3D off SHALL return the map to north-up and flat, or to the spikes view's tilt while population spikes (WEB-017) are on; turning spikes off while 3D is on SHALL keep a 45° tilt. Drag rotation SHALL stay locked in both modes; on touch screens two-finger drag SHALL tilt only while 3D is on. The terrain credit of DATA-016 SHALL be shown while terrain is drawn. A region without terrain tiles SHALL show no hillshade and no 3D control.
 
 ### WEB-019 Drawing while tilted
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 Drawing and editing (WEB-007, WEB-012, WEB-016) SHALL work up to 50° of tilt, the tilt of the population spikes view (WEB-017), snapping by screen distance as on a flat map. Above 50° a click SHALL NOT add a station or bend point, and the app SHALL show a hint to tilt the map down to draw.
 
 ### WEB-020 Tunnels, viaducts and grades on the map
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 When SIM-022 applies, each proposal segment SHALL be drawn as its runs: tunnels dashed and faded, viaducts with a dark casing, and surface track in the line's colour. OSM railways tagged `tunnel=yes` (or any `tunnel` value other than `no`) SHALL be drawn dashed and faded in the same way, which requires the `tunnel` and `bridge` tags in the railway tiles.
 
 ### WEB-021 Elevation profile
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 When SIM-022 applies, the panel of the selected line SHALL show its elevation profile from the first station to the last: ground and track height against track distance, tunnels and viaducts marked, stations labelled, and the line's largest grade compared with the mode's maximum.
 

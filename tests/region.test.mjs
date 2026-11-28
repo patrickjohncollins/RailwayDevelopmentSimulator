@@ -134,3 +134,15 @@ test('SIM-020 WEB-013 scorecard for 10 lines and 100 stations in a 20,000-town r
   const ms = (performance.now() - t0) / runs;
   assert.ok(ms < 50, `took ${ms.toFixed(1)} ms`);
 });
+
+test('SIM-022 WEB-013 scorecard with an elevation grid for 10 lines and 100 stations in a 20,000-town region computes in under 50 ms', () => {
+  const w = 801, h = 601, data = new Int16Array(w * h); // every 1/40°; sampling cost does not depend on grid spacing
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) data[r * w + c] = Math.round(800 + 600 * Math.sin(c / 9) * Math.cos(r / 7));
+  const reg = { ...synthetic(20000), elevation: { west: 0, south: 40, east: 20, north: 55, w, h, data } }, lines = proposal(reg);
+  const first = E.network(lines, {}, reg); // warm up and build the region indexes
+  assert.ok(first.A.some((a) => a.segs.some((s) => s.runs.length > 0)));
+  const runs = 5, t0 = performance.now();
+  for (let i = 0; i < runs; i++) E.network(lines, {}, reg);
+  const ms = (performance.now() - t0) / runs;
+  assert.ok(ms < 50, `took ${ms.toFixed(1)} ms`);
+});

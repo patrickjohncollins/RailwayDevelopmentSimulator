@@ -206,7 +206,7 @@ Acceptance:
 - A bend point that pulls a segment onto an existing railway raises its corridor share.
 
 ### SIM-022 Grades and tunnels from elevation
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 When the region carries an elevation grid (DATA-006), the engine SHALL derive elevation, climb, grade, tunnels and viaducts from it instead of from the terrain index. The terrain index of SIM-019 still sets the mountain share `m` used by the cost and speed formulas of SIM-006 and SIM-007.
 - Ground height at a point SHALL be the bilinear interpolation of the four surrounding grid points, with points outside the grid taken from its nearest edge.
