@@ -118,8 +118,11 @@ Status: Draft · Verification: review
 
 The app SHOULD be deployed from the main branch to GitHub Pages by a GitHub Actions workflow, at no cost. Any paid hosting or storage SHALL need the owner's approval first.
 
+## Decisions
+
+- 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
+
 ## Open questions
 
-- Is the whole of Colorado the right first region, or should phase 1 cover only the Front Range and I-70 corridor to keep tiles small?
 - React plus TypeScript (the design's recommendation) or plain TypeScript with a small UI library? The plan assumes React.
 - Is GitHub Pages acceptable for hosting, given PMTiles files for Colorado are expected to be roughly 100 to 300 MB? This is an estimate to be confirmed by the first data build. GitHub Pages limits sites to 1 GB.
