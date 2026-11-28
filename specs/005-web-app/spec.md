@@ -28,7 +28,7 @@ Out of scope for phase 1:
 ## Requirements
 
 ### WEB-001 Static site
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that run from any static host with no server code. The build SHALL be reproducible with `npm ci && npm run build` from a clean checkout plus the data files from WEB-010.
 
@@ -38,9 +38,9 @@ Status: Accepted · Verification: manual
 The app SHALL show a MapLibre GL map of Colorado (bounding box 109.06°W to 102.04°W, 36.99°N to 41.00°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 6 through 16.
 
 ### WEB-003 No volunteer tile servers
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
-The built app SHALL NOT contain or request URLs on `openstreetmap.org`, `openrailwaymap.org` or other volunteer-run tile servers. A test SHALL scan the build output for those hostnames.
+The built app SHALL NOT contain or request tile, API or data URLs on volunteer-run servers: any host under `openrailwaymap.org`, `tile.openstreetmap.org`, `tile.osm.org`, `api.openstreetmap.org` or `overpass-api.de`. Plain links for people to follow, such as the OSM copyright page, are allowed. Fonts, tiles and data SHALL be served from the app's own site. A test SHALL scan the build output for the banned hosts.
 
 ### WEB-004 Attribution
 Status: Accepted · Verification: manual
@@ -96,7 +96,7 @@ Large outputs SHALL NOT be committed to git. They SHALL be published as files on
 ### WEB-011 Scenarios, scorecard and proposals
 Status: Accepted · Verification: manual
 
-The app SHALL include the scorecard and busiest trips (MAP-008), the scenarios (MAP-009), local saving and samples (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link.
+The app SHALL include the scorecard and busiest trips (MAP-008), the scenarios (MAP-009), local saving and samples (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link. On the real map, a scenario goal to connect two towns SHALL count as met when one connected part of the network has a station within 3 km of each town.
 
 ### WEB-012 Line editing
 Status: Accepted · Verification: manual
@@ -104,7 +104,7 @@ Status: Accepted · Verification: manual
 Beyond MAP-007, a user SHALL be able to drag a station of the selected line to move it and insert a station by clicking on a segment of the selected line. Undo and redo SHALL cover the last 50 edits.
 
 ### WEB-013 Performance
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 On a mid-range laptop, recomputing the scorecard for a proposal with 10 lines and 100 stations SHALL take under 50 ms, so results update while the pointer moves. The app's JavaScript SHALL be under 1.5 MB gzipped, excluding tiles and region data.
 
