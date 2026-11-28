@@ -106,6 +106,12 @@ jobs:
             ZIP="build/tmas/${MON}_${TMAS_YEAR}_ccs_data.zip"
             # A missing or unreadable month is skipped with a warning; the fit's minimum days per day type still apply (CAL-008).
             if [ ! -f "$ZIP" ]; then echo "::warning::Release tmas-$TMAS_YEAR has no $(basename "$ZIP"); skipping $MON"; continue; fi
+            # FHWA's own copy of a month can be cut short (October 2025 is); the files before the cut can still be recovered.
+            if ! unzip -tq "$ZIP" > /dev/null 2>&1; then
+              echo "::warning::$(basename "$ZIP") is damaged; recovering what it holds"
+              yes | zip -FF "$ZIP" --out build/tmas/fixed.zip > /dev/null 2>&1 || true
+              if [ -f build/tmas/fixed.zip ]; then mv build/tmas/fixed.zip "$ZIP"; fi
+            fi
             VOL=$(unzip -Z1 "$ZIP" 2>/dev/null | grep -i "^${TMAS_STATE_CODE}_.*\.vol$" || true)
             if [ -z "$VOL" ]; then echo "::warning::No readable $TMAS_STATE_CODE volume file in $(basename "$ZIP"); skipping $MON"; rm -f "$ZIP"; continue; fi
             echo "$MON: $VOL"
