@@ -1,6 +1,20 @@
 {
  "region": "colorado",
  "note": "Hand-curated inputs that OpenStreetMap does not provide. Visitor multipliers and terrain ranges are placeholders (see specs/001 SIM-012 and DATA-006). Seasonal profiles (CAL-003) are placeholder assignments.",
+ "gtfs": [
+  {"id": "rtd", "name": "RTD Denver", "url": "https://www.rtd-denver.com/files/gtfs/google_transit.zip", "mdbId": "mdb-178",
+   "terms": "https://www.rtd-denver.com/open-records/open-spatial-information/gtfs", "label": "Derived from RTD data under RTD's licence agreement", "publishDerived": true},
+  {"id": "amtrak", "name": "Amtrak", "url": "https://content.amtrak.com/content/gtfs/GTFS.zip",
+   "terms": "https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342", "label": "Derived from Amtrak data under Amtrak's terms of use", "publishDerived": true}
+ ],
+ "projects": [
+  {"name": "Colorado Connector, Denver to Fort Collins", "status": "funded", "mode": "reg", "hw": 240, "hours": 12, "opens": "2029",
+   "note": "Phase 1: three daily round trips on RTD's B Line and BNSF track", "source": "https://www.codot.gov/programs/transitandrail/assets/joint-service-fact-sheet_accessible.pdf",
+   "stops": ["Denver", "Westminster", "Broomfield", "Louisville", "Boulder", "Longmont", "Loveland", "Fort Collins"]},
+  {"name": "Colorado Connector, Denver to Pueblo", "status": "proposed", "mode": "reg", "opens": "2032",
+   "note": "Phase 2, pending voter approval of a rail district sales tax", "source": "https://en.wikipedia.org/wiki/Colorado_Connector",
+   "stops": ["Denver", "Littleton", "Colorado Springs", "Pueblo"]}
+ ],
  "visitors": {
   "Denver": 0.3,
   "Golden": 0.3,

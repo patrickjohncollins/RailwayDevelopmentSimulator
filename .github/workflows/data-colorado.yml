@@ -115,6 +115,25 @@ jobs:
             --curated "data/curated/$REGION.json" --osm-date "$OSM_DATE" $PLACES_ARG $PROFILES_ARG | tee -a "$GITHUB_STEP_SUMMARY"
           cp "build/region-$REGION.json" dist/
 
+      - name: Derive today's rail services from GTFS, and curated projects (SVC-001 to SVC-007, SVC-015)
+        run: |
+          set -o pipefail
+          mkdir -p build/gtfs
+          FEEDS=""
+          # SVC-001: only feeds whose terms allow publishing derived data. Raw feeds stay in build/ (SVC-007).
+          for ROW in $(node -e "for (const f of (require('./data/curated/$REGION.json').gtfs || [])) if (f.publishDerived === true) console.log(f.id + '|' + f.url)"); do
+            ID="${ROW%%|*}"; URL="${ROW#*|}"
+            if curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -o "build/gtfs/$ID.zip" "$URL" && unzip -o -q "build/gtfs/$ID.zip" -d "build/gtfs/$ID"; then
+              DIR=$(dirname "$(find "build/gtfs/$ID" -name stops.txt | head -1)")
+              FEEDS="$FEEDS --feed $ID=$DIR"
+            else
+              echo "::warning::Could not download the $ID GTFS feed from $URL; its services are left out"
+            fi
+          done
+          node data/scripts/gtfs-to-services.mjs --region "build/region-$REGION.json" --curated "data/curated/$REGION.json" \
+            $FEEDS --date "$(date -u +%F)" -o build | tee -a "$GITHUB_STEP_SUMMARY"
+          cp "build/services-$REGION.json" build/gtfs-match-report.md dist/
+
       - name: Build railway and station tiles (WEB-005, WEB-006)
         run: |
           tippecanoe -q -o dist/rail.pmtiles -Z5 -z14 --force \
@@ -160,8 +179,9 @@ jobs:
             echo "| Protomaps basemap build | $BASEMAP_BUILD, max zoom ${{ inputs.basemap_maxzoom }} | ODbL 1.0, © OpenStreetMap contributors; Protomaps schema |"
             if [ -n "$CENSUS_STATES" ]; then echo "| US Census 2020 redistricting data (PL 94-171) places and POP100, $CENSUS_STATES | 2020 | Public domain |"; fi
             echo "| AWS Terrain Tiles, terrarium, zoom 5 to ${{ inputs.terrain_maxzoom }} (https://registry.opendata.aws/terrain-tiles) | retrieved $(date -u +%Y-%m-%d) | 3DEP data courtesy of the U.S. Geological Survey; other sources per https://github.com/tilezen/joerd/blob/master/docs/attribution.md (DATA-014) |"
+            node -e "for (const f of require('./build/services-$REGION.json').feeds) console.log('| ' + f.name + ' GTFS (' + f.url + '), rail only, in services-$REGION.json | timetable for ' + f.day + ', downloaded ' + f.downloaded + ' | ' + f.label + ' (' + f.terms + '). Not under the project licences (SVC-007) |')"
             if [ -n "$PROFILES_ARG" ]; then echo "| FHWA TMAS continuous count stations, state $TMAS_STATE, monthly volume files (https://highways.dot.gov/policy/policy-information/data-programs/tmas) | $TMAS_YEAR | US government work (17 U.S.C. 105); FHWA states no licence |"; fi
-            echo "| Curated visitor multipliers and terrain ranges | data/curated/$REGION.json at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
+            echo "| Curated visitor multipliers, terrain ranges and rail projects | data/curated/$REGION.json at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
           } | tee dist/SOURCES.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$REGION_GZ" -gt 2097152 ]; then echo "::warning::region-$REGION.json is over 2 MB gzipped (WEB-010)"; fi
 
