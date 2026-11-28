@@ -10,6 +10,7 @@ import { MODES, km, seg, type Line, type Proposal, type Station } from '@rds/eng
 import { addBend, linePath, moveBend, moveStation, removeBend, segmentPath, insertStation } from './lib/bends.ts';
 import { buildStyle } from './mapStyle.ts';
 import { snap, type Candidate } from './lib/snap.ts';
+import { stationKind, stationTitle } from './lib/labels.ts';
 import type { LoadedRegion } from './lib/region.ts';
 
 let protocolAdded = false;
@@ -84,7 +85,7 @@ export function MapView(props: Props) {
       const p = f.properties || {};
       const rows = [['Operator', p.operator], ['Usage', p.usage || p.service], ['Type', p.railway], ['Gauge', p.gauge && `${p.gauge} mm`], ['Electrified', p.electrified], ['Max speed', p.maxspeed]]
         .filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
-      return { title: p.name || 'Unnamed railway', lines: rows.length ? rows : ['No further details in OpenStreetMap'] };
+      return { title: p.name || 'Unnamed railway', lines: rows.length ? rows : ['No further details'] };
     };
 
     map.on('mousemove', (e) => {
@@ -127,7 +128,7 @@ export function MapView(props: Props) {
         const p = P.region.places.find((x) => x.id === f.properties.id);
         if (p) P.onHover({ x: e.point.x, y: e.point.y, html: { title: p.n, lines: [`Population ${p.pop.toLocaleString('en-US')}${p.est ? ' (estimated)' : ''}`, `Elevation ${Math.round(p.el).toLocaleString('en-US')} m${p.eleEst ? ' (estimated)' : ''}`, ...(p.vis ? [`Visitors add ${Math.round(p.vis * 100)}% to demand`] : [])] } });
       } else if (f?.layer.id === 'stations') {
-        P.onHover({ x: e.point.x, y: e.point.y, html: { title: f.properties.name || 'Unnamed station', lines: [`OpenStreetMap ${f.properties.railway || 'station'}`] } });
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: stationTitle(f.properties.name), lines: [stationKind(f.properties.railway)] } });
       } else P.onHover(null);
     });
 

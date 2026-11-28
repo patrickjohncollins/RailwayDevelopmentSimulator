@@ -63,7 +63,7 @@ Clicking a railway SHALL show its name, operator, usage, gauge, electrification 
 ### WEB-006 Stations and towns
 Status: Accepted · Verification: manual
 
-The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file.
+The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. A station's tooltip SHALL show its name and a plain description of its kind (railway station, halt or tram stop), not the data source's tag names; the source is credited in the map attribution (WEB-004). Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file.
 
 ### WEB-007 Drawing on the real map
 Status: Accepted · Verification: manual
