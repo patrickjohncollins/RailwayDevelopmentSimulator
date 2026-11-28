@@ -8,7 +8,7 @@ import { Protocol } from 'pmtiles';
 // MapLibre 6 loads its worker from a separate file; Vite copies it into the build next to the app.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { MODES, analyzeLine, km, skey, type Line, type ModeId, type Proposal, type Region, type Station } from '@rds/engine';
-import { addBend, linePath, moveBend, moveStation, removeBend, removeStation, segmentPath, insertStation } from './lib/bends.ts';
+import { addBend, freehandVia, linePath, moveBend, moveStation, removeBend, removeStation, segmentPath, insertStation } from './lib/bends.ts';
 import { previewSegment, type Tool } from './lib/preview.ts';
 import { catchment, circle } from './lib/cards.ts';
 import { buildStyle, hillshadeLayer, RAIL_LAYERS, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
@@ -78,7 +78,7 @@ export function MapView(props: Props) {
   live.current = props;
   const ready = useRef(false);
   // A press on the selected line becomes a bend point once the pointer moves (WEB-016); a click inserts a station.
-  type Drag = { kind: 'station'; li: number; si: number; x: number; y: number } | { kind: 'press'; li: number; x: number; y: number }
+  type Drag = { kind: 'free'; li: number; pts: { lon: number; lat: number }[] } | { kind: 'station'; li: number; si: number; x: number; y: number } | { kind: 'press'; li: number; x: number; y: number }
     | { kind: 'bend'; li: number; si: number; bi: number; line: Line; moved: boolean };
   const drag = useRef<Drag | null>(null);
 
@@ -138,6 +138,12 @@ export function MapView(props: Props) {
         if (Math.hypot(e.point.x - D.x, e.point.y - D.y) < 4) return;
         const s = candidates(e.point).station;
         setFeatures(map, P.proposal, P.sel, P.region, { li: D.li, line: moveStation(P.proposal.lines[D.li], D.si, s) });
+        return;
+      }
+      if (D?.kind === 'free') { // UI-008
+        D.pts.push({ lon: e.lngLat.lng, lat: e.lngLat.lat });
+        const L = P.proposal.lines[D.li];
+        (map.getSource('preview') as GeoJSONSource)?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...D.pts.map((q) => [q.lon, q.lat])] }, properties: { color: L.color || MODES[L.mode].col } });
         return;
       }
       if (D?.kind === 'press') {
@@ -200,8 +206,16 @@ export function MapView(props: Props) {
       } else P.onHover(null);
     });
 
+    map.boxZoom.disable(); // UI-008: Shift-drag draws a freehand path instead of zooming to a box
+    let skipClick = false;
     map.on('mousedown', (e) => {
       const P = live.current;
+      if (P.drawing >= 0 && e.originalEvent.shiftKey && P.proposal.lines[P.drawing]?.st.length && map.getPitch() <= MAX_DRAW_PITCH) { // UI-008
+        e.preventDefault();
+        drag.current = { kind: 'free', li: P.drawing, pts: [{ lon: e.lngLat.lng, lat: e.lngLat.lat }] };
+        return;
+      }
+      if ((e.originalEvent.ctrlKey || e.originalEvent.metaKey) && P.drawing < 0) return; // UI-008: Ctrl-click removes, never drags
       if (P.drawing >= 0 || P.sel < 0 || P.tool === 'remove' || LINE_TOOLS.includes(P.tool)) return;
       const f = map.queryRenderedFeatures(e.point, { layers: EDIT_LAYERS }).find((x) => x.properties.li === P.sel);
       if (!f) return;
@@ -216,6 +230,16 @@ export function MapView(props: Props) {
     map.on('mouseup', (e) => {
       const D = drag.current, P = live.current;
       drag.current = null;
+      if (D?.kind === 'free') { // UI-008: the path becomes bend points (200 m apart) to a station where the drag ends
+        const L = P.proposal.lines[D.li], last = L?.st.at(-1);
+        if (!L || !last || D.pts.length < 3) return;
+        skipClick = true;
+        const s = candidates(e.point).station, st = [...L.st];
+        st[st.length - 1] = { ...last, via: freehandVia([...D.pts, s], 0.2, last) };
+        if (!st[st.length - 1].via!.length) delete st[st.length - 1].via;
+        P.onEditLine(D.li, { ...L, st: [...st, s] });
+        return;
+      }
       if (!D || D.kind === 'press') return;
       if (D.kind === 'station') { // UI-004: a click without a drag opens the card and leaves the station where it is
         if (Math.hypot(e.point.x - D.x, e.point.y - D.y) >= 4) P.onEditLine(D.li, moveStation(P.proposal.lines[D.li], D.si, candidates(e.point).station));
@@ -232,6 +256,15 @@ export function MapView(props: Props) {
 
     map.on('click', (e) => {
       const P = live.current;
+      if (skipClick) { skipClick = false; return; } // UI-008: the freehand drag already placed its station
+      const ctrl = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
+      if (ctrl && P.drawing < 0 && P.sel >= 0) { // UI-008: Ctrl-click (Cmd-click) removes a station or bend point of the selected line
+        const hit = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations'] }).find((x) => x.properties.li === P.sel);
+        const L = P.proposal.lines[P.sel];
+        if (hit?.layer.id === 'proposal-bends') P.onEditLine(P.sel, removeBend(L, hit.properties.si, hit.properties.bi));
+        else if (hit?.layer.id === 'proposal-stations') P.onEditLine(P.sel, removeStation(L, hit.properties.si));
+        if (hit) return;
+      }
       if (P.drawing >= 0) {
         if (map.getPitch() > MAX_DRAW_PITCH) return; // WEB-019: the hover tip already asks to tilt down
         const s = candidates(e.point).station, L = P.proposal.lines[P.drawing], last = L.st.at(-1);

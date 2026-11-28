@@ -75,14 +75,14 @@ Status: Implemented · Verification: test
 While drawing a line, with a line tool, or with the Add station tool and a line selected, the app SHALL draw a circle of the mode's catchment radius around the point a click would place, and state the people in towns whose centre lies inside it and how many towns that is. The station card SHALL also show the SIM-012 population the ridership model uses there, so the two can be compared. Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
 
 ### UI-007 Service window
-Status: Draft · Verification: manual
+Status: Implemented · Verification: test
 
-Each line SHALL have a service window for its operating plan (constitution 4): headway in minutes, hours of service per day, stopping pattern (all stations, or which stations a service skips) and the fleet the engine computes (SIM-008). It SHALL show a time-distance diagram: stations on one axis, minutes on the other, one trace per train over one hour. Run times SHALL come from the engine, never typed in. Until ridership has time-of-day demand (CAL-004), a line SHALL have one headway; UI-009 adds time bands later.
+Each line SHALL have a service window for its operating plan (constitution 4), opened from the line card and the line's detail in the side panel. It SHALL let the user set headway and hours of service, set the stopping pattern by marking intermediate stations as passed (SIM-033; the ends are always stops), and show end-to-end time, round trip, trains needed and operating cost (SIM-008). It SHALL show a time-distance diagram over one hour: stations by distance on one axis, minutes on the other, one trace per train in each direction, trains leaving each end every headway, with trains already running at minute 0 included. Run times SHALL come from the engine, never typed in. Until ridership has time-of-day demand (CAL-004), a line SHALL have one headway; UI-009 adds time bands later.
 
 ### UI-008 Remove and freehand gestures
-Status: Draft · Verification: manual
+Status: Implemented · Verification: test
 
-Ctrl-click (Cmd-click on macOS), or a click with the Remove tool, on a station or bend point of the selected line SHALL remove it as one undoable step. Shift-drag while drawing SHALL lay a freehand path that becomes bend points (WEB-016), simplified so no two bend points are closer than 200 m (placeholder).
+Ctrl-click (Cmd-click on macOS), or a click with the Remove tool, on a station or bend point of the selected line SHALL remove it as one undoable step. Shift-drag while drawing SHALL lay a freehand path from the line's last station; where the drag ends becomes the next station, and the path becomes bend points (WEB-016) of that segment, thinned so no two bend points, nor a bend point and the stations either side, are closer than 200 m (placeholder). Shift-drag SHALL NOT zoom to a box while this applies.
 
 ### UI-009 Headway by time of day
 Status: Draft · Verification: test

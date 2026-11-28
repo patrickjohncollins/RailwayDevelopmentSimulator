@@ -88,3 +88,19 @@ export function removeStation(line: Line, si: number): Line {
   st.splice(si - 1, 2, withVia(prev, via));
   return { ...line, st };
 }
+
+/** UI-008: a freehand path thinned so that kept points are at least minKm apart; the last point is the next station, so it is dropped. */
+export function freehandVia(pts: Pt[], minKm: number, from: Pt): LngLat[] {
+  const out: LngLat[] = [];
+  let last = from;
+  for (const p of pts.slice(0, -1)) {
+    if (kmApprox(last, p) >= minKm) { out.push(ll(p)); last = p; }
+  }
+  const end = pts[pts.length - 1];
+  if (end && out.length && kmApprox({ lon: out[out.length - 1][0], lat: out[out.length - 1][1] }, end) < minKm) out.pop();
+  return out;
+}
+const kmApprox = (a: Pt, b: Pt) => {
+  const k = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  return Math.hypot((a.lon - b.lon) * k, a.lat - b.lat) * 111.32;
+};

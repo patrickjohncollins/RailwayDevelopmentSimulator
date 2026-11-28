@@ -27,7 +27,7 @@ export interface Region {
   elevation?: ElevationGrid;
 }
 
-export interface Station { id?: string; name: string; lon: number; lat: number; via?: LngLat[] } // via: SIM-021 bend points to the next station
+export interface Station { id?: string; name: string; lon: number; lat: number; via?: LngLat[]; pass?: boolean } // via: SIM-021 bend points to the next station; pass: SIM-033
 /** SVC-008: today's timetable for an existing-service line: headway (min), hours, scheduled segment times (min). */
 export interface BaseTimetable { hw: number; hours: number; t?: number[] }
 export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[]; base?: BaseTimetable }
@@ -415,18 +415,22 @@ export interface LineResult {
   civil: number; stations: number; trains: number; capex: number; opex: number; tkm: number;
 }
 
+/** SIM-033: trains pass station i without stopping. The first and last stations are always stops. */
+export const passes = (L: Line, i: number): boolean => !!L.st[i]?.pass && i > 0 && i < L.st.length - 1;
+
 export function analyzeLine(L: Line, region: Region, cache?: StationCache): LineResult {
   const M = MODES[L.mode], segs: Segment[] = [];
   for (let i = 0; i < L.st.length - 1; i++) {
     const g = seg(L.st[i], L.st[i + 1], L.mode, region, cache), t = L.base?.t?.[i];
     if (L.base) g.cost = 0; // SVC-008: existing track costs nothing
     if (t !== undefined && Number.isFinite(t) && t > 0) g.time = t; // SVC-008: scheduled time replaces SIM-007
+    else if (passes(L, i + 1)) g.time -= M.stop + M.dwell; // SIM-033: no stop at a station trains pass
     segs.push(g);
   }
   const len = segs.reduce((s, x) => s + x.len, 0), time = segs.reduce((s, x) => s + x.time, 0);
   const tunnel = segs.reduce((s, x) => s + x.tunnel, 0);
   const rt = 2 * time + 12, fleet = L.st.length > 1 ? Math.ceil((rt / L.hw) * 1.1) : 0;
-  const civil = segs.reduce((s, x) => s + x.cost, 0), stations = L.base ? 0 : L.st.length * M.st;
+  const civil = segs.reduce((s, x) => s + x.cost, 0), stations = L.base ? 0 : L.st.filter((_, i) => !passes(L, i)).length * M.st; // SIM-033: passed stations cost nothing
   // SVC-008: an existing line pays only for trains beyond those its current timetable needs.
   const baseFleet = L.base && L.st.length > 1 ? Math.ceil((rt / L.base.hw) * 1.1) : 0;
   const trains = Math.max(0, fleet - baseFleet) * M.train;
@@ -494,10 +498,12 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
     if (L.st.length < 2) return;
     L.st.forEach((s, i) => {
       const k = skey(s), n = k + '|' + li;
-      info.set(k, s);
-      add('in:' + k, n, L.hw / 2);
-      add(n, 'out:' + k, 0);
-      nodes.add(k);
+      if (!passes(L, i)) { // SIM-033: riders cannot board or leave where trains pass
+        info.set(k, s);
+        add('in:' + k, n, L.hw / 2);
+        add(n, 'out:' + k, 0);
+        nodes.add(k);
+      }
       if (i > 0) {
         const w = A[li].segs[i - 1].time, p = skey(L.st[i - 1]) + '|' + li;
         add(p, n, w); add(n, p, w);
@@ -590,7 +596,7 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
     if (L.mode !== 'tram' || L.st.length < 2) return;
     const f = Math.sqrt(10 / L.hw) * Math.min(1, L.hours / 18);
     let r = 0;
-    L.st.forEach((s) => { r += 900 * Math.pow(Math.min(4, urbanPop(s, region) / 100000), 0.7) * f; });
+    L.st.forEach((s, i) => { if (passes(L, i)) return; r += 900 * Math.pow(Math.min(4, urbanPop(s, region) / 100000), 0.7) * f; });
     lineRiders[li] += r; total += r; rev += r * 2.5; carKm += r * 4 * 0.4;
     dayRiders.forEach((_, k) => (dayRiders[k] += r));
   });
@@ -653,6 +659,7 @@ export function sanitizeProposal(input: unknown, region?: Region): Proposal {
             const st: Station = { id: region && place(region, s.id) ? String(s.id) : undefined, name: str(s.name, 'Stop', 60), lon: +s.lon, lat: +s.lat };
             const via = sanitizeVia(s.via);
             if (via.length) st.via = via;
+            if (s.pass === true) st.pass = true; // SIM-033
             return st;
           }),
       })),
