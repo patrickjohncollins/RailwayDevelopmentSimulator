@@ -116,9 +116,9 @@ Status: Accepted · Verification: manual
 All panel controls SHALL be usable by keyboard with a visible focus, text SHALL meet WCAG 2.2 AA contrast in light and dark themes, and controls SHALL be at least 44 px tall.
 
 ### WEB-015 Hosting
-Status: Accepted · Verification: review
+Status: Implemented · Verification: review
 
-The app SHALL be deployed from the main branch to Cloudflare Pages, at a free `*.pages.dev` address until the owner registers a domain, and SHALL stay within Cloudflare's free tiers. The GitHub Pages deployment SHALL keep running until the Cloudflare deployment has passed the manual checks of WEB-002, WEB-005 and WEB-018, and SHALL then be retired. Any paid hosting, storage or domain SHALL need the owner's approval first, and the owner creates and holds the accounts.
+The app SHALL be deployed from the main branch to Cloudflare Pages, at a free `*.pages.dev` address until the owner registers a domain, and SHALL stay within Cloudflare's free tiers. The app SHALL NOT also be deployed to GitHub Pages, which was retired once the Cloudflare deployment passed the manual checks of WEB-002, WEB-005 and WEB-018. Any paid hosting, storage or domain SHALL need the owner's approval first, and the owner creates and holds the accounts.
 
 ### WEB-023 Region data in object storage
 Status: Implemented · Verification: manual
@@ -135,7 +135,7 @@ Manual check: on the deployed site the basemap, railways, terrain and region fil
 Free tier limits apply: Pages Functions count as Workers requests (100,000 a day on the free plan), so one map session of a few hundred tile requests uses about 0.3% of a day. When traffic nears that limit, the owner chooses between the $5 a month Workers Paid plan and serving R2 from a custom domain with caching.
 
 ### WEB-024 Pull request previews
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 Every pull request from a branch of this repository SHALL get a preview deployment on Cloudflare Pages, rebuilt on each push and reported on the pull request as a check with its URL. Previews SHALL use the same data route and release as production (WEB-023). Once the app stores anything on a server (spec 003, SHR-007 onward), previews SHALL use a separate test store and SHALL NOT write to production data. Pull requests from forks get no preview, because Cloudflare does not build them; a maintainer can push such a branch here to get one.
 
@@ -201,4 +201,5 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: terrain tiles and the elevation grid are built by the data workflow and hosted on GitHub Pages with the rest of the data, capped at zoom 12 to fit the 1 GB limit (owner's choice, from the 3D terrain analysis). External terrain tile hosts are not used, so WEB-003 is unchanged.
 - 2026-11-28: the app moves to Cloudflare Pages, starting free on a `*.pages.dev` address, with region data in Cloudflare R2 and a preview per pull request (owner's choice, from the hosting and proposal storage analysis). This supersedes the GitHub Pages decision above once WEB-015's checks pass. A custom domain comes later and needs the owner's approval.
 - 2026-11-28: the Cloudflare Pages project is `railsimulator`, served at https://railsimulator.pages.dev (`railsim.pages.dev` belongs to someone else). WEB-023 passed its manual check there: a range request for `data/basemap.pmtiles` returned 206, the region file loaded, a missing file returned 404, and the map rendered with data from R2.
+- 2026-11-28: GitHub Pages is retired (owner's request). On https://railsimulator.pages.dev the map, existing railways and 3D terrain all loaded from R2, so WEB-015 is met. Pull request 32 got a preview at its own address, reported as a check, and that preview served the same data (WEB-024).
 - 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).

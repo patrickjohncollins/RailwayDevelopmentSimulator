@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// base './' so the site works from a GitHub Pages project path (WEB-015).
+// base './' so the site works from any path, including a preview address or a static host's sub-folder (WEB-001, WEB-015).
 export default defineConfig({
   base: './',
   plugins: [react()],

@@ -6,7 +6,11 @@ An open source, spec-driven sandbox for proposing, costing and discussing how th
 
 ## Try the web app
 
-The web app shows all of Colorado on a real map with every railway, station and town from OpenStreetMap. Draw high speed, regional and tram lines, drag stations, and share a proposal as a link. Once GitHub Pages is enabled it is published from `main` by [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+The web app shows all of Colorado on a real map with every railway, station and town from OpenStreetMap. Draw high speed, regional and tram lines, drag stations, and share a proposal as a link.
+
+**Open it at https://railsimulator.pages.dev**
+
+Cloudflare Pages publishes the site from `main`, and the map data comes from Cloudflare R2. Every pull request gets its own preview address, which appears as a check on the pull request.
 
 To run it locally:
 
