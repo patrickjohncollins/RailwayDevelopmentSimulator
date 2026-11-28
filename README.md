@@ -20,14 +20,6 @@ npm run data      # downloads the latest Colorado data release (about 500 MB)
 npm run dev       # http://localhost:5173
 ```
 
-## Try the prototype
-
-Open [`prototype/index.html`](prototype/index.html) in a browser. No build or server is needed.
-
-Pick High speed, Regional or Tram, click towns to add stations, and watch cost, tunnels, fleet, riders and the grade update. Try the I-70 Mountain challenge: connect Denver to Breckenridge, Vail and Winter Park for under $8B.
-
-All data in the prototype is hand-entered and approximate, and every cost and ridership parameter is a placeholder. See the specs for the formulas.
-
 ## How the project works
 
 Behavior is defined in [`specs/`](specs/) as numbered, testable requirements, guided by the [constitution](specs/000-constitution.md). Tests name the requirements they verify, and a traceability test keeps the two in step.
