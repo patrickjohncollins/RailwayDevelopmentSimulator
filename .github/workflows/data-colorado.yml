@@ -1,4 +1,4 @@
-# Builds the Colorado region data from OpenStreetMap, the 2020 US Census and AWS Terrain Tiles (spec 005 WEB-010, spec 004 DATA-001 to DATA-016).
+# Builds the Colorado region data from OpenStreetMap, the 2020 US Census, AWS Terrain Tiles and FHWA traffic counts (spec 005 WEB-010, spec 004 DATA-001 to DATA-016, spec 007 CAL-008).
 # Run it by hand: Actions → "Build Colorado data" → Run workflow.
 name: Build Colorado data
 
@@ -27,6 +27,9 @@ env:
   # DATA-013: 2020 redistricting (PL 94-171) state folder and file prefix for Census places, as "Folder:prefix",
   # comma separated for several states. Leave empty outside the US.
   CENSUS_STATES: 'Colorado:co'
+  # CAL-008: FHWA TMAS continuous counts for seasonal profiles: the state's FIPS code and the year. Leave empty outside the US.
+  TMAS_STATE: '08'
+  TMAS_YEAR: '2025'
 
 jobs:
   build:
@@ -83,12 +86,33 @@ jobs:
           node data/scripts/census-places.mjs $FILES -o build/census-places.json | tee -a "$GITHUB_STEP_SUMMARY"
           echo "PLACES_ARG=--places build/census-places.json" >> "$GITHUB_ENV"
 
+      - name: Fit seasonal profiles from FHWA continuous counts (CAL-008)
+        if: ${{ env.TMAS_STATE != '' }}
+        # A change in FHWA's files should not stop the data build: the region then keeps the built-in placeholder profiles.
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p build/tmas
+          : > build/tmas/counts.ndjson
+          for MON in jan feb mar apr may jun jul aug sep oct nov dec; do
+            ZIP="build/tmas/$MON.zip"
+            curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -o "$ZIP" \
+              "https://highways.dot.gov/sites/fhwa.dot.gov/files/policy/policyinformation/tables/$TMAS_YEAR/${MON}_${TMAS_YEAR}_ccs_data.zip"
+            VOL=$(unzip -Z1 "$ZIP" | grep -i 'vol' || true)
+            if [ -z "$VOL" ]; then echo "No volume file in $MON zip:"; unzip -Z1 "$ZIP"; exit 1; fi
+            echo "$MON: $VOL"
+            unzip -p "$ZIP" $VOL | tr -d '\r' | node data/scripts/fit-profiles.mjs extract --state "$TMAS_STATE" >> build/tmas/counts.ndjson
+            rm "$ZIP"
+          done
+          node data/scripts/fit-profiles.mjs fit build/tmas/counts.ndjson --year "$TMAS_YEAR" --state "$TMAS_STATE" -o build/profiles.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROFILES_ARG=--profiles build/profiles.json" >> "$GITHUB_ENV"
+
       - name: Convert to the engine's region file (DATA-009 to DATA-014)
         run: |
           set -o pipefail
           node data/scripts/osm-to-region.mjs build/features.geojsonseq build \
             --id "$REGION" --name "$REGION_NAME" --bbox "$BBOX" \
-            --curated "data/curated/$REGION.json" --osm-date "$OSM_DATE" $PLACES_ARG | tee -a "$GITHUB_STEP_SUMMARY"
+            --curated "data/curated/$REGION.json" --osm-date "$OSM_DATE" $PLACES_ARG $PROFILES_ARG | tee -a "$GITHUB_STEP_SUMMARY"
           cp "build/region-$REGION.json" dist/
 
       - name: Derive today's rail services from GTFS, and curated projects (SVC-001 to SVC-007, SVC-015)
@@ -156,6 +180,7 @@ jobs:
             if [ -n "$CENSUS_STATES" ]; then echo "| US Census 2020 redistricting data (PL 94-171) places and POP100, $CENSUS_STATES | 2020 | Public domain |"; fi
             echo "| AWS Terrain Tiles, terrarium, zoom 5 to ${{ inputs.terrain_maxzoom }} (https://registry.opendata.aws/terrain-tiles) | retrieved $(date -u +%Y-%m-%d) | 3DEP data courtesy of the U.S. Geological Survey; other sources per https://github.com/tilezen/joerd/blob/master/docs/attribution.md (DATA-014) |"
             node -e "for (const f of require('./build/services-$REGION.json').feeds) console.log('| ' + f.name + ' GTFS (' + f.url + '), rail only, in services-$REGION.json | timetable for ' + f.day + ', downloaded ' + f.downloaded + ' | ' + f.label + ' (' + f.terms + '). Not under the project licences (SVC-007) |')"
+            if [ -n "$PROFILES_ARG" ]; then echo "| FHWA TMAS continuous count stations, state $TMAS_STATE, monthly volume files (https://highways.dot.gov/policy/policy-information/data-programs/tmas) | $TMAS_YEAR | US government work (17 U.S.C. 105); FHWA states no licence |"; fi
             echo "| Curated visitor multipliers, terrain ranges and rail projects | data/curated/$REGION.json at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
           } | tee dist/SOURCES.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$REGION_GZ" -gt 2097152 ]; then echo "::warning::region-$REGION.json is over 2 MB gzipped (WEB-010)"; fi

@@ -53,7 +53,7 @@ export const DAY_TYPES: DayType[] = [
 /** CAL-003: a demand factor per day type. The engine scales it so the day-weighted average is 1. */
 export type SeasonalProfile = Record<DayTypeId, number>;
 
-/** CAL-003: built-in profiles. Placeholders until CAL-002 fits them from continuous road counters. */
+/** CAL-003: built-in profiles. Placeholders; a data build can replace them with profiles fitted from road counters (CAL-008). */
 export const PROFILES: Record<string, SeasonalProfile> = {
   flat: { winterWeekend: 1, winterWeekday: 1, summerWeekend: 1, summerWeekday: 1, shoulderWeekday: 1 },
   commute: { winterWeekend: 0.75, winterWeekday: 1.05, summerWeekend: 0.8, summerWeekday: 1, shoulderWeekday: 1.05 },

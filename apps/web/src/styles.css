@@ -76,6 +76,14 @@ th{color:var(--quiet);font-weight:600}
 /* WEB-021: elevation profile */
 .profile { margin: 8px 0; }
 .profile svg { width: 100%; height: auto; display: block; }
+/* UI-001 map tool bar; UI-003 warnings */
+.toolbar{position:absolute;top:10px;left:10px;z-index:2;display:flex;gap:4px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:4px;box-shadow:0 2px 8px rgba(0,0,0,.12);max-width:calc(100% - 80px)}
+.toolbar button{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 8px;font-size:13px;border-radius:6px}
+.toolbar button[aria-pressed='true'],.mode[aria-pressed='true']{background:#13242e;color:#fff}
+.toolbar kbd{font:11px ui-monospace,monospace;opacity:.7;border:1px solid currentColor;border-radius:3px;padding:0 3px}
+.tip .w,.warnline{color:#a33a00;font-weight:600}
+@media(max-width:600px){.toolbar{top:auto;bottom:48px;left:8px;right:8px;max-width:none;justify-content:space-between}.toolbar button{flex:1;flex-direction:column;gap:2px;padding:4px 2px;font-size:11px;min-height:44px}.toolbar kbd{display:none}}
+.mode[aria-pressed='true'] small{color:#d7e0e5}
 /* SVC-016: "Add to my proposal" in the projects list and in a project's popup */
 button.link { background: none; border: none; padding: 0 4px; min-height: 44px; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .maplibregl-popup button.popbtn { display: block; margin-top: 8px; min-height: 44px; }

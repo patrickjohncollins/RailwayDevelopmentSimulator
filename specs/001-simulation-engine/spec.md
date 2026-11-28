@@ -227,6 +227,75 @@ Acceptance:
 - No track grade exceeds the mode's maximum when the ends allow it.
 - With a deterministic synthetic region of 20,000 towns and an elevation grid, the 10-line, 100-station proposal of WEB-013 scores in under 50 ms on a mid-range laptop.
 
+### SIM-023 Tunnel cost by length
+Status: Draft · Verification: test
+
+Tunnel cost SHOULD depend on the tunnel's length instead of on the mode. A tunnel run (SIM-022) up to 5 km long SHOULD cost $80M per km. From 5 to 15 km the rate SHOULD rise linearly to $200M per km, and tunnels longer than 15 km SHOULD cost $200M per km. This would replace the "× new-build cost × 3" tunnel term of SIM-006 and SIM-022, which today prices every high speed tunnel at $180M per km and every regional tunnel at $60M per km. All three numbers are placeholders.
+
+Background: bare double-track tunnels cost €20–70M per km, HS2's tunnel comparators average about £41M per km, and the Alpine base tunnels (Gotthard, Lötschberg, Ceneri, Koralm, Semmering) cost 150–235 million CHF or euros per km. Sources are in `docs/calibration.md`.
+
+### SIM-024 Regional lines shared with freight
+Status: Draft · Verification: test
+
+A regional line MAY be marked as shared with freight. Its maximum grade (SIM-002) SHOULD then be 1.5%. A regional line not shared with freight SHOULD allow 3.5%, the limit for passenger-only lines. Both values are placeholders.
+
+Background: new mixed-traffic lines are designed to 1.25% normally and 1.5–2.0% exceptionally; the TSI allows 3.5% on passenger-only high speed lines.
+
+### SIM-025 Two levels of corridor upgrade
+Status: Draft · Verification: test
+
+Reuse of an existing corridor (SIM-006) SHOULD offer two levels for regional lines: minimal, at $3M per km, for adding passenger service to freight track with sidings and signalling; and full, at $15M per km, for double track and higher speeds. Both values are placeholders and would replace the single $6M per km of SIM-002.
+
+Background: the Front Range starter service is $332M for 72 miles (about $2.9M per km). The full Colorado Connector is about $4.7 billion for about 190 miles (about $15M per km).
+
+### SIM-026 Tram right-of-way
+Status: Draft · Verification: test
+
+A tram line SHOULD declare its right-of-way:
+- `street`: own lanes in the street, as SIM-002 prices and times it today;
+- `own`: a separate right-of-way (light rail), at $55M per km new build, with run times as `street`;
+- `mixed`: in traffic with cars, at $30M per km, with an average speed of at most 12 km/h including stops.
+
+`street` SHOULD be the default, so existing proposals keep their results. The costs and the 12 km/h cap are placeholders.
+
+Background: French trams on their own lanes run 14–23 km/h with stops about 500 m apart; Toronto's mixed-traffic 501 runs 9.5 km/h; US surface light rail has a median cost of $56.5M per km.
+
+### SIM-027 Weighted waiting time
+Status: Draft · Verification: test
+
+Boarding a line in the routing of SIM-009 SHOULD cost a perceived wait instead of half the headway: the full headway for headways up to 15 minutes (half the headway, weighted 2), and 15 + 0.25 × (headway − 15) minutes for longer headways, because riders plan around an infrequent timetable. The weight 2, the 15-minute break and the 0.25 slope are placeholders.
+
+Background: across more than 50 US work-trip models a minute of waiting weighs on average 2.1 minutes in the vehicle (TCRP Report 95, chapter 9).
+
+### SIM-028 Air as a competitor
+Status: Draft · Verification: test
+
+For a station pair more than 300 km apart whose two stations are each within 60 km of an airport in the region data, ridership (SIM-011) SHOULD compare rail with the faster of car and air. Air door-to-door time SHOULD be 90 minutes plus the straight distance at 500 km/h. The 300 km, 60 km, 90 minutes and 500 km/h are placeholders.
+
+Background: the European Commission's 2023 rail-versus-air study assumes 60 minutes of check-in and boarding, 30 minutes at arrival and 500 km/h in flight. Rail takes over 70% of the rail-plus-air market where the train takes under 3 hours.
+
+### SIM-029 Ridership response to fares
+Status: Draft · Verification: test
+
+When a regional parameter set (SIM-018) changes fares, station-pair ridership SHOULD scale by (fare / SIM-014 fare)^−0.4. The elasticity −0.4 is a placeholder between short-run bus (about −0.3) and short-run rail (about −0.6) values.
+
+### SIM-030 Farebox reference values
+Status: Draft · Verification: test
+
+The scorecard SHOULD report farebox recovery (SIM-015) beside reference values from real systems, with their year and source, listed in `docs/calibration.md`. The first set SHOULD be: US commuter rail average about 50% (2019), Zurich S-Bahn 60% (2014), Caltrain 70% (2019), Hong Kong MTR 107% (2021).
+
+### SIM-031 Speed limit from curve radius
+Status: Draft · Verification: test
+
+Once segments follow real alignments (SIM-021, SIM-022), a segment's speed SHOULD be capped by its tightest bend: V = √(R × 240 / 11.8) km/h, with R the bend radius in metres and 240 mm the sum of cant and cant deficiency. The 240 mm is a placeholder.
+
+Background: for standard gauge, R ≈ 11.8 × V² / (cant + deficiency). With 160 mm cant, 300 km/h needs about 4,400 m and 350 km/h about 6,000 m.
+
+### SIM-032 Clock-face travel times
+Status: Draft · Verification: review
+
+The scorecard SHOULD show, for each pair of hub stations, how far the run time falls short of the next multiple of 30 minutes, so proposals can be tuned to an integrated timetable the Swiss way. Whether this should also change ridership is an open question.
+
 ## Known limitations
 
 - The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). SIM-022 replaces it with elevation sampled along the path wherever a region has an elevation grid (DATA-006).

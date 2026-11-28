@@ -173,7 +173,7 @@ const RANGES                 = [
 
 const terrain = rangesTerrain(RANGES);
 
-/** CAL-003: seasonal profile per town. Placeholder assignments until CAL-002 fits profiles from road counters. */
+/** CAL-003: seasonal profile per town. Placeholder assignments; CAL-008 fits the profiles themselves, not which town uses which. */
 const PROFILE_OF                         = {
   den: 'commute', aur: 'commute', lak: 'commute', gol: 'commute', bou: 'commute', lon: 'commute', lov: 'commute', foc: 'commute',
   gre: 'commute', cas: 'commute', cos: 'commute', pue: 'commute', dia: 'intercity',
@@ -259,7 +259,7 @@ const DAY_TYPES            = [
 /** CAL-003: a demand factor per day type. The engine scales it so the day-weighted average is 1. */
                                                         
 
-/** CAL-003: built-in profiles. Placeholders until CAL-002 fits them from continuous road counters. */
+/** CAL-003: built-in profiles. Placeholders; a data build can replace them with profiles fitted from road counters (CAL-008). */
 const PROFILES                                  = {
   flat: { winterWeekend: 1, winterWeekday: 1, summerWeekend: 1, summerWeekday: 1, shoulderWeekday: 1 },
   commute: { winterWeekend: 0.75, winterWeekday: 1.05, summerWeekend: 0.8, summerWeekday: 1, shoulderWeekday: 1.05 },

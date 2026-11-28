@@ -158,7 +158,7 @@ function pointOf(geom) {
 const inBox = (c, b) => c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3];
 
 /** Converts features into region data and tile features. Pure apart from its inputs. */
-export function convert(features, { id, name, bbox, curated = {}, osmDate = null, official = null }) {
+export function convert(features, { id, name, bbox, curated = {}, osmDate = null, official = null, fitted = null }) {
   let places = [];
   const railways = [], stations = [], railTiles = [], stationTiles = [];
   const visitors = curated.visitors || {}, profiles = curated.profiles || {}; // CAL-003 seasonal profile per town name
@@ -206,6 +206,10 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
   fillElevations(places);
   places.sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
   const region = { id, name, bbox, osmDate, source: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0', ranges: curated.ranges || [], popSources, places, railways, stations };
+  if (fitted && Object.keys(fitted.profiles || {}).length) { // CAL-008: fitted profiles override the built-in placeholders
+    region.profiles = fitted.profiles;
+    region.profileSource = { source: fitted.source, year: fitted.year, counters: fitted.counters, fit: fitted.fit };
+  }
   return { region, railTiles, stationTiles, merge };
 }
 
@@ -224,15 +228,16 @@ async function main(argv) {
   const opt = {};
   for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^--/, '')] = rest[i + 1];
   if (!input || !outdir || !opt.id || !opt.bbox) {
-    console.error('Usage: osm-to-region.mjs <features.geojsonseq> <outdir> --id <id> --name <name> --bbox w,s,e,n [--curated file] [--places official.json] [--osm-date iso]');
+    console.error('Usage: osm-to-region.mjs <features.geojsonseq> <outdir> --id <id> --name <name> --bbox w,s,e,n [--curated file] [--places official.json] [--profiles fitted.json] [--osm-date iso]');
     process.exit(2);
   }
   const features = [];
   for await (const f of readSeq(input)) features.push(f);
   const curated = opt.curated ? JSON.parse(readFileSync(opt.curated, 'utf8')) : {};
   const official = opt.places ? JSON.parse(readFileSync(opt.places, 'utf8')) : null;
+  const fitted = opt.profiles ? JSON.parse(readFileSync(opt.profiles, 'utf8')) : null;
   const { region, railTiles, stationTiles, merge } = convert(features, {
-    id: opt.id, name: opt.name || opt.id, bbox: opt.bbox.split(',').map(Number), curated, osmDate: opt['osm-date'] || null, official,
+    id: opt.id, name: opt.name || opt.id, bbox: opt.bbox.split(',').map(Number), curated, osmDate: opt['osm-date'] || null, official, fitted,
   });
   mkdirSync(outdir, { recursive: true });
   writeFileSync(join(outdir, `region-${opt.id}.json`), JSON.stringify(region));
@@ -241,6 +246,7 @@ async function main(argv) {
   const est = region.places.filter((p) => p.est).length, eleEst = region.places.filter((p) => p.eleEst).length;
   console.log(`${region.places.length} places (${est} with placeholder population, ${eleEst} with estimated elevation), ` +
     `${region.railways.length} railway lines, ${region.stations.length} named stations, ${railTiles.length} railway features for tiles`);
+  if (region.profiles) console.log(`Seasonal profiles fitted from ${fitted.counters} counters: ${Object.keys(region.profiles).join(', ')} (CAL-008)`);
   if (merge) console.log(`${official.label}: ${merge.matched} places matched to OSM, ${merge.added} added, ${merge.osmOnly} kept from OSM alone (DATA-014)`);
 }
 
