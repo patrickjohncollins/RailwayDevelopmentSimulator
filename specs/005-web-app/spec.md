@@ -134,3 +134,10 @@ A user SHALL be able to shape a line's path without adding a station, using the 
 - 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
 - 2026-11-28: the app uses React with TypeScript (owner's choice).
 - 2026-11-28: the app is hosted on GitHub Pages (owner's choice). WEB-015 becomes a SHALL.
+
+### WEB-021 Seasonal demand control
+Status: Implemented · Verification: manual
+
+The assumptions panel SHALL have a "Seasonal demand" checkbox, on by default, that runs the engine with CAL-004 day types. While it is on, the scorecard SHALL label riders as average daily riders and SHALL show the busiest day type, with riders and days per year for every day type in an expandable list, and the separate ski traffic checkbox SHALL be hidden because winter weekends already carry ski traffic. While it is off, the ski traffic checkbox SHALL work as before.
+
+Manual check: with a Denver to Breckenridge line, the busiest day is a winter weekend; turning seasons off brings back the ski checkbox.

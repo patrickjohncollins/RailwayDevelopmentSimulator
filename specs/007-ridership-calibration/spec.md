@@ -25,7 +25,7 @@ Out of scope:
 
 ## Parameter status
 
-The car occupancy of 1.5 people per vehicle, the day types and their day counts, and the ±40% validation band are **placeholders**. The band follows the order of the roughly 40% RMSE guideline CDOT's statewide travel model was validated against, but it has not been agreed for this project.
+The car occupancy of 1.5 people per vehicle, the day types and their day counts, the built-in seasonal profiles and Colorado's profile assignments, and the ±40% validation band are **placeholders**. The band follows the order of the roughly 40% RMSE guideline CDOT's statewide travel model was validated against, but it has not been agreed for this project.
 
 ## Requirements
 
@@ -56,22 +56,47 @@ Acceptance:
 - Running the fit twice on the same inputs gives byte-identical parameter files.
 
 ### CAL-003 Seasonal profiles
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-Each place SHALL have a seasonal profile: a demand factor per month and per day type, where the average over the year's days is 1. The engine SHALL provide built-in profiles for commute, mountain resort and intercity places, fitted from continuous road counters (for example FHWA TMAS stations and the I-70 Eisenhower Tunnel counts) and labelled with their sources. A region MAY assign a profile per place or supply its own. A place with no profile SHALL use a flat profile of 1.
+A seasonal profile SHALL give a demand factor for each CAL-004 day type. The engine SHALL scale a profile's factors so that their average, weighted by each day type's days per year, is 1. A place MAY name a profile (`prof`); the region's own profiles SHALL override built-in ones with the same id, and a place with no profile or an unknown one SHALL use a flat profile of 1.
+
+The engine SHALL provide built-in profiles `flat`, `commute`, `resort` and `intercity`. Until CAL-002 fits them from continuous road counters (for example FHWA TMAS stations and the I-70 Eisenhower Tunnel monthly counts), their factors are **placeholders**:
+
+| Profile | Winter weekend | Winter weekday | Summer weekend | Summer weekday | Spring and autumn |
+| --- | --- | --- | --- | --- | --- |
+| flat | 1 | 1 | 1 | 1 | 1 |
+| commute | 0.75 | 1.05 | 0.8 | 1 | 1.05 |
+| resort | 2.2 | 1.3 | 1.5 | 1 | 0.5 |
+| intercity | 0.9 | 0.85 | 1.3 | 1.15 | 1 |
+
+A region's curated file MAY assign profiles by town name (`profiles`), which the data build SHALL copy to each place.
 
 Acceptance:
-- A flat profile gives the same annual riders as spec 001 does today.
-- The mountain resort profile has a higher factor on a January Saturday than on a May weekday.
+- Every built-in profile's day-weighted average factor is 1 after scaling.
+- The resort profile is higher on a winter weekend than in spring and autumn.
+- A place with no profile gets a factor of 1 on every day type.
 
 ### CAL-004 Representative day types
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-The engine SHALL compute ridership for a fixed list of day types, initially winter weekend, winter weekday, summer weekend, summer weekday and shoulder weekday, each with a number of days per year. Each place pair's demand on a day type SHALL be the SIM-011 demand × the product of the two places' factors for that day type, each raised to the power 0.5. Annual riders SHALL be the sum over day types of daily riders × days of that type, replacing SIM-014's 340 identical days. The winter weekend day type SHALL apply the SIM-010 ski traffic car-time penalty in place of the ski traffic option. The scorecard SHALL also show riders on the busiest day type, so peak demand is visible.
+When the `seasons` option is on, the engine SHALL compute ridership for these day types, with placeholder day counts that sum to SIM-014's 340 operating days:
+
+| Day type | Days per year | Ski traffic |
+| --- | --- | --- |
+| Winter weekend | 34 | yes |
+| Winter weekday | 85 | no |
+| Summer weekend | 26 | no |
+| Summer weekday | 65 | no |
+| Spring and autumn | 130 | no |
+
+On each day type, a station pair's one-way trips SHALL be the SIM-011 trips × √(f_a × f_b), where f is each station's CAL-003 factor (1 for a free stop), and the SIM-010 ski traffic car-time penalty SHALL apply on day types marked for ski traffic in place of the ski option. The SIM-011 cut-off of 1 trip SHALL apply per day type. SIM-013 tram local riders SHALL be the same on every day type.
+
+Daily figures (line riders, total riders, revenue, car km) SHALL be the day-weighted average over the day types, so annual figures (× 340) are the sum over day types of daily figures × days of that type. The result SHALL list riders per day type and the busiest day type. When the option is off, the engine SHALL behave exactly as SIM-010 to SIM-015 describe, with one 340-day average day.
 
 Acceptance:
-- With all profiles flat and the day counts summing to 340, annual riders equal today's result.
-- A line to a resort town carries more riders on the winter weekend day type than on the shoulder weekday.
+- With all profiles flat and ski traffic on no day type, annual riders equal the result with the option off.
+- A line to a resort town carries more riders on a winter weekend than in spring and autumn.
+- With the option off, results are identical to before (the golden fixture still passes).
 
 ### CAL-005 Visitor multipliers from observed data
 Status: Draft · Verification: review

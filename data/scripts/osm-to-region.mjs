@@ -121,7 +121,7 @@ const inBox = (c, b) => c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= 
 /** Converts features into region data and tile features. Pure apart from its inputs. */
 export function convert(features, { id, name, bbox, curated = {}, osmDate = null }) {
   const places = [], railways = [], stations = [], railTiles = [], stationTiles = [];
-  const visitors = curated.visitors || {};
+  const visitors = curated.visitors || {}, profiles = curated.profiles || {}; // CAL-003 seasonal profile per town name
   for (const f of features) {
     const t = f.properties || {}, g = f.geometry;
     const osmId = t['@id'] != null ? `${t['@type'] || 'node'}/${t['@id']}` : undefined;
@@ -132,7 +132,7 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
       places.push({
         id: osmId || `place/${places.length}`, n: t.name, lon: r5(c[0]), lat: r5(c[1]),
         pop: pop ?? POPULATION_PLACEHOLDER[t.place], el: parseEle(t.ele), vis: visitors[t.name] ?? 0,
-        kind: t.place, ...(pop == null ? { est: true } : {}),
+        kind: t.place, ...(pop == null ? { est: true } : {}), ...(profiles[t.name] ? { prof: profiles[t.name] } : {}),
       });
     } else if (isRailStation(t)) {
       const c = pointOf(g);

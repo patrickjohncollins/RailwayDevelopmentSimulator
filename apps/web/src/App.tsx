@@ -38,6 +38,7 @@ function Simulator({ region }: { region: LoadedRegion }) {
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
   const [ski, setSki] = useState(true);
+  const [seasons, setSeasons] = useState(true); // WEB-021
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [msg, setMsg] = useState('');
   const [fitKey, setFitKey] = useState(0);
@@ -48,7 +49,7 @@ function Simulator({ region }: { region: LoadedRegion }) {
   const load = (p: Proposal) => { setHist(start(p)); setSel(p.lines.length ? 0 : -1); setDrawing(-1); };
 
   const live = useMemo(() => proposal.lines.filter((l) => l.st.length > 1), [proposal]);
-  const R = useMemo(() => network(live, { ski }, region), [live, ski, region]);
+  const R = useMemo(() => network(live, { ski, seasons }, region), [live, ski, seasons, region]);
   const scen = SCENARIOS.find((s) => s.id === proposal.scen) ?? SCENARIOS[0];
 
   const finish = useCallback(() => {
@@ -117,7 +118,7 @@ function Simulator({ region }: { region: LoadedRegion }) {
         <section className="sec" aria-live="polite">
           <div className="score">
             <div className="grade" title="Grade from lifetime cost per trip">{live.length ? grade(R.perTrip) : '–'}</div>
-            <div><div className="small">Daily riders</div><div className="big">{fmt(R.total)}</div>
+            <div><div className="small">{seasons ? 'Average daily riders' : 'Daily riders'}</div><div className="big">{fmt(R.total)}</div>
               <div className="small">{live.length ? `Lifetime cost ${R.perTrip < 0 ? 'covered by fares' : '$' + R.perTrip.toFixed(2) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div></div>
           </div>
           <div className="row spread"><span>Capital cost <b>{money(R.capex)}</b></span><span className="small">budget {money(scen.budget)}</span></div>
@@ -126,6 +127,8 @@ function Simulator({ region }: { region: LoadedRegion }) {
             <div>Operating cost<b>{money(R.opex)} / yr</b></div><div>Fare revenue<b>{money(R.revY)} / yr</b></div>
             <div>Farebox recovery<b>{Math.round(R.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(R.co2)} t / yr</b></div>
           </div>
+          {seasons && live.length > 0 && <details className="small"><summary>Busiest: {R.peak.n.toLowerCase()}, {fmt(R.peak.riders)} riders</summary>
+            <ul>{R.days.map((d) => <li key={d.id}>{d.n}: {fmt(d.riders)} riders a day, {d.days} days a year</li>)}</ul></details>}
           {goals.length > 0 && <ul className="goals">{goals.map((g, i) => <li key={i} className={g.ok ? 'ok' : 'no'}>{g.ok ? '✓' : '○'} {g.text}</li>)}</ul>}
         </section>
 
@@ -200,8 +203,9 @@ function Simulator({ region }: { region: LoadedRegion }) {
 
         <section className="sec">
           <h2>Map and assumptions</h2>
-          <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>
-          <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate. Terrain is approximated from mountain ranges until real elevation data is added.</p>
+          <label className="row check"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasonal demand: five typical days, with ski traffic on winter weekends</label>
+          {!seasons && <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>}
+          <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate, including the seasonal profiles. Terrain is approximated from mountain ranges until real elevation data is added.</p>
           <h2>About the data</h2>
           <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {region.places.filter((p) => p.est).length} towns have estimated populations. <a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
         </section>
