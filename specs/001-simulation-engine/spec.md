@@ -172,11 +172,28 @@ Status: Implemented · Verification: test
 
 The engine SHALL take region data as an input instead of built-in constants: places (name, position, population, elevation, visitor multiplier), existing railways (geometry, type, status) and a terrain function. Corridor reuse (SIM-003) SHALL weight railways by status as WEB-008 specifies. Passing the prototype's Colorado data SHALL reproduce today's results exactly. Until real elevation data exists (DATA-006), the engine SHALL provide `rangesTerrain(ranges)`, which builds the terrain function from a list of mountain ranges, each a Gaussian bump (centre, spread, height), so region files can carry terrain as data.
 
+### SIM-020 Fast town search
+Status: Draft · Verification: test
+
+The engine SHALL find the towns near a point through a spatial index instead of checking every town in the region, so the cost of a scorecard grows with the number of stations and not with the number of towns. Real OSM regions have thousands of towns, where today's Colorado demo has 37.
+- The urban kernel of SIM-012 SHALL leave out towns farther than 15 × r from the point, where r is that town's kernel radius. Each left-out term is under e^−15 (about 3 × 10⁻⁷) of the town's own population.
+- The index SHALL be built once per region object and reused across scorecards, as the railway grid of WEB-013 is.
+- Within one scorecard, each station's population (SIM-012) and elevation SHALL be computed once and reused for every segment and station pair that includes it.
+- Results SHALL stay deterministic (SIM-016): the index SHALL visit towns in a fixed order that depends only on the region data.
+
+Acceptance:
+- Every value in `tests/fixtures/prototype-golden.json` is reproduced to within 0.01% (relative).
+- With a deterministic synthetic region of 20,000 towns, the 10-line, 100-station proposal of WEB-013 scores in under 50 ms on a mid-range laptop.
+- Adding 10,000 towns more than 500 km from every station changes no result.
+
+Background: a benchmark spike on synthetic regions (November 2026, not committed) measured one scorecard for 750 stations and 20,000 towns at 39.7 s with the current engine and 0.21 s with a 0.25° grid index and per-station caching. With 400 towns, the WEB-013 proposal took about 56 ms before the index and 10 ms after. These timings came from a cloud machine and are indicative only.
+
 ## Known limitations
 
 - The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). DATA-006 replaces it with elevation sampled along the alignment.
 
 ## Open questions
 
+- Free-stop elevation (SIM-004) still interpolates over every town. SIM-020 computes it once per station, which keeps it fast enough for now; DATA-006 replaces it with a DEM. Should it also use the index before then?
 - Should ridership include induced demand for trips not made today, or only trips shifted from cars?
 - How should seasonal demand (ski season versus summer) be represented: one average day or several?
