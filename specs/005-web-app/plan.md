@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Tasks: [tasks.md](tasks.md)
 
-Status: Draft, for discussion alongside the spec.
+Status: Accepted with the spec on 2026-11-28.
 
 ## Approach
 

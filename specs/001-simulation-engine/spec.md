@@ -168,7 +168,7 @@ Status: Draft · Verification: test
 The engine SHOULD accept a regional parameter set (cost index, fares, car speeds, operating days) so the same proposal can be priced for different countries.
 
 ### SIM-019 Region data as input
-Status: Draft · Verification: test
+Status: Accepted · Verification: test
 
 The engine SHALL take region data as an input instead of built-in constants: places (name, position, population, elevation, visitor multiplier), existing railways (geometry, type, status) and a terrain function. Corridor reuse (SIM-003) SHALL weight railways by status as WEB-008 specifies. Passing the prototype's Colorado data SHALL reproduce today's results exactly.
 

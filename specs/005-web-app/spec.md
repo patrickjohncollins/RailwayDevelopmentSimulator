@@ -1,6 +1,6 @@
 # 005 Web app, phase 1: Colorado on a real map
 
-Status: Draft
+Status: Accepted
 Owner: Patrick
 Related: specs 001 to 004, [plan.md](plan.md), [tasks.md](tasks.md)
 
@@ -28,27 +28,27 @@ Out of scope for phase 1:
 ## Requirements
 
 ### WEB-001 Static site
-Status: Draft · Verification: test
+Status: Accepted · Verification: test
 
 The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that run from any static host with no server code. The build SHALL be reproducible with `npm ci && npm run build` from a clean checkout plus the data files from WEB-010.
 
 ### WEB-002 Map and basemap
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 The app SHALL show a MapLibre GL map of Colorado (bounding box 109.06°W to 102.04°W, 36.99°N to 41.00°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 6 through 16.
 
 ### WEB-003 No volunteer tile servers
-Status: Draft · Verification: test
+Status: Accepted · Verification: test
 
 The built app SHALL NOT contain or request URLs on `openstreetmap.org`, `openrailwaymap.org` or other volunteer-run tile servers. A test SHALL scan the build output for those hostnames.
 
 ### WEB-004 Attribution
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 The map SHALL always show "© OpenStreetMap contributors" linked to the OSM copyright page, plus the basemap schema's attribution, satisfying MAP-002 and DATA-005.
 
 ### WEB-005 Existing railways
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 The map SHALL draw OSM railways (DATA-001) styled by type and status, with a legend:
 - mainline (`railway=rail`, `usage=main`) as a heavy line;
@@ -61,29 +61,29 @@ The map SHALL draw OSM railways (DATA-001) styled by type and status, with a leg
 Clicking a railway SHALL show its name, operator, usage, gauge, electrification and maximum speed where tagged.
 
 ### WEB-006 Stations and towns
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file.
 
 ### WEB-007 Drawing on the real map
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 Drawing SHALL behave as in MAP-003 to MAP-007, with these differences:
 - a click SHALL snap, within 14 screen pixels, first to an OSM station, then to a town, then to a station already in the proposal, else create a free stop named after the nearest place;
 - a new station at an OSM station SHALL keep that station's OSM id and name.
 
 ### WEB-008 Corridor reuse on real track
-Status: Draft · Verification: test
+Status: Accepted · Verification: test
 
 The existing-corridor share of SIM-003 SHALL be measured against OSM railways of the region: active and disused railways count, abandoned railways count at half weight, and heritage lines, sidings and yards do not count. This requires SIM-019.
 
 ### WEB-009 Engine package
-Status: Draft · Verification: test
+Status: Accepted · Verification: test
 
 The engine SHALL be a TypeScript package with no runtime dependencies, used by the app and by the tests. Every SIM, SHR-001, SHR-002 and SHR-003 test SHALL run against it. The prototype SHALL keep working, built from the same engine.
 
 ### WEB-010 Data build
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 A documented script SHALL build the region's data from public sources:
 - download the Geofabrik Colorado extract;
@@ -94,35 +94,32 @@ A documented script SHALL build the region's data from public sources:
 Large outputs SHALL NOT be committed to git. They SHALL be published as files on the static host or as release assets, with the OSM data date shown in the app's About panel.
 
 ### WEB-011 Scenarios, scorecard and proposals
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 The app SHALL include the scorecard and busiest trips (MAP-008), the scenarios (MAP-009), local saving and samples (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link.
 
 ### WEB-012 Line editing
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 Beyond MAP-007, a user SHALL be able to drag a station of the selected line to move it and insert a station by clicking on a segment of the selected line. Undo and redo SHALL cover the last 50 edits.
 
 ### WEB-013 Performance
-Status: Draft · Verification: test
+Status: Accepted · Verification: test
 
 On a mid-range laptop, recomputing the scorecard for a proposal with 10 lines and 100 stations SHALL take under 50 ms, so results update while the pointer moves. The app's JavaScript SHALL be under 1.5 MB gzipped, excluding tiles and region data.
 
 ### WEB-014 Accessibility
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
 All panel controls SHALL be usable by keyboard with a visible focus, text SHALL meet WCAG 2.2 AA contrast in light and dark themes, and controls SHALL be at least 44 px tall.
 
 ### WEB-015 Hosting
-Status: Draft · Verification: review
+Status: Accepted · Verification: review
 
-The app SHOULD be deployed from the main branch to GitHub Pages by a GitHub Actions workflow, at no cost. Any paid hosting or storage SHALL need the owner's approval first.
+The app SHALL be deployed from the main branch to GitHub Pages by a GitHub Actions workflow, at no cost. Any paid hosting or storage SHALL need the owner's approval first.
 
 ## Decisions
 
 - 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
-
-## Open questions
-
-- React plus TypeScript (the design's recommendation) or plain TypeScript with a small UI library? The plan assumes React.
-- Is GitHub Pages acceptable for hosting, given PMTiles files for Colorado are expected to be roughly 100 to 300 MB? This is an estimate to be confirmed by the first data build. GitHub Pages limits sites to 1 GB.
+- 2026-11-28: the app uses React with TypeScript (owner's choice).
+- 2026-11-28: the app is hosted on GitHub Pages (owner's choice). WEB-015 becomes a SHALL.
