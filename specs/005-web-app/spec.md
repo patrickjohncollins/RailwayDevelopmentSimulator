@@ -108,6 +108,8 @@ Status: Implemented · Verification: test
 
 On a mid-range laptop, recomputing the scorecard for a proposal with 10 lines and 100 stations SHALL take under 50 ms, so results update while the pointer moves. The app's JavaScript SHALL be under 1.5 MB gzipped, excluding tiles and region data.
 
+The automated test SHALL time the median of several runs. On shared CI runners it SHALL allow twice the budget (100 ms), because those machines are slower and noisier than a laptop; a slowdown of 2x or more still fails there.
+
 ### WEB-014 Accessibility
 Status: Accepted · Verification: manual
 
