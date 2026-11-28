@@ -1,8 +1,8 @@
 # 001 Simulation engine
 
 Status: Implemented (prototype)
-Code: [`prototype/src/engine.js`](../../prototype/src/engine.js)
-Tests: [`tests/engine.test.mjs`](../../tests/engine.test.mjs)
+Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), Colorado data in [`regions/colorado.ts`](../../packages/engine/src/regions/colorado.ts)
+Tests: [`tests/engine.test.mjs`](../../tests/engine.test.mjs), [`tests/region.test.mjs`](../../tests/region.test.mjs)
 
 ## Purpose
 
@@ -168,7 +168,7 @@ Status: Draft · Verification: test
 The engine SHOULD accept a regional parameter set (cost index, fares, car speeds, operating days) so the same proposal can be priced for different countries.
 
 ### SIM-019 Region data as input
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The engine SHALL take region data as an input instead of built-in constants: places (name, position, population, elevation, visitor multiplier), existing railways (geometry, type, status) and a terrain function. Corridor reuse (SIM-003) SHALL weight railways by status as WEB-008 specifies. Passing the prototype's Colorado data SHALL reproduce today's results exactly.
 

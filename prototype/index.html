@@ -136,138 +136,423 @@ svg text{font-family:Overpass,system-ui,sans-serif}
  </aside>
 </div>
 <script>
-// ---- Data (approximate, hand-entered for the prototype) ----
-const TOWNS=[
- ['den','Denver',-104.99,39.74,715000,1609,0.3],['dia','Denver Airport',-104.67,39.86,60000,1650,0],
- ['aur','Aurora',-104.83,39.73,390000,1650,0],['lak','Lakewood',-105.08,39.70,156000,1660,0],
- ['gol','Golden',-105.22,39.76,20000,1730,0.3],['bou','Boulder',-105.27,40.01,105000,1655,0.3],
- ['lon','Longmont',-105.10,40.17,100000,1520,0],['lov','Loveland',-105.07,40.40,76000,1530,0],
- ['foc','Fort Collins',-105.08,40.59,170000,1525,0.1],['gre','Greeley',-104.71,40.42,108000,1430,0],
- ['cas','Castle Rock',-104.86,39.37,75000,1890,0],['cos','Colorado Springs',-104.82,38.83,480000,1840,0.2],
- ['pue','Pueblo',-104.61,38.25,111000,1430,0],['wop','Woodland Park',-105.06,38.99,8000,2580,0.5],
- ['can','Cañon City',-105.24,38.44,17000,1630,0.5],['ids','Idaho Springs',-105.51,39.74,1800,2300,2],
- ['geo','Georgetown',-105.70,39.71,1100,2600,1.5],['sil','Silverthorne',-106.07,39.63,5000,2650,2],
- ['key','Keystone',-105.97,39.60,1300,2830,4],['fri','Frisco',-106.10,39.57,3000,2770,2],
- ['bre','Breckenridge',-106.04,39.48,5100,2925,4],['cop','Copper Mountain',-106.15,39.50,400,2960,6],
- ['vai','Vail',-106.37,39.64,4900,2500,4],['avo','Avon',-106.52,39.63,6000,2280,2.5],
- ['eag','Eagle',-106.83,39.66,7000,1990,0.5],['gws','Glenwood Springs',-107.32,39.55,10000,1760,2],
- ['rif','Rifle',-107.78,39.53,10000,1630,0.2],['asp','Aspen',-106.82,39.19,7000,2410,4],
- ['lea','Leadville',-106.29,39.25,2600,3094,1],['fai','Fairplay',-106.00,39.22,700,3030,1],
- ['bvi','Buena Vista',-106.13,38.84,2900,2430,1.5],['sal','Salida',-105.99,38.53,5700,2140,1.5],
- ['wip','Winter Park',-105.78,39.89,1000,2740,4],['gra','Granby',-105.94,40.09,2100,2430,1.5],
- ['kre','Kremmling',-106.39,40.06,1500,2240,0.5],['ste','Steamboat Springs',-106.83,40.48,13000,2050,2.5],
- ['est','Estes Park',-105.52,40.38,5900,2290,3]
-].map(([id,n,lon,lat,pop,el,vis])=>({id,n,lon,lat,pop,el,vis}));
-const TOWN=Object.fromEntries(TOWNS.map(t=>[t.id,t]));
-// mountain ranges: lon, lat, sx, sy (deg), height 0..1, name
-const RANGES=[[-105.66,39.95,0.17,0.62,1,'Front Range'],[-105.62,39.45,0.2,0.3,0.8,''],[-106.2,39.95,0.13,0.35,0.8,'Gore Range'],
- [-106.12,39.33,0.11,0.32,1,'Tenmile and Mosquito'],[-106.42,38.95,0.12,0.5,1,'Sawatch Range'],[-107.0,39.1,0.18,0.25,0.95,'Elk Mountains'],
- [-107.25,39.95,0.28,0.2,0.6,'Flat Tops'],[-105.05,38.82,0.1,0.11,0.9,'Pikes Peak'],[-106.6,40.55,0.1,0.35,0.6,'Park Range'],
- [-105.75,40.4,0.2,0.18,0.8,''],[-105.3,38.1,0.1,0.18,0.6,'Wet Mountains']];
-function terr(lon,lat){let s=0;for(const[x,y,sx,sy,h]of RANGES){const a=(lon-x)/sx,b=(lat-y)/sy;s+=h*Math.exp(-(a*a+b*b)/2)}return Math.min(1,s)}
-// existing rail, approximate geometry. kind: main | disused | urban | heritage
-const P=id=>[TOWN[id].lon,TOWN[id].lat];
-const EXIST=[
- {n:'BNSF Front Range (freight)',k:'main',p:[P('foc'),P('lov'),P('lon'),[-105.05,39.95],P('den')]},
- {n:'Joint Line (freight)',k:'main',p:[P('den'),[-104.92,39.55],P('cas'),[-104.88,39.1],P('cos'),[-104.7,38.5],P('pue')]},
- {n:'UP Greeley Sub (freight)',k:'main',p:[P('gre'),[-104.78,40.1],[-104.92,39.85],P('den')]},
- {n:'Moffat Route (California Zephyr)',k:'main',p:[P('den'),[-105.18,39.88],[-105.48,39.93],[-105.64,39.91],P('wip'),P('gra'),P('kre'),[-106.7,39.87],[-107.07,39.65],P('gws'),P('rif')]},
- {n:'Craig Branch (freight)',k:'main',p:[[-106.7,39.87],[-106.82,40.2],P('ste')]},
- {n:'Tennessee Pass Line (dormant)',k:'disused',p:[[-107.07,39.65],P('eag'),P('avo'),[-106.43,39.59],[-106.31,39.36],P('lea'),P('bvi'),P('sal'),P('can'),P('pue')]},
- {n:'Georgetown Loop (heritage)',k:'heritage',p:[P('geo'),[-105.73,39.70]]},
- {n:'RTD A Line',k:'urban',p:[P('den'),[-104.8,39.79],P('dia')]},
- {n:'RTD W Line',k:'urban',p:[P('den'),P('lak'),[-105.16,39.73],P('gol')]},
- {n:'RTD B Line',k:'urban',p:[P('den'),[-105.03,39.86]]},
- {n:'RTD R Line',k:'urban',p:[[-104.88,39.6],[-104.85,39.68],P('aur'),[-104.79,39.76]]},
- {n:'RTD light rail south',k:'urban',p:[P('den'),[-104.99,39.66],[-104.92,39.58],[-104.88,39.55]]},
+// Generated from packages/engine/src by scripts/build.mjs. Do not edit here.
+const { COLORADO, RANGES: COLORADO_RANGES } = (() => {
+// Colorado demo region. Hand-entered approximations, not OpenStreetMap data (see docs/data-sources.md).
+// Populations, elevations (m) and visitor multipliers are placeholders.
+                                                          
+
+const PLACES          = ([
+  ['den', 'Denver', -104.99, 39.74, 715000, 1609, 0.3], ['dia', 'Denver Airport', -104.67, 39.86, 60000, 1650, 0],
+  ['aur', 'Aurora', -104.83, 39.73, 390000, 1650, 0], ['lak', 'Lakewood', -105.08, 39.70, 156000, 1660, 0],
+  ['gol', 'Golden', -105.22, 39.76, 20000, 1730, 0.3], ['bou', 'Boulder', -105.27, 40.01, 105000, 1655, 0.3],
+  ['lon', 'Longmont', -105.10, 40.17, 100000, 1520, 0], ['lov', 'Loveland', -105.07, 40.40, 76000, 1530, 0],
+  ['foc', 'Fort Collins', -105.08, 40.59, 170000, 1525, 0.1], ['gre', 'Greeley', -104.71, 40.42, 108000, 1430, 0],
+  ['cas', 'Castle Rock', -104.86, 39.37, 75000, 1890, 0], ['cos', 'Colorado Springs', -104.82, 38.83, 480000, 1840, 0.2],
+  ['pue', 'Pueblo', -104.61, 38.25, 111000, 1430, 0], ['wop', 'Woodland Park', -105.06, 38.99, 8000, 2580, 0.5],
+  ['can', 'Cañon City', -105.24, 38.44, 17000, 1630, 0.5], ['ids', 'Idaho Springs', -105.51, 39.74, 1800, 2300, 2],
+  ['geo', 'Georgetown', -105.70, 39.71, 1100, 2600, 1.5], ['sil', 'Silverthorne', -106.07, 39.63, 5000, 2650, 2],
+  ['key', 'Keystone', -105.97, 39.60, 1300, 2830, 4], ['fri', 'Frisco', -106.10, 39.57, 3000, 2770, 2],
+  ['bre', 'Breckenridge', -106.04, 39.48, 5100, 2925, 4], ['cop', 'Copper Mountain', -106.15, 39.50, 400, 2960, 6],
+  ['vai', 'Vail', -106.37, 39.64, 4900, 2500, 4], ['avo', 'Avon', -106.52, 39.63, 6000, 2280, 2.5],
+  ['eag', 'Eagle', -106.83, 39.66, 7000, 1990, 0.5], ['gws', 'Glenwood Springs', -107.32, 39.55, 10000, 1760, 2],
+  ['rif', 'Rifle', -107.78, 39.53, 10000, 1630, 0.2], ['asp', 'Aspen', -106.82, 39.19, 7000, 2410, 4],
+  ['lea', 'Leadville', -106.29, 39.25, 2600, 3094, 1], ['fai', 'Fairplay', -106.00, 39.22, 700, 3030, 1],
+  ['bvi', 'Buena Vista', -106.13, 38.84, 2900, 2430, 1.5], ['sal', 'Salida', -105.99, 38.53, 5700, 2140, 1.5],
+  ['wip', 'Winter Park', -105.78, 39.89, 1000, 2740, 4], ['gra', 'Granby', -105.94, 40.09, 2100, 2430, 1.5],
+  ['kre', 'Kremmling', -106.39, 40.06, 1500, 2240, 0.5], ['ste', 'Steamboat Springs', -106.83, 40.48, 13000, 2050, 2.5],
+  ['est', 'Estes Park', -105.52, 40.38, 5900, 2290, 3],
+]         ).map(([id, n, lon, lat, pop, el, vis]) => ({ id, n, lon, lat, pop, el, vis }));
+
+/** Mountain ranges as Gaussian bumps: lon, lat, spread in degrees (x, y), height 0..1, label. */
+const RANGES                                                     = [
+  [-105.66, 39.95, 0.17, 0.62, 1, 'Front Range'], [-105.62, 39.45, 0.2, 0.3, 0.8, ''], [-106.2, 39.95, 0.13, 0.35, 0.8, 'Gore Range'],
+  [-106.12, 39.33, 0.11, 0.32, 1, 'Tenmile and Mosquito'], [-106.42, 38.95, 0.12, 0.5, 1, 'Sawatch Range'], [-107.0, 39.1, 0.18, 0.25, 0.95, 'Elk Mountains'],
+  [-107.25, 39.95, 0.28, 0.2, 0.6, 'Flat Tops'], [-105.05, 38.82, 0.1, 0.11, 0.9, 'Pikes Peak'], [-106.6, 40.55, 0.1, 0.35, 0.6, 'Park Range'],
+  [-105.75, 40.4, 0.2, 0.18, 0.8, ''], [-105.3, 38.1, 0.1, 0.18, 0.6, 'Wet Mountains'],
 ];
-const MODES={
- hsr:{n:'High speed',vmax:300,grade:0.035,newC:60,upgC:30,st:150,train:40,tkm:45,stop:4,dwell:2,curv:1.05,col:'#d0103a',hw:30},
- reg:{n:'Regional',vmax:130,grade:0.03,newC:20,upgC:6,st:25,train:12,tkm:25,stop:2.5,dwell:1,curv:1.12,col:'#1f5fbf',hw:60},
- tram:{n:'Tram',vmax:50,grade:0.07,newC:30,upgC:30,st:3,train:4.5,tkm:12,stop:0.6,dwell:0.4,curv:1.15,col:'#178a5c',hw:10}
+
+function terrain(lon        , lat        )         {
+  let s = 0;
+  for (const [x, y, sx, sy, h] of RANGES) {
+    const a = (lon - x) / sx, b = (lat - y) / sy;
+    s += h * Math.exp(-(a * a + b * b) / 2);
+  }
+  return Math.min(1, s);
+}
+
+const byId = Object.fromEntries(PLACES.map((p) => [p.id, p]));
+const P = (id        )                   => [byId[id].lon, byId[id].lat];
+
+const RAILWAYS            = [
+  { n: 'BNSF Front Range (freight)', k: 'main', p: [P('foc'), P('lov'), P('lon'), [-105.05, 39.95], P('den')] },
+  { n: 'Joint Line (freight)', k: 'main', p: [P('den'), [-104.92, 39.55], P('cas'), [-104.88, 39.1], P('cos'), [-104.7, 38.5], P('pue')] },
+  { n: 'UP Greeley Sub (freight)', k: 'main', p: [P('gre'), [-104.78, 40.1], [-104.92, 39.85], P('den')] },
+  { n: 'Moffat Route (California Zephyr)', k: 'main', p: [P('den'), [-105.18, 39.88], [-105.48, 39.93], [-105.64, 39.91], P('wip'), P('gra'), P('kre'), [-106.7, 39.87], [-107.07, 39.65], P('gws'), P('rif')] },
+  { n: 'Craig Branch (freight)', k: 'main', p: [[-106.7, 39.87], [-106.82, 40.2], P('ste')] },
+  { n: 'Tennessee Pass Line (dormant)', k: 'disused', p: [[-107.07, 39.65], P('eag'), P('avo'), [-106.43, 39.59], [-106.31, 39.36], P('lea'), P('bvi'), P('sal'), P('can'), P('pue')] },
+  { n: 'Georgetown Loop (heritage)', k: 'heritage', p: [P('geo'), [-105.73, 39.70]] },
+  { n: 'RTD A Line', k: 'urban', p: [P('den'), [-104.8, 39.79], P('dia')] },
+  { n: 'RTD W Line', k: 'urban', p: [P('den'), P('lak'), [-105.16, 39.73], P('gol')] },
+  { n: 'RTD B Line', k: 'urban', p: [P('den'), [-105.03, 39.86]] },
+  { n: 'RTD R Line', k: 'urban', p: [[-104.88, 39.6], [-104.85, 39.68], P('aur'), [-104.79, 39.76]] },
+  { n: 'RTD light rail south', k: 'urban', p: [P('den'), [-104.99, 39.66], [-104.92, 39.58], [-104.88, 39.55]] },
+];
+
+const COLORADO         = { id: 'colorado', name: 'Colorado', places: PLACES, railways: RAILWAYS, terrain };
+
+return { COLORADO, RANGES };
+})();
+// Railway Development Simulator engine. Pure, deterministic, no DOM and no dependencies (SIM-016, WEB-009).
+// Every formula here is specified in specs/001-simulation-engine/spec.md. All parameters are placeholders (SIM-017).
+
+// ---------- Types ----------
+
+                                            
+                                      
+
+/** A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012). */
+                                                                                                                
+
+/** Railway status used for corridor reuse (WEB-008). */
+                                                                                                     
+                                                                
+
+/** Everything the engine needs to know about a region (SIM-019). */
+                         
+             
+               
+                  
+                      
+                                                                 
+                                            
+ 
+
+                                                                                
+                                                                                                              
+                                                                  
+                                                                                                            
+                                                 
+
+                       
+                                                                                                
+                                                                                  
+ 
+
+// ---------- SIM-002 Mode parameters ----------
+
+const MODES                       = {
+  hsr: { n: 'High speed', vmax: 300, grade: 0.035, newC: 60, upgC: 30, st: 150, train: 40, tkm: 45, stop: 4, dwell: 2, curv: 1.05, col: '#d0103a', hw: 30 },
+  reg: { n: 'Regional', vmax: 130, grade: 0.03, newC: 20, upgC: 6, st: 25, train: 12, tkm: 25, stop: 2.5, dwell: 1, curv: 1.12, col: '#1f5fbf', hw: 60 },
+  tram: { n: 'Tram', vmax: 50, grade: 0.07, newC: 30, upgC: 30, st: 3, train: 4.5, tkm: 12, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#178a5c', hw: 10 },
 };
-// SIM-001: local equirectangular distance, scaled by the cosine of the mean latitude so it works anywhere on Earth
-const KY=111.32,kx=lat=>KY*Math.cos(lat*Math.PI/180);
-const km=(a,b)=>Math.hypot((a.lon-b.lon)*kx((a.lat+b.lat)/2),(a.lat-b.lat)*KY);
-function segDist(p,a,b){const KX=kx(p.lat),ax=a[0]*KX,ay=a[1]*KY,bx=b[0]*KX,by=b[1]*KY,px=p.lon*KX,py=p.lat*KY,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
-function nearExisting(p){let m=1e9;for(const e of EXIST){if(e.k==='heritage')continue;for(let i=0;i<e.p.length-1;i++)m=Math.min(m,segDist(p,e.p[i],e.p[i+1]))}return m}
-function urbanPop(p){let s=0;for(const t of TOWNS){const r=1.5+Math.sqrt(t.pop)/160;s+=t.pop*(1+t.vis)*Math.exp(-km(p,t)/r)}return s}
-function elev(p){if(p.id&&TOWN[p.id])return TOWN[p.id].el;let w=0,s=0;for(const t of TOWNS){const d=km(p,t)+0.5,k=1/(d*d);w+=k;s+=k*t.el}return s/w+terr(p.lon,p.lat)*400}
-function seg(a,b,mode){
- const M=MODES[mode],d=km(a,b),N=14;let m=0,mmax=0,ex=0,urb=0;
- for(let i=0;i<=N;i++){const f=i/N,p={lon:a.lon+(b.lon-a.lon)*f,lat:a.lat+(b.lat-a.lat)*f};const t=terr(p.lon,p.lat);m+=t/(N+1);mmax=Math.max(mmax,t);if(nearExisting(p)<3)ex++;if(urbanPop(p)>150000)urb++}
- ex/=N+1;urb/=N+1;if(mode==='tram')ex=0;
- const ea=elev(a),eb=elev(b),ridge=Math.max(0,mmax-0.35)*900;
- const climb=Math.abs(ea-eb)+ridge, len=d*M.curv, grade=climb/(len*1000||1);
- const tunnel=grade>M.grade?Math.min(len*0.9,len*(1-M.grade/grade)*0.7):0;
- const base=len*((1-ex)*M.newC+ex*M.upgC)*(1+1.4*m)*(1+0.6*urb);
- const cost=base+tunnel*M.newC*3;
- const v=mode==='hsr'?M.vmax*(1-0.5*m):mode==='reg'?M.vmax*(1-0.35*m):M.vmax;
- const time=len/v*60+M.stop+M.dwell;
- return {d,len,m,ex,urb,climb,grade,tunnel,cost,time,v};
+
+// ---------- SIM-001 Distance ----------
+
+const KY = 111.32;
+const kx = (lat        ) => KY * Math.cos((lat * Math.PI) / 180);
+                                       
+
+function km(a    , b    )         {
+  return Math.hypot((a.lon - b.lon) * kx((a.lat + b.lat) / 2), (a.lat - b.lat) * KY);
 }
-function analyzeLine(L){
- const M=MODES[L.mode],segs=[];for(let i=0;i<L.st.length-1;i++)segs.push(seg(L.st[i],L.st[i+1],L.mode));
- const len=segs.reduce((s,x)=>s+x.len,0),time=segs.reduce((s,x)=>s+x.time,0),tunnel=segs.reduce((s,x)=>s+x.tunnel,0);
- const rt=2*time+12,fleet=L.st.length>1?Math.ceil(rt/L.hw*1.1):0;
- const civil=segs.reduce((s,x)=>s+x.cost,0),stations=L.st.length*M.st,trains=fleet*M.train;
- const tkm=2*len*(L.hours*60/L.hw)*365,opex=tkm*M.tkm/1e6;
- return {segs,len,time,tunnel,rt,fleet,civil,stations,trains,capex:civil+stations+trains,opex,tkm};
+
+function segDist(p    , a        , b        )         {
+  const KX = kx(p.lat);
+  const ax = a[0] * KX, ay = a[1] * KY, bx = b[0] * KX, by = b[1] * KY, px = p.lon * KX, py = p.lat * KY;
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
 }
-const skey=s=>s.id||(s.lon.toFixed(3)+','+s.lat.toFixed(3));
-function stationPop(s){const t=s.id&&TOWN[s.id];if(t)return t.pop*(1+t.vis);return Math.min(urbanPop(s),60000)}
-function network(lines,opt={}){
- const A=lines.map(analyzeLine);
- // expanded graph nodes: key|line
- const nodes=new Map(),adj=new Map(),info=new Map();
- const add=(u,v,w)=>{if(!adj.has(u))adj.set(u,[]);adj.get(u).push([v,w])};
- lines.forEach((L,li)=>{if(L.st.length<2)return;L.st.forEach((s,i)=>{const k=skey(s);info.set(k,s);const n=k+'|'+li;add('in:'+k,n,L.hw/2+(nodes.has(k)?0:0));add(n,'out:'+k,0);nodes.set(k,1);
-  if(i>0){const w=A[li].segs[i-1].time;const p=skey(L.st[i-1])+'|'+li;add(p,n,w);add(n,p,w)}})});
- // transfers: out:k -> in:k with penalty
- for(const k of nodes.keys())add('out:'+k,'in:'+k,5);
- const keys=[...nodes.keys()];const lineRiders=lines.map(()=>0);let total=0,rev=0,carKm=0;const pairs=[];
- for(const a of keys){
-  // dijkstra from in:a
-  const dist=new Map([['in:'+a,0]]),prev=new Map(),done=new Set();const q=[['in:'+a,0]];
-  while(q.length){q.sort((x,y)=>x[1]-y[1]);const[u,du]=q.shift();if(done.has(u))continue;done.add(u);for(const[v,w]of adj.get(u)||[]){const nd=du+w;if(nd<(dist.get(v)??1e9)){dist.set(v,nd);prev.set(v,u);q.push([v,nd])}}}
-  for(const b of keys){if(b<=a)continue;const tr=dist.get('out:'+b);if(tr==null)continue;
-   const sa=info.get(a),sb=info.get(b),d=km(sa,sb);if(d<6)continue;
-   // terrain along OD for car
-   let m=0;for(let i=0;i<=8;i++){const f=i/8;m+=terr(sa.lon+(sb.lon-sa.lon)*f,sa.lat+(sb.lat-sa.lat)*f)/9}
-   const dCar=d*(1.2+0.3*m),vCar=100-35*m;let tCar=dCar/vCar*60+10;if(opt.ski&&m>0.15)tCar*=1.35;
-   const tRail=tr+8,share=0.5/(1+Math.exp((tRail-tCar)/25));
-   const T=0.012*Math.pow(stationPop(sa),0.75)*Math.pow(stationPop(sb),0.75)/Math.pow(Math.max(d,5),1.4)*share;
-   if(T<1)continue;
-   // lines used
-   const used=new Set();let u='out:'+b;while(prev.has(u)){const p=u.split('|');if(p.length>1)used.add(+p[1]);u=prev.get(u)}
-   const hsr=[...used].some(i=>lines[i].mode==='hsr');if([...used].every(i=>lines[i].mode==='tram')&&d<15)continue;
-   used.forEach(i=>lineRiders[i]+=2*T);total+=2*T;rev+=2*T*(2.5+0.12*d)*(hsr?1.5:1);carKm+=2*T*dCar*0.6;
-   pairs.push({a:sa,b:sb,T:2*T,tRail,tCar,share})}
- }
- // tram local riders
- lines.forEach((L,li)=>{if(L.mode!=='tram'||L.st.length<2)return;const f=Math.sqrt(10/L.hw)*Math.min(1,L.hours/18);let r=0;L.st.forEach(s=>{r+=900*Math.pow(Math.min(4,urbanPop(s)/100000),0.7)*f});lineRiders[li]+=r;total+=r;rev+=r*2.5;carKm+=r*4*0.4});
- const capex=A.reduce((s,x)=>s+x.capex,0),opex=A.reduce((s,x)=>s+x.opex,0),revY=rev*340/1e6;
- const life=(capex+30*(opex-revY))/(Math.max(total,1)*340*30)*1e6;
- return {A,lineRiders,total,capex,opex,revY,recovery:opex?revY/opex:0,co2:carKm*340*0.17/1000,perTrip:life,pairs};
+
+// ---------- Region indexes (cached per region object) ----------
+
+/** WEB-008: how much an existing railway of each kind counts as a reusable corridor. */
+const CORRIDOR_WEIGHT                           = { main: 1, branch: 1, urban: 1, disused: 1, abandoned: 0.5, heritage: 0, siding: 0 };
+const CORRIDOR_KM = 3;
+const CELL = 0.05; // degrees
+
+                                                                                                 
+const cache = new WeakMap                     ();
+
+function index(region        )              {
+  let ix = cache.get(region);
+  if (ix) return ix;
+  const grid = new Map                                    ();
+  // Grid of railway segments for fast corridor lookups (WEB-013). Each segment goes into every cell
+  // its bounding box touches, widened by the corridor distance, so a lookup only checks its own cell.
+  for (const r of region.railways) {
+    const w = CORRIDOR_WEIGHT[r.k];
+    if (!w) continue;
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const a = r.p[i], b = r.p[i + 1];
+      const lat = (a[1] + b[1]) / 2, padY = CORRIDOR_KM / KY, padX = CORRIDOR_KM / Math.max(1, kx(Math.abs(lat) + 0.5));
+      const x0 = Math.floor((Math.min(a[0], b[0]) - padX) / CELL), x1 = Math.floor((Math.max(a[0], b[0]) + padX) / CELL);
+      const y0 = Math.floor((Math.min(a[1], b[1]) - padY) / CELL), y1 = Math.floor((Math.max(a[1], b[1]) + padY) / CELL);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const k = x + ',' + y;
+        let cell = grid.get(k);
+        if (!cell) grid.set(k, (cell = []));
+        cell.push([a, b, w]);
+      }
+    }
+  }
+  ix = { byId: new Map(region.places.map((p) => [p.id, p])), grid };
+  cache.set(region, ix);
+  return ix;
 }
-// SIM-015: letter grade from lifetime cost per trip (USD)
-function grade(perTrip){return perTrip<8?'A':perTrip<15?'B':perTrip<30?'C':perTrip<60?'D':'F'}
-// SHR-002, SHR-003: share codes and sanitizing proposals that come from other people
-function encodeProposal(o){const j=JSON.stringify(o);return typeof btoa==='function'?btoa(unescape(encodeURIComponent(j))):Buffer.from(j,'utf8').toString('base64')}
-function decodeProposal(s){const t=String(s).trim();return JSON.parse(typeof atob==='function'?decodeURIComponent(escape(atob(t))):Buffer.from(t,'base64').toString('utf8'))}
-function sanitizeProposal(p){
- if(!p||!Array.isArray(p.lines))throw new Error('Not a proposal');
- const str=(v,d,n)=>String(v==null||v===''?d:v).slice(0,n);
- return {name:str(p.name,'Imported',80),author:str(p.author,'',40),scen:typeof p.scen==='string'&&/^[a-z0-9]{1,20}$/.test(p.scen)?p.scen:'sandbox',
-  lines:p.lines.slice(0,50).filter(l=>l&&MODES[l.mode]&&Array.isArray(l.st)).map(l=>({name:str(l.name,'Line',60),mode:l.mode,
-   hw:Math.min(240,Math.max(2,+l.hw||30)),hours:Math.min(24,Math.max(1,+l.hours||18)),color:/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'',
-   st:l.st.slice(0,100).filter(s=>s&&Number.isFinite(+s.lon)&&Number.isFinite(+s.lat)&&Math.abs(+s.lat)<=90&&Math.abs(+s.lon)<=180)
-    .map(s=>({id:TOWN[s.id]?s.id:undefined,name:str(s.name,'Stop',60),lon:+s.lon,lat:+s.lat}))})),
-  comments:(Array.isArray(p.comments)?p.comments:[]).slice(0,200).map(c=>({who:str(c&&c.who,'',40),at:str(c&&c.at,'General',80),text:str(c&&c.text,'',1000)}))};
+
+/** WEB-008, SIM-003: the reuse weight of the best existing railway within 3 km of a point, 0 if none. */
+function corridorWeight(p    , region        )         {
+  const cell = index(region).grid.get(Math.floor(p.lon / CELL) + ',' + Math.floor(p.lat / CELL));
+  let w = 0;
+  if (cell) for (const [a, b, cw] of cell) if (cw > w && segDist(p, a, b) < CORRIDOR_KM) w = cw;
+  return w;
 }
-if(typeof module!=='undefined')module.exports={TOWNS,TOWN,MODES,network,analyzeLine,seg,terr,km,EXIST,RANGES,urbanPop,stationPop,grade,encodeProposal,decodeProposal,sanitizeProposal};
+
+function place(region        , id                    )                    {
+  return id === undefined ? undefined : index(region).byId.get(id);
+}
+
+// ---------- SIM-012 Population ----------
+
+function urbanPop(p    , region        )         {
+  let s = 0;
+  for (const t of region.places) {
+    const r = 1.5 + Math.sqrt(t.pop) / 160;
+    s += t.pop * (1 + t.vis) * Math.exp(-km(p, t) / r);
+  }
+  return s;
+}
+
+function stationPop(s         , region        )         {
+  const t = place(region, s.id);
+  if (t) return t.pop * (1 + t.vis);
+  return Math.min(urbanPop(s, region), 60000);
+}
+
+function elev(p         , region        )         {
+  const t = place(region, p.id);
+  if (t) return t.el;
+  let w = 0, s = 0;
+  for (const q of region.places) {
+    const d = km(p, q) + 0.5, k = 1 / (d * d);
+    w += k; s += k * q.el;
+  }
+  return s / w + region.terrain(p.lon, p.lat) * 400;
+}
+
+// ---------- SIM-003 to SIM-007 Segments ----------
+
+                          
+                                                                                           
+                                                        
+ 
+
+function seg(a         , b         , mode        , region        )          {
+  const M = MODES[mode], d = km(a, b), N = 14;
+  let m = 0, mmax = 0, ex = 0, urb = 0;
+  for (let i = 0; i <= N; i++) {
+    const f = i / N, p = { lon: a.lon + (b.lon - a.lon) * f, lat: a.lat + (b.lat - a.lat) * f };
+    const t = region.terrain(p.lon, p.lat);
+    m += t / (N + 1);
+    mmax = Math.max(mmax, t);
+    ex += corridorWeight(p, region);
+    if (urbanPop(p, region) > 150000) urb++;
+  }
+  ex /= N + 1; urb /= N + 1;
+  if (mode === 'tram') ex = 0;
+  const ea = elev(a, region), eb = elev(b, region), ridge = Math.max(0, mmax - 0.35) * 900;
+  const climb = Math.abs(ea - eb) + ridge, len = d * M.curv, grade = climb / (len * 1000 || 1);
+  const tunnel = grade > M.grade ? Math.min(len * 0.9, len * (1 - M.grade / grade) * 0.7) : 0;
+  const base = len * ((1 - ex) * M.newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
+  const cost = base + tunnel * M.newC * 3;
+  const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vmax;
+  const time = (len / v) * 60 + M.stop + M.dwell;
+  return { d, len, m, ex, urb, climb, grade, tunnel, cost, time, v };
+}
+
+// ---------- SIM-008 Lines ----------
+
+                             
+                                                                                        
+                                                                                            
+ 
+
+function analyzeLine(L      , region        )             {
+  const M = MODES[L.mode], segs            = [];
+  for (let i = 0; i < L.st.length - 1; i++) segs.push(seg(L.st[i], L.st[i + 1], L.mode, region));
+  const len = segs.reduce((s, x) => s + x.len, 0), time = segs.reduce((s, x) => s + x.time, 0);
+  const tunnel = segs.reduce((s, x) => s + x.tunnel, 0);
+  const rt = 2 * time + 12, fleet = L.st.length > 1 ? Math.ceil((rt / L.hw) * 1.1) : 0;
+  const civil = segs.reduce((s, x) => s + x.cost, 0), stations = L.st.length * M.st, trains = fleet * M.train;
+  const tkm = 2 * len * ((L.hours * 60) / L.hw) * 365, opex = (tkm * M.tkm) / 1e6;
+  return { segs, len, time, tunnel, rt, fleet, civil, stations, trains, capex: civil + stations + trains, opex, tkm };
+}
+
+// ---------- SIM-009 to SIM-015 Network ----------
+
+const skey = (s         )         => s.id || s.lon.toFixed(3) + ',' + s.lat.toFixed(3);
+
+                                                                                                       
+                                
+                                                                                                  
+                                                                
+ 
+
+/** Minimal binary heap for Dijkstra. Ties pop in insertion order, so results are deterministic (SIM-016). */
+class Heap {
+          h                             = [];
+          n = 0;
+  get size() { return this.h.length; }
+  push(k        , d        ) {
+    const h = this.h; h.push([k, d, this.n++]);
+    let i = h.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (!less(h[i], h[p])) break; [h[i], h[p]] = [h[p], h[i]]; i = p; }
+  }
+  pop()                   {
+    const h = this.h, top = h[0], last = h.pop() ;
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && less(h[l], h[m])) m = l;
+        if (r < h.length && less(h[r], h[m])) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]]; i = m;
+      }
+    }
+    return [top[0], top[1]];
+  }
+}
+const less = (a                          , b                          ) => a[1] < b[1] || (a[1] === b[1] && a[2] < b[2]);
+
+function network(lines        , opt                , region        )                {
+  const A = lines.map((l) => analyzeLine(l, region));
+  // SIM-009: expanded graph. "in:k" is the platform before boarding, "k|li" is on line li, "out:k" after alighting.
+  const nodes = new Set        (), adj = new Map                            (), info = new Map                 ();
+  const add = (u        , v        , w        ) => { let a = adj.get(u); if (!a) adj.set(u, (a = [])); a.push([v, w]); };
+  lines.forEach((L, li) => {
+    if (L.st.length < 2) return;
+    L.st.forEach((s, i) => {
+      const k = skey(s), n = k + '|' + li;
+      info.set(k, s);
+      add('in:' + k, n, L.hw / 2);
+      add(n, 'out:' + k, 0);
+      nodes.add(k);
+      if (i > 0) {
+        const w = A[li].segs[i - 1].time, p = skey(L.st[i - 1]) + '|' + li;
+        add(p, n, w); add(n, p, w);
+      }
+    });
+  });
+  for (const k of nodes) add('out:' + k, 'in:' + k, 5); // transfer penalty
+  const keys = [...nodes], lineRiders = lines.map(() => 0), pairs         = [];
+  let total = 0, rev = 0, carKm = 0;
+  for (const a of keys) {
+    const dist = new Map                ([['in:' + a, 0]]), prev = new Map                (), done = new Set        ();
+    const q = new Heap(); q.push('in:' + a, 0);
+    while (q.size) {
+      const [u, du] = q.pop();
+      if (done.has(u)) continue;
+      done.add(u);
+      for (const [v, w] of adj.get(u) || []) {
+        const nd = du + w;
+        if (nd < (dist.get(v) ?? 1e9)) { dist.set(v, nd); prev.set(v, u); q.push(v, nd); }
+      }
+    }
+    for (const b of keys) {
+      if (b <= a) continue;
+      const tr = dist.get('out:' + b);
+      if (tr == null) continue;
+      const sa = info.get(a) , sb = info.get(b) , d = km(sa, sb);
+      if (d < 6) continue;
+      // SIM-010 car time
+      let m = 0;
+      for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
+      const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
+      let tCar = (dCar / vCar) * 60 + 10;
+      if (opt.ski && m > 0.15) tCar *= 1.35;
+      // SIM-011 ridership
+      const tRail = tr + 8, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
+      const T = (0.012 * Math.pow(stationPop(sa, region), 0.75) * Math.pow(stationPop(sb, region), 0.75)) / Math.pow(Math.max(d, 5), 1.4) * share;
+      if (T < 1) continue;
+      const used = new Set        ();
+      let u = 'out:' + b;
+      while (prev.has(u)) { const p = u.split('|'); if (p.length > 1) used.add(+p[1]); u = prev.get(u) ; }
+      const hsr = [...used].some((i) => lines[i].mode === 'hsr');
+      if ([...used].every((i) => lines[i].mode === 'tram') && d < 15) continue;
+      used.forEach((i) => (lineRiders[i] += 2 * T));
+      total += 2 * T;
+      rev += 2 * T * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
+      carKm += 2 * T * dCar * 0.6;
+      pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
+    }
+  }
+  // SIM-013 tram local riders
+  lines.forEach((L, li) => {
+    if (L.mode !== 'tram' || L.st.length < 2) return;
+    const f = Math.sqrt(10 / L.hw) * Math.min(1, L.hours / 18);
+    let r = 0;
+    L.st.forEach((s) => { r += 900 * Math.pow(Math.min(4, urbanPop(s, region) / 100000), 0.7) * f; });
+    lineRiders[li] += r; total += r; rev += r * 2.5; carKm += r * 4 * 0.4;
+  });
+  // SIM-015 scorecard
+  const capex = A.reduce((s, x) => s + x.capex, 0), opex = A.reduce((s, x) => s + x.opex, 0), revY = (rev * 340) / 1e6;
+  const life = ((capex + 30 * (opex - revY)) / (Math.max(total, 1) * 340 * 30)) * 1e6;
+  return { A, lineRiders, total, capex, opex, revY, recovery: opex ? revY / opex : 0, co2: (carKm * 340 * 0.17) / 1000, perTrip: life, pairs };
+}
+
+/** SIM-015: letter grade from lifetime cost per trip (USD). */
+function grade(perTrip        )         {
+  return perTrip < 8 ? 'A' : perTrip < 15 ? 'B' : perTrip < 30 ? 'C' : perTrip < 60 ? 'D' : 'F';
+}
+
+// ---------- SHR-001 to SHR-003 Proposals ----------
+
+function toB64(s        )         {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const fromB64 = (s        ) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+
+function encodeProposal(p         )         { return toB64(JSON.stringify(p)); }
+function decodeProposal(s        )          { return JSON.parse(fromB64(String(s).trim())); }
+
+/** SHR-003: validate and limit a proposal from someone else. Town ids are kept only if the region knows them. */
+function sanitizeProposal(input         , region         )           {
+  const p = input                              ;
+  if (!p || !Array.isArray(p.lines)) throw new Error('Not a proposal');
+  const str = (v         , d        , n        ) => String(v == null || v === '' ? d : v).slice(0, n);
+  return {
+    name: str(p.name, 'Imported', 80),
+    author: str(p.author, '', 40),
+    scen: typeof p.scen === 'string' && /^[a-z0-9]{1,20}$/.test(p.scen) ? p.scen : 'sandbox',
+    lines: p.lines.slice(0, 50)
+      .filter((l     ) => l && Object.hasOwn(MODES, l.mode) && Array.isArray(l.st))
+      .map((l     ) => ({
+        name: str(l.name, 'Line', 60),
+        mode: l.mode          ,
+        hw: Math.min(240, Math.max(2, +l.hw || 30)),
+        hours: Math.min(24, Math.max(1, +l.hours || 18)),
+        color: typeof l.color === 'string' && /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '',
+        st: l.st.slice(0, 100)
+          .filter((s     ) => s && Number.isFinite(+s.lon) && Number.isFinite(+s.lat) && Math.abs(+s.lat) <= 90 && Math.abs(+s.lon) <= 180)
+          .map((s     ) => ({ id: region && place(region, s.id) ? String(s.id) : undefined, name: str(s.name, 'Stop', 60), lon: +s.lon, lat: +s.lat })),
+      })),
+    comments: (Array.isArray(p.comments) ? p.comments : []).slice(0, 200)
+      .map((c     ) => ({ who: str(c && c.who, '', 40), at: str(c && c.at, 'General', 80), text: str(c && c.text, '', 1000) })),
+  };
+}
+
 
 {
+const REGION=COLORADO,TOWNS=REGION.places,TOWN=Object.fromEntries(TOWNS.map(t=>[t.id,t])),RANGES=COLORADO_RANGES,EXIST=REGION.railways;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const X=lon=>(lon+108)/3.8*1000,Y=lat=>(40.85-lat)*340,LON=x=>x/1000*3.8-108,LAT=y=>40.85-y/340;
@@ -353,7 +638,7 @@ function links(){const par={},f=x=>par[x]===undefined||par[x]===x?(par[x]=par[x]
  prop.lines.forEach(l=>{for(let i=1;i<l.st.length;i++){const a=f(l.st[i-1].id||'p'+l.st[i-1].lon+l.st[i-1].lat),b=f(l.st[i].id||'p'+l.st[i].lon+l.st[i].lat);par[a]=b}});
  return (a,b)=>par[a]!==undefined&&par[b]!==undefined&&f(a)===f(b)}
 function renderScore(){
- const lines=prop.lines.filter(l=>l.st.length>1);R=network(lines,{ski:$('ski').checked});
+ const lines=prop.lines.filter(l=>l.st.length>1);R=network(lines,{ski:$('ski').checked},REGION);
  const sc=SCEN[$('scen').value],pct=R.capex/sc.budget,ln=links();
  const goals=sc.goals.map(g=>{let ok,txt;if(g[0]==='link'){ok=ln(g[1],g[2]);txt=`Connect ${TOWN[g[1]].n} to ${TOWN[g[2]].n}`}else if(g[0]==='riders'){ok=R.total>=g[1];txt=`At least ${fmt(g[1])} riders a day`}else{ok=lines.some(l=>l.mode===g[1]);txt='Build at least one tram line'}return `<li class="${ok?'ok':'no'}">${ok?'✓':'○'} ${txt}</li>`});
  if(sc.goals.length)goals.push(`<li class="${pct<=1?'ok':'no'}">${pct<=1?'✓':'○'} Stay within ${money(sc.budget)}</li>`);
@@ -366,7 +651,7 @@ function renderScore(){
 function renderLines(){
  if(!prop.lines.length){$('lines').innerHTML='<p class="small" style="margin:0">No lines yet. Pick a mode above, then click towns on the map.</p>';return}
  const live=prop.lines.filter(l=>l.st.length>1);
- $('lines').innerHTML=prop.lines.map((l,i)=>{const a=analyzeLine(l),li=live.indexOf(l),rid=li>=0?R.lineRiders[li]:0,M=MODES[l.mode];
+ $('lines').innerHTML=prop.lines.map((l,i)=>{const a=analyzeLine(l,REGION),li=live.indexOf(l),rid=li>=0?R.lineRiders[li]:0,M=MODES[l.mode];
   let det='';if(i===sel){det=`<div class="detail">
    <label for="ln${i}">Line name</label><input type="text" id="ln${i}" data-f="name" data-i="${i}" value="${esc(l.name)}">
    <div class="row" style="flex-wrap:nowrap"><div style="flex:1"><label for="hw${i}">Train every</label><select id="hw${i}" data-f="hw" data-i="${i}">${[5,8,10,15,20,30,60,120].map(v=>`<option value="${v}" ${v===l.hw?'selected':''}>${v} min</option>`).join('')}</select></div>
@@ -410,7 +695,7 @@ svg.addEventListener('pointermove',e=>{
  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){const k=vb.w/svg.clientWidth;vb.x=drag.vx-dx*k;vb.y=drag.vy-dy*k;setVB();return}}
  const pt=toSvg(e),tip=$('tip'),wr=$('wrap').getBoundingClientRect();
  if(drawing>=0){hoverPt=snap(pt);drawPreview();const l=prop.lines[drawing];
-  if(l.st.length){const s=seg(l.st.at(-1),hoverPt,l.mode);tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>${s.len.toFixed(0)} km, ${s.time.toFixed(0)} min, ${money(s.cost)}${s.tunnel?`<br>${s.tunnel.toFixed(1)} km of tunnel (climb ${Math.round(s.climb)} m)`:''}${s.ex>.4?'<br>Reuses an existing corridor':''}`}else tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>Click to place the first station`;
+  if(l.st.length){const s=seg(l.st.at(-1),hoverPt,l.mode,REGION);tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>${s.len.toFixed(0)} km, ${s.time.toFixed(0)} min, ${money(s.cost)}${s.tunnel?`<br>${s.tunnel.toFixed(1)} km of tunnel (climb ${Math.round(s.climb)} m)`:''}${s.ex>.4?'<br>Reuses an existing corridor':''}`}else tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>Click to place the first station`;
   tip.style.display='block'}
  else{const t=e.target.dataset&&e.target.dataset.town;if(t){const o=TOWN[t];tip.innerHTML=`<b>${esc(o.n)}</b><br>Population ${fmt(o.pop)}<br>Elevation ${fmt(o.el)} m${o.vis?`<br>Visitors add ${Math.round(o.vis*100)}% to demand`:''}`;tip.style.display='block'}else tip.style.display='none'}
  tip.style.left=Math.min(e.clientX-wr.left+14,wr.width-250)+'px';tip.style.top=(e.clientY-wr.top+14)+'px';
@@ -439,7 +724,7 @@ $('newp').onclick=()=>{load({name:'My proposal',author:'',scen:$('scen').value,l
 const enc=encodeProposal,dec=decodeProposal;
 $('share').onclick=async()=>{const code=enc(prop);try{await navigator.clipboard.writeText(code);msg('Share code copied. Paste it to a friend; they choose Import code.')}catch(e){$('imp').style.display='block';$('impText').value=code;$('impText').select();msg('Copy the code from the box below.')}};
 $('impBtn').onclick=()=>{$('imp').style.display=$('imp').style.display==='none'?'block':'none'};
-$('impGo').onclick=()=>{try{const p=sanitizeProposal(dec($('impText').value));load(p);msg('Imported.');$('imp').style.display='none'}catch(e){msg('That code could not be read.')}};
+$('impGo').onclick=()=>{try{const p=sanitizeProposal(dec($('impText').value),REGION);load(p);msg('Imported.');$('imp').style.display='none'}catch(e){msg('That code could not be read.')}};
 $('cadd').onclick=()=>{const t=$('ctext').value.trim();if(!t)return;(prop.comments=prop.comments||[]).push({who:$('cname').value.trim().slice(0,40)||'Anonymous',at:$('canchor').value,text:t.slice(0,1000)});$('ctext').value='';renderComments()};
 drawStatic();drawExisting();load(SAMPLES[0]);setVB();
 }

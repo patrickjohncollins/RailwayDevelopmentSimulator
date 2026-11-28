@@ -1,0 +1,9 @@
+{
+  "name": "@rds/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Simulation engine for the Railway Development Simulator: cost, operations, ridership and scoring",
+  "license": "AGPL-3.0-only",
+  "exports": { ".": "./src/index.ts" }
+}

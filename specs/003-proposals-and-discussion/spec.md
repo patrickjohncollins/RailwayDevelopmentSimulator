@@ -1,7 +1,7 @@
 # 003 Proposals and discussion
 
 Status: Partly implemented (prototype covers local saving and share codes)
-Code: [`prototype/src/engine.js`](../../prototype/src/engine.js), [`prototype/src/app.html`](../../prototype/src/app.html)
+Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), [`prototype/src/app.html`](../../prototype/src/app.html)
 
 ## Purpose
 
@@ -27,6 +27,7 @@ Importing a proposal from someone else SHALL validate and limit it:
 - drop lines with an unknown mode and stations with non-numeric or out-of-range coordinates;
 - clamp headway to 2 to 240 minutes and service hours to 1 to 24;
 - accept only `#rrggbb` colors;
+- keep a station's town `id` only if the current region has a place with that id;
 - cut names to 80 characters (proposal), 60 (line, station), 40 (author, commenter) and comment text to 1,000;
 - keep at most 50 lines, 100 stations per line and 200 comments.
 
