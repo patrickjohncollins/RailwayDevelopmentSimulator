@@ -2,10 +2,10 @@
 //   region-<id>.json       the engine's region data (SIM-019): places, railways, stations, terrain ranges
 //   rail.geojsonseq        railway lines with display properties, for tippecanoe (WEB-005)
 //   stations.geojsonseq    stations and stops, for tippecanoe (WEB-006)
-// Rules: specs/004-osm-data-pipeline/spec.md DATA-009 to DATA-012, specs/005-web-app/spec.md WEB-006.
+// Rules: specs/004-osm-data-pipeline/spec.md DATA-009 to DATA-014, specs/005-web-app/spec.md WEB-006.
 //
 // Usage: node data/scripts/osm-to-region.mjs <features.geojsonseq> <outdir> --id colorado --name Colorado
-//          --bbox -109.06,36.99,-102.04,41.00 --curated data/curated/colorado.json [--osm-date 2026-11-27T21:00:00Z]
+//          --bbox -109.06,36.99,-102.04,41.00 --curated data/curated/colorado.json [--places census-places.json] [--osm-date 2026-11-27T21:00:00Z]
 import { createReadStream, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
@@ -68,6 +68,45 @@ export function fillElevations(places) {
   return places;
 }
 
+// ---------- DATA-014 official places ----------
+
+/** Name used for matching official and OSM places: case, accents, punctuation and spaces ignored. */
+export const normName = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Merges an official places file (DATA-013) into OSM places. Official places are matched, largest first, to the
+ * nearest unmatched OSM place with the same normalised name within matchKm. Returns the merged list and counts.
+ */
+export function mergeOfficialPlaces(osmPlaces, official, bbox, matchKm = 20) {
+  const byName = new Map();
+  for (const p of osmPlaces) {
+    const k = normName(p.n);
+    if (!byName.has(k)) byName.set(k, []);
+    byName.get(k).push(p);
+  }
+  const used = new Set(), added = [];
+  let matched = 0;
+  const list = [...official.places].sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
+  for (const o of list) {
+    if (!inBox([o.lon, o.lat], bbox)) continue;
+    let best = null, bd = matchKm;
+    for (const p of byName.get(normName(o.n)) || []) {
+      const d = kmBetween(p, o);
+      if (!used.has(p) && d <= bd) { bd = d; best = p; }
+    }
+    if (best) {
+      used.add(best);
+      best.pop = o.pop;
+      delete best.est;
+      best.popSrc = official.source;
+      matched++;
+    } else {
+      added.push({ id: o.id, n: o.n, lon: o.lon, lat: o.lat, pop: o.pop, el: null, vis: 0, kind: o.kind, popSrc: official.source });
+    }
+  }
+  return { places: [...osmPlaces, ...added], matched, added: added.length, osmOnly: osmPlaces.length - matched };
+}
+
 // ---------- DATA-012 simplification ----------
 
 /** Douglas-Peucker simplification of [lon, lat] points with a tolerance in metres. Keeps both ends. */
@@ -119,8 +158,9 @@ function pointOf(geom) {
 const inBox = (c, b) => c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3];
 
 /** Converts features into region data and tile features. Pure apart from its inputs. */
-export function convert(features, { id, name, bbox, curated = {}, osmDate = null }) {
-  const places = [], railways = [], stations = [], railTiles = [], stationTiles = [];
+export function convert(features, { id, name, bbox, curated = {}, osmDate = null, official = null }) {
+  let places = [];
+  const railways = [], stations = [], railTiles = [], stationTiles = [];
   const visitors = curated.visitors || {};
   for (const f of features) {
     const t = f.properties || {}, g = f.geometry;
@@ -154,10 +194,18 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
       }
     }
   }
+  let merge = null;
+  const popSources = {};
+  if (official) {
+    merge = mergeOfficialPlaces(places, official, bbox); // DATA-014
+    places = merge.places;
+    for (const p of places) if (p.popSrc === official.source) p.vis = visitors[p.n] ?? 0;
+    popSources[official.source] = official.label;
+  }
   fillElevations(places);
   places.sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
-  const region = { id, name, bbox, osmDate, source: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0', ranges: curated.ranges || [], places, railways, stations };
-  return { region, railTiles, stationTiles };
+  const region = { id, name, bbox, osmDate, source: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0', ranges: curated.ranges || [], popSources, places, railways, stations };
+  return { region, railTiles, stationTiles, merge };
 }
 
 // ---------- CLI ----------
@@ -175,14 +223,15 @@ async function main(argv) {
   const opt = {};
   for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^--/, '')] = rest[i + 1];
   if (!input || !outdir || !opt.id || !opt.bbox) {
-    console.error('Usage: osm-to-region.mjs <features.geojsonseq> <outdir> --id <id> --name <name> --bbox w,s,e,n [--curated file] [--osm-date iso]');
+    console.error('Usage: osm-to-region.mjs <features.geojsonseq> <outdir> --id <id> --name <name> --bbox w,s,e,n [--curated file] [--places official.json] [--osm-date iso]');
     process.exit(2);
   }
   const features = [];
   for await (const f of readSeq(input)) features.push(f);
   const curated = opt.curated ? JSON.parse(readFileSync(opt.curated, 'utf8')) : {};
-  const { region, railTiles, stationTiles } = convert(features, {
-    id: opt.id, name: opt.name || opt.id, bbox: opt.bbox.split(',').map(Number), curated, osmDate: opt['osm-date'] || null,
+  const official = opt.places ? JSON.parse(readFileSync(opt.places, 'utf8')) : null;
+  const { region, railTiles, stationTiles, merge } = convert(features, {
+    id: opt.id, name: opt.name || opt.id, bbox: opt.bbox.split(',').map(Number), curated, osmDate: opt['osm-date'] || null, official,
   });
   mkdirSync(outdir, { recursive: true });
   writeFileSync(join(outdir, `region-${opt.id}.json`), JSON.stringify(region));
@@ -191,6 +240,7 @@ async function main(argv) {
   const est = region.places.filter((p) => p.est).length, eleEst = region.places.filter((p) => p.eleEst).length;
   console.log(`${region.places.length} places (${est} with placeholder population, ${eleEst} with estimated elevation), ` +
     `${region.railways.length} railway lines, ${region.stations.length} named stations, ${railTiles.length} railway features for tiles`);
+  if (merge) console.log(`${official.label}: ${merge.matched} places matched to OSM, ${merge.added} added, ${merge.osmOnly} kept from OSM alone (DATA-014)`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main(process.argv.slice(2));

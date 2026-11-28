@@ -63,7 +63,7 @@ Clicking a railway SHALL show its name, operator, usage, gauge, electrification 
 ### WEB-006 Stations and towns
 Status: Accepted · Verification: manual
 
-The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file.
+The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file. In the United States the towns also include every census-designated place, with 2020 Census populations (DATA-013, DATA-014), and the tooltip SHALL name the population's source.
 
 ### WEB-007 Drawing on the real map
 Status: Accepted · Verification: manual
@@ -118,8 +118,21 @@ Status: Accepted · Verification: review
 
 The app SHALL be deployed from the main branch to GitHub Pages by a GitHub Actions workflow, at no cost. Any paid hosting or storage SHALL need the owner's approval first.
 
+### WEB-016 Population spikes
+Status: Implemented · Verification: test
+
+A "Population spikes" switch, in the map legend and in the panel's map section (the legend is hidden on narrow screens), SHALL draw every place as a vertical column (a six-sided extrusion) at its position, and tilt the map to a 50° pitch; switching it off SHALL remove the columns and return the map to a flat view. Town circles and labels stay in both views.
+- Height SHALL be proportional to population: 1,000,000 people stand 240 screen pixels tall at the zoom and latitude where the columns were built. Base radius SHALL be 2.5 screen pixels.
+- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre.
+- Places with a placeholder population (`est`) SHALL be drawn in grey, and their tooltip SHALL say the figure is estimated.
+- Hovering a column SHALL show the same tooltip as the town.
+- Heights SHALL be measured from the ground, so the columns stand on a terrain surface if one is added later.
+
+The 240 pixel scale and the 2.5 pixel radius are display choices, not model parameters.
+
 ## Decisions
 
 - 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
 - 2026-11-28: the app uses React with TypeScript (owner's choice).
 - 2026-11-28: the app is hosted on GitHub Pages (owner's choice). WEB-015 becomes a SHALL.
+- 2026-11-28: towns include all US Census places and CDPs with 2020 populations, and population can be shown as spikes (owner's request). Other countries keep OSM populations, or a global source such as GHSL later.

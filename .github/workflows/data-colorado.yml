@@ -1,4 +1,4 @@
-# Builds the Colorado region data from OpenStreetMap (spec 005 WEB-010, spec 004 DATA-001 to DATA-012).
+# Builds the Colorado region data from OpenStreetMap and the 2020 US Census (spec 005 WEB-010, spec 004 DATA-001 to DATA-014).
 # Run it by hand: Actions → "Build Colorado data" → Run workflow.
 name: Build Colorado data
 
@@ -21,6 +21,9 @@ env:
   REGION_NAME: Colorado
   BBOX: -109.06,36.99,-102.04,41.00
   EXTRACT_URL: https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf
+  # DATA-013: 2-digit FIPS code of the US state(s) for Census places, comma separated. Leave empty outside the US.
+  CENSUS_STATES: '08'
+  CENSUS_GAZETTEER_URL: https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/2020_Gaz_place_national.zip
 
 jobs:
   build:
@@ -62,11 +65,26 @@ jobs:
             -o build/filtered.osm.pbf --overwrite
           osmium export build/filtered.osm.pbf -f geojsonseq -a type,id -o build/features.geojsonseq --overwrite
 
-      - name: Convert to the engine's region file (DATA-009 to DATA-012)
+      - name: Download Census places and 2020 populations (DATA-013)
+        if: ${{ env.CENSUS_STATES != '' }}
+        run: |
+          mkdir -p build/census
+          curl -fsSL --retry 4 --retry-delay 10 -o build/census/gaz.zip "$CENSUS_GAZETTEER_URL"
+          unzip -o -q build/census/gaz.zip -d build/census
+          FILES=""
+          for ST in ${CENSUS_STATES//,/ }; do
+            curl -fsSL --retry 4 --retry-delay 10 -o "build/census/pl-$ST.json" \
+              "https://api.census.gov/data/2020/dec/pl?get=NAME,P1_001N&for=place:*&in=state:$ST"
+            FILES="$FILES build/census/pl-$ST.json"
+          done
+          node data/scripts/census-places.mjs build/census/*_Gaz_place_national.txt $FILES -o build/census-places.json
+          echo "PLACES_ARG=--places build/census-places.json" >> "$GITHUB_ENV"
+
+      - name: Convert to the engine's region file (DATA-009 to DATA-014)
         run: |
           node data/scripts/osm-to-region.mjs build/features.geojsonseq build \
             --id "$REGION" --name "$REGION_NAME" --bbox "$BBOX" \
-            --curated "data/curated/$REGION.json" --osm-date "$OSM_DATE"
+            --curated "data/curated/$REGION.json" --osm-date "$OSM_DATE" $PLACES_ARG | tee -a "$GITHUB_STEP_SUMMARY"
           cp "build/region-$REGION.json" dist/
 
       - name: Build railway and station tiles (WEB-005, WEB-006)
@@ -103,6 +121,7 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| OpenStreetMap via Geofabrik ($EXTRACT_URL) | $OSM_DATE | ODbL 1.0, © OpenStreetMap contributors |"
             echo "| Protomaps basemap build | $BASEMAP_BUILD, max zoom ${{ inputs.basemap_maxzoom }} | ODbL 1.0, © OpenStreetMap contributors; Protomaps schema |"
+            if [ -n "$CENSUS_STATES" ]; then echo "| US Census 2020 Gazetteer places and redistricting data (P1_001N), states $CENSUS_STATES | 2020 | Public domain |"; fi
             echo "| Curated visitor multipliers and terrain ranges | data/curated/$REGION.json at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
           } | tee dist/SOURCES.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$REGION_GZ" -gt 2097152 ]; then echo "::warning::region-$REGION.json is over 2 MB gzipped (WEB-010)"; fi

@@ -4,7 +4,7 @@ Builds a region's data from OpenStreetMap for the web app (spec 005, WEB-010) an
 
 | Output | What it is | Used by |
 | --- | --- | --- |
-| `region-<id>.json` | Places, railways (simplified), named stations and terrain ranges, in the engine's region format | Engine, for costs and ridership |
+| `region-<id>.json` | Places (OSM, plus US Census places with 2020 populations), railways (simplified), named stations and terrain ranges, in the engine's region format | Engine, for costs and ridership |
 | `rail.pmtiles` | Vector tiles with layers `rail` (every railway line, with its tags and `kind`) and `stations` | Map (WEB-005, WEB-006) |
 | `basemap.pmtiles` | Basemap extracted from a Protomaps daily build for the region's bounding box | Map (WEB-002) |
 | `SOURCES.md` | Data dates, versions, licences and file sizes | About panel, `docs/data-sources.md` |
@@ -24,9 +24,10 @@ node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
 
 ## Files here
 
-- `scripts/osm-to-region.mjs`: the converter. Rules are in spec 004, DATA-009 to DATA-012.
+- `scripts/osm-to-region.mjs`: the converter. Rules are in spec 004, DATA-009 to DATA-014.
+- `scripts/census-places.mjs`: joins the 2020 Census Gazetteer place file with 2020 populations from the Census API into an official places file (DATA-013). The converter merges it with OSM places when given `--places` (DATA-014).
 - `curated/<region>.json`: inputs OpenStreetMap doesn't have, such as visitor multipliers for resort towns and terrain ranges. All values are placeholders.
 
 ## Adding a region
 
-Copy the workflow, change `REGION`, `REGION_NAME`, `BBOX` and `EXTRACT_URL`, and add a `curated/<region>.json`. The curated file can be `{}` to start.
+Copy the workflow, change `REGION`, `REGION_NAME`, `BBOX`, `EXTRACT_URL` and `CENSUS_STATES` (state FIPS codes, or empty outside the US), and add a `curated/<region>.json`. The curated file can be `{}` to start.

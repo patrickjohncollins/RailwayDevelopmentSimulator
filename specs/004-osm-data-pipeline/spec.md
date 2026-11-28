@@ -64,7 +64,7 @@ The converter SHALL classify each OSM railway way into an engine railway kind (S
 ### DATA-010 Places and population
 Status: Implemented · Verification: test
 
-The converter SHALL take places from OSM `place=city|town|village` points with a name. Population SHALL be the `population` tag read as a whole number, ignoring thousands separators and spaces. When the tag is missing or unreadable, population SHALL be the WEB-006 placeholder (50,000 city, 5,000 town, 500 village) and the place SHALL be flagged `est: true`. Visitor multipliers SHALL come from a curated file per region, matched by place name. Places without a curated multiplier SHALL get 0.
+The converter SHALL take places from OSM `place=city|town|village` points with a name. Where an official places file covers the region (DATA-013), its populations take precedence as DATA-014 describes; everything below applies to places it does not cover. Population SHALL be the `population` tag read as a whole number, ignoring thousands separators and spaces. When the tag is missing or unreadable, population SHALL be the WEB-006 placeholder (50,000 city, 5,000 town, 500 village) and the place SHALL be flagged `est: true`. Visitor multipliers SHALL come from a curated file per region, matched by place name. Places without a curated multiplier SHALL get 0.
 
 ### DATA-011 Place elevation
 Status: Implemented · Verification: test
@@ -75,3 +75,24 @@ A place's elevation SHALL be its OSM `ele` tag in metres. Values with units such
 Status: Implemented · Verification: test
 
 Railway lines in the engine's region file SHALL be simplified with the Douglas-Peucker algorithm at a 50 m tolerance, measured in a local projection, and SHALL keep both endpoints. Coordinates SHALL be rounded to 5 decimal places (about 1 m). Sidings, and features outside the region file per DATA-009, SHALL be left out.
+
+### DATA-013 Official places file
+Status: Implemented · Verification: test
+
+A region MAY have an official places file: a list of places from a national statistics source, each with an id, name, kind, longitude, latitude and a whole-number population, plus the source's label, vintage and licence. For the United States it SHALL be built from the Census Bureau's 2020 decennial census:
+- every incorporated place and census-designated place (CDP) in the region's state or states, from the 2020 Census Gazetteer place file (internal point as the place's position);
+- population from the 2020 redistricting data, variable `P1_001N` (total population), joined by the 7-digit place GEOID;
+- id `census/<GEOID>`; name without the legal suffix (" city", " town", " village", " CDP" and the like) and without the state; kind from that suffix (`city`, `town`, `village`, `cdp`, or `place` for any other);
+- places with a population of 0, or missing from either file, left out.
+
+Census data is in the public domain. Other countries keep OSM populations (DATA-010) until a national source or a global one such as GHSL (DATA-007) is written to the same format. The file SHALL be optional: a region without one builds exactly as before.
+
+### DATA-014 Merging official places with OSM places
+Status: Implemented · Verification: test
+
+The converter SHALL match each official place (DATA-013) inside the bounding box to the nearest OSM place (DATA-010) that has the same normalised name (case, accents, punctuation and spaces ignored) and lies within 20 km (a large city's Census internal point can sit 10 km from its centre: Denver's is near the airport), each OSM place matching at most once, official places taken in order of falling population. Then:
+- a matched place SHALL keep its OSM id, name, position and elevation, take the official population, drop any `est` flag and record the source in `popSrc`;
+- an unmatched official place SHALL be added with its official id, name, position, kind and population, its elevation estimated per DATA-011;
+- an unmatched OSM place SHALL be kept as DATA-010 describes.
+
+The region file SHALL list each source label under `popSources`, keyed by the `popSrc` value. The converter SHALL print how many places were matched, added and kept from OSM alone.
