@@ -51,3 +51,36 @@ test('UI-003 warnings name the value and the limit, and stay on the committed li
   const w = lineWarnings(L, E.analyzeLine(L, R).segs);
   assert.deepEqual(w.map((x) => [x.from, x.to]), [['Idaho Springs', 'Georgetown']]);
 });
+
+import { catchment, circle, stationCard, CATCHMENT_KM } from '../apps/web/src/lib/cards.ts';
+
+test('UI-006 the catchment counts towns whose centre is inside the mode radius', () => {
+  assert.deepEqual(CATCHMENT_KM, { tram: 1, reg: 3, hsr: 10 });
+  const d = at('Denver'), place = R.places.find((p) => p.n === 'Denver');
+  const c = catchment(d, 'hsr', R);
+  const expect = R.places.filter((t) => E.km(d, t) <= 10);
+  assert.equal(c.radius, 10);
+  assert.equal(c.towns, expect.length);
+  assert.equal(c.covered, expect.reduce((s, t) => s + t.pop, 0));
+  assert.ok(c.covered >= place.pop);
+  assert.equal(c.model, E.stationPop(d, R), 'the model population is SIM-012');
+  assert.ok(catchment(d, 'tram', R).covered <= c.covered);
+  const ring = circle(d, 10);
+  assert.equal(ring.length, 65);
+  assert.deepEqual(ring[0], ring[64]);
+  assert.ok(Math.abs(E.km(d, { lon: ring[16][0], lat: ring[16][1] }) - 10) < 0.05);
+});
+
+test('UI-004 the station card lists the lines that call, transfers, trips and cost', () => {
+  const den = at('Denver'), bou = at('Boulder'), gol = at('Golden');
+  const p = { name: 'T', author: '', scen: 'sandbox', comments: [{ who: 'A', at: 'Denver', text: 'Hub' }], lines: [line('reg', [den, bou]), { ...line('tram', [gol, den]), name: 'Tram' }] };
+  const R2 = E.network(p.lines, {}, R), c = stationCard(E.skey(den), p, R2, R);
+  assert.deepEqual(c.lines.map((l) => l.li), [0, 1]);
+  assert.equal(c.transfers, true);
+  assert.equal(c.cost, E.MODES.reg.st + E.MODES.tram.st);
+  assert.equal(c.trips, R2.pairs.filter((x) => E.skey(x.a) === E.skey(den) || E.skey(x.b) === E.skey(den)).reduce((s, x) => s + x.T, 0));
+  assert.equal(c.catchment.radius, 3, 'the widest-reaching mode that calls');
+  assert.deepEqual(c.comments.map((m) => m.text), ['Hub']);
+  assert.equal(stationCard(E.skey(bou), p, R2, R).transfers, false);
+  assert.equal(stationCard('nowhere', p, R2, R), null);
+});

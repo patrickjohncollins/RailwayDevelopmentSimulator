@@ -84,3 +84,13 @@ th{color:var(--quiet);font-weight:600}
 .tip .w,.warnline{color:#a33a00;font-weight:600}
 @media(max-width:600px){.toolbar{top:auto;bottom:48px;left:8px;right:8px;max-width:none;justify-content:space-between}.toolbar button{flex:1;flex-direction:column;gap:2px;padding:4px 2px;font-size:11px;min-height:44px}.toolbar kbd{display:none}}
 .mode[aria-pressed='true'] small{color:#d7e0e5}
+/* UI-004, UI-005: one card pinned over the map */
+.card{position:absolute;top:64px;left:10px;z-index:3;width:300px;max-width:calc(100% - 20px);max-height:calc(100% - 120px);overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:14px}
+.card .kpis{margin:8px 0}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.cardhead b{display:flex;align-items:center;gap:6px}
+.card .x{min-width:32px;min-height:32px;font-size:18px;line-height:1;padding:0}
+.cardlines,.cardstops{margin:4px 0 6px;padding-left:18px}
+.cardlines{list-style:none;padding-left:0}
+.linkish{background:none;border:0;padding:2px 0;color:inherit;text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit}
+@media(max-width:600px){.card{top:8px;max-height:calc(100% - 110px)}}
