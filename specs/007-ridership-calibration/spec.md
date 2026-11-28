@@ -89,7 +89,7 @@ When the `seasons` option is on, the engine SHALL compute ridership for these da
 | Summer weekday | 65 | no |
 | Spring and autumn | 130 | no |
 
-On each day type, a station pair's one-way trips SHALL be the SIM-011 trips × √(f_a × f_b), where f is each station's CAL-003 factor (1 for a free stop), and the SIM-010 ski traffic car-time penalty SHALL apply on day types marked for ski traffic in place of the ski option. The SIM-011 cut-off of 1 trip SHALL apply per day type. SIM-013 tram local riders SHALL be the same on every day type.
+On each day type, a station pair's one-way trips SHALL be the SIM-011 trips × √(f_a × f_b), where f is each station's CAL-003 factor: blended from the places it serves under SIM-034, or, with catchments set to `each`, its town's factor (1 for a free stop), and the SIM-010 ski traffic car-time penalty SHALL apply on day types marked for ski traffic in place of the ski option. The SIM-011 cut-off of 1 trip SHALL apply per day type. SIM-013 tram local riders SHALL be the same on every day type.
 
 Daily figures (line riders, total riders, revenue, car km) SHALL be the day-weighted average over the day types, so annual figures (× 340) are the sum over day types of daily figures × days of that type. The result SHALL list riders per day type and the busiest day type. When the option is off, the engine SHALL behave exactly as SIM-010 to SIM-015 describe, with one 340-day average day.
 

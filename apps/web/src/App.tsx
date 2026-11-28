@@ -403,7 +403,7 @@ function StationCardView({ k, proposal, R, region, onClose, onLine }: { k: strin
       <div>Within {c.catchment.radius} km<b>{fmt(c.catchment.covered)} people</b></div>
       <div>Population the model uses<b>{fmt(c.catchment.model)}</b></div>
     </div>
-    <p className="small">Trips count journeys between this station and others on your lines, both ways (SIM-011). The model population is SIM-012; the circle count adds up towns whose centre is inside the radius.</p>
+    <p className="small">Trips count journeys between this station and others on your lines, both ways (SIM-011). The model population is this station's share of the towns around it, split with nearby stations by access time (SIM-034); the circle count adds up towns whose centre is inside the radius.</p>
     {c.comments.length > 0 && <><div className="small">Comments</div>{c.comments.map((m, i) => <div className="cm" key={i}><b>{m.who}</b><div>{m.text}</div></div>)}</>}
   </div>;
 }

@@ -34,7 +34,11 @@ export interface Line { name: string; mode: ModeId; hw: number; hours: number; c
 export interface Comment { who: string; at: string; text: string }
 export interface Proposal { name: string; author: string; scen: string; lines: Line[]; comments: Comment[] }
 /** ski: SIM-010 ski traffic on the average day. seasons: CAL-004 representative day types instead of one average day. */
-export interface NetworkOptions { ski?: boolean; seasons?: boolean }
+/**
+ * catchments: SIM-034 'shared' (the default) splits each place between nearby stations; 'each' gives every
+ * station its own SIM-012 population, as the original prototype did (SIM-019 regression only).
+ */
+export interface NetworkOptions { ski?: boolean; seasons?: boolean; catchments?: 'shared' | 'each' }
 
 // ---------- CAL-003, CAL-004 Seasonal profiles and day types ----------
 
@@ -286,6 +290,63 @@ export function stationPop(s: Station, region: Region, cache?: StationCache): nu
   return v;
 }
 
+// ---------- SIM-034 Shared catchments ----------
+
+/**
+ * SIM-034: how a place's people are split between the stations near it, by access time.
+ * Placeholders, not calibrated against station choice studies (SIM-017).
+ */
+export const ACCESS = {
+  /** Road or path distance per straight km to a station. */
+  detour: 1.3,
+  /** Average door-to-platform speed, km/h. */
+  kmh: 30,
+  /** Minutes of extra access time that cut a station's pull by a factor of e. */
+  tau: 5,
+};
+
+/** SIM-034: minutes to reach a station `d` straight km away. */
+export const accessMinutes = (d: number): number => (d * ACCESS.detour) / ACCESS.kmh * 60;
+
+/** SIM-034: what a station draws from its catchment. pop: people (for display and tram riders); mass: Σ share × P^0.75 (SIM-011); f: CAL-003 factors per day type. */
+export interface StationCatchment { pop: number; mass: number; f?: number[] }
+
+/**
+ * SIM-034: share every place between the given stations, so no person is counted at two stations.
+ * A place's coverage is the SIM-012 kernel weight of its best station, e^(−d/r); that coverage is split
+ * between the stations within kernel reach in proportion to e^(−access minutes / tau). Keys are SIM-009
+ * station keys; sums run in station order, then region order (SIM-016).
+ */
+export function catchments(stations: Map<string, Station>, region: Region, seasons = false): Map<string, StationCatchment> {
+  const ix = index(region), keys = [...stations.keys()];
+  const reach = new Map<number, { s: number; w: number; a: number }[]>();
+  keys.forEach((k, s) => {
+    const st = stations.get(k)!, cell = ix.towns.get(Math.floor(st.lon / TOWN_CELL) + ',' + Math.floor(st.lat / TOWN_CELL));
+    if (cell) for (const i of cell) {
+      const t = region.places[i], r = kernelRadius(t), d = km(st, t);
+      if (d > KERNEL_REACH * r) continue; // SIM-020
+      let l = reach.get(i);
+      if (!l) reach.set(i, (l = []));
+      l.push({ s, w: Math.exp(-d / r), a: Math.exp(-accessMinutes(d) / ACCESS.tau) });
+    }
+  });
+  const out = keys.map((): StationCatchment => ({ pop: 0, mass: 0, f: seasons ? DAY_TYPES.map(() => 0) : undefined }));
+  for (const i of [...reach.keys()].sort((x, y) => x - y)) {
+    const t = region.places[i], P = t.pop * (1 + t.vis), l = reach.get(i)!;
+    let cover = 0, pull = 0;
+    for (const x of l) { if (x.w > cover) cover = x.w; pull += x.a; }
+    const f = seasons ? seasonalFactors(t, region) : null;
+    for (const x of l) {
+      const share = (cover * x.a) / pull, c = out[x.s], m = share * Math.pow(P, 0.75);
+      c.pop += share * P;
+      c.mass += m;
+      if (f) f.forEach((v, k) => (c.f![k] += m * v)); // CAL-003: mass-weighted, normalised below
+    }
+  }
+  for (const c of out) if (c.f) c.f = c.f.map((v) => (c.mass > 0 ? v / c.mass : 1));
+  return new Map(keys.map((k, s) => [k, out[s]]));
+}
+
 function elev(p: Station, region: Region, cache?: StationCache): number {
   if (region.elevation) { // SIM-022: station elevation is the ground height at the station
     const key = 'dem:' + posKey(p), hit = cache?.el.get(key);
@@ -449,6 +510,8 @@ export interface NetworkResult {
   /** CAL-004: riders per day type, and the busiest one. Without seasons, one 340-day "average" type. */
   days: { id: string; n: string; days: number; riders: number }[];
   peak: { id: string; n: string; riders: number };
+  /** SIM-034: what each boarding station draws, by SIM-009 key. Empty with catchments 'each'. */
+  catch: Map<string, StationCatchment>;
 }
 
 /** Minimal binary heap for Dijkstra. Ties pop in insertion order, so results are deterministic (SIM-016). */
@@ -512,11 +575,16 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
   });
   for (const k of nodes) add('out:' + k, 'in:' + k, 5); // transfer penalty
   const keys = [...nodes], lineRiders = lines.map(() => 0), pairs: Pair[] = [];
+  // SIM-034: share each place between the stations riders can board, so extra stops only add the people they newly serve
+  const shared = opt.catchments !== 'each';
+  const C = shared ? catchments(info, region, !!opt.seasons) : new Map<string, StationCatchment>();
+  const mass = (k: string, s: Station) => (shared ? C.get(k)!.mass : Math.pow(stationPop(s, region, cache), 0.75));
   // CAL-004: day types. Without seasons there is one 340-day average day, exactly as SIM-014.
   const types = opt.seasons ? DAY_TYPES : [{ id: 'average', n: 'Average day', days: 340, ski: !!opt.ski }];
   const allDays = types.reduce((s, d) => s + d.days, 0), w = types.map((d) => d.days / allDays);
   const dayRiders = types.map(() => 0), factors = new Map<string, number[]>();
   const fac = (s: Station): number[] => {
+    if (shared) return C.get(skey(s))!.f!; // SIM-034: blended from the places the station draws on
     const k = s.id ?? '';
     let f = factors.get(k);
     if (!f) factors.set(k, (f = seasonalFactors(place(region, s.id), region)));
@@ -571,7 +639,7 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
       const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
       const tCarN = (dCar / vCar) * 60 + 10, tCarS = m > 0.15 ? tCarN * 1.35 : tCarN;
       const tRail = tr + 8;
-      const base = (0.012 * Math.pow(stationPop(sa, region, cache), 0.75) * Math.pow(stationPop(sb, region, cache), 0.75)) / Math.pow(Math.max(d, 5), 1.4);
+      const base = (0.012 * mass(a, sa) * mass(b, sb)) / Math.pow(Math.max(d, 5), 1.4); // SIM-011, SIM-034
       if (!opt.seasons) {
         // SIM-011 ridership on the one average day, kept as lean as before seasons existed (WEB-013)
         const tCar = opt.ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
@@ -591,12 +659,15 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
       seasonal(sa, sb, b, d, dCar, tRail, tCarN, tCarS, base, prev);
     }
   }
-  // SIM-013 tram local riders (the same on every day type)
+  // SIM-013 tram local riders (the same on every day type). SIM-034: tram stops share their people with each other.
+  const tramStops = new Map<string, Station>();
+  if (shared) lines.forEach((L) => { if (L.mode === 'tram' && L.st.length > 1) L.st.forEach((s, i) => { if (!passes(L, i)) tramStops.set(skey(s), s); }); });
+  const CT = shared ? catchments(tramStops, region) : null;
   lines.forEach((L, li) => {
     if (L.mode !== 'tram' || L.st.length < 2) return;
     const f = Math.sqrt(10 / L.hw) * Math.min(1, L.hours / 18);
     let r = 0;
-    L.st.forEach((s, i) => { if (passes(L, i)) return; r += 900 * Math.pow(Math.min(4, urbanPop(s, region) / 100000), 0.7) * f; });
+    L.st.forEach((s, i) => { if (passes(L, i)) return; r += 900 * Math.pow(Math.min(4, (CT ? CT.get(skey(s))!.pop : urbanPop(s, region)) / 100000), 0.7) * f; });
     lineRiders[li] += r; total += r; rev += r * 2.5; carKm += r * 4 * 0.4;
     dayRiders.forEach((_, k) => (dayRiders[k] += r));
   });
@@ -607,7 +678,7 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
   const peak = days.reduce((x, y) => (y.riders > x.riders ? y : x));
   return {
     A, lineRiders, total, capex, opex, revY, recovery: opex ? revY / opex : 0, co2: (carKm * 340 * 0.17) / 1000, perTrip: life, pairs,
-    days, peak: { id: peak.id, n: peak.n, riders: peak.riders },
+    days, peak: { id: peak.id, n: peak.n, riders: peak.riders }, catch: C,
   };
 }
 
