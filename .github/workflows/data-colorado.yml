@@ -30,7 +30,6 @@ env:
   # CAL-008: FHWA TMAS continuous counts for seasonal profiles: the state's FIPS code and the year. Leave empty outside the US.
   TMAS_STATE: '08'
   TMAS_YEAR: '2025'
-  TMAS_CLIENT: 'railway-development-simulator-data-build/1.0'
 
 jobs:
   build:
@@ -91,15 +90,18 @@ jobs:
         if: ${{ env.TMAS_STATE != '' }}
         # A change in FHWA's files should not stop the data build: the region then keeps the built-in placeholder profiles.
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           mkdir -p build/tmas
           : > build/tmas/counts.ndjson
+          # FHWA's site refuses downloads from GitHub's servers (HTTP 403), so the twelve monthly
+          # files are downloaded by hand and attached to the release tmas-$TMAS_YEAR in this repository.
+          gh release download "tmas-$TMAS_YEAR" --pattern '*_ccs_data.zip' --dir build/tmas
           for MON in jan feb mar apr may jun jul aug sep oct nov dec; do
-            ZIP="build/tmas/$MON.zip"
-            # FHWA's site answered curl's default client name with HTTP 403, so name the client plainly.
-            curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -A "$TMAS_CLIENT" -o "$ZIP" \
-              "https://highways.dot.gov/sites/fhwa.dot.gov/files/policy/policyinformation/tables/$TMAS_YEAR/${MON}_${TMAS_YEAR}_ccs_data.zip"
+            ZIP="build/tmas/${MON}_${TMAS_YEAR}_ccs_data.zip"
+            if [ ! -f "$ZIP" ]; then echo "Release tmas-$TMAS_YEAR has no $(basename "$ZIP")"; exit 1; fi
             VOL=$(unzip -Z1 "$ZIP" | grep -i 'vol' || true)
             if [ -z "$VOL" ]; then echo "No volume file in $MON zip:"; unzip -Z1 "$ZIP"; exit 1; fi
             echo "$MON: $VOL"
