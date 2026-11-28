@@ -128,7 +128,7 @@ For a US region, the data build SHALL fit seasonal profiles from one year of FHW
 - sort counters into profiles by their factors: `resort` when the winter weekend factor is at least 1.2, otherwise `commute` when the day-weighted weekday average is at least 1.1 times the weekend average, otherwise `intercity` (thresholds are placeholders);
 - for each profile with at least 3 counters (placeholder), take the median factor per day type and record the interquartile range as its spread.
 
-The region file SHALL carry the fitted profiles (`profiles`), which override the built-in ones (CAL-003), and their source, year and counter count (`profileSource`). If that release or one of its files is missing, or the fit fails, the data build SHALL carry on with the built-in placeholder profiles. The web app SHALL say whether seasonal profiles are fitted or placeholders. Which town uses which profile stays a curated placeholder.
+The region file SHALL carry the fitted profiles (`profiles`), which override the built-in ones (CAL-003), and their source, year and counter count (`profileSource`). A month whose file is missing or unreadable SHALL be skipped with a warning naming it; the minimum days per day type still decide which counters count. If the release is missing, or the fit fails, the data build SHALL carry on with the built-in placeholder profiles. The web app SHALL say whether seasonal profiles are fitted or placeholders. Which town uses which profile stays a curated placeholder.
 
 Acceptance:
 - Given synthetic counters generated from known factors, the fit recovers each factor within 0.001.
