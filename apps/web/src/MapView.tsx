@@ -7,8 +7,9 @@ import type { Feature } from 'geojson';
 import { Protocol } from 'pmtiles';
 // MapLibre 6 loads its worker from a separate file; Vite copies it into the build next to the app.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { MODES, analyzeLine, km, seg, type Line, type Proposal, type Region, type Station } from '@rds/engine';
-import { addBend, linePath, moveBend, moveStation, removeBend, segmentPath, insertStation } from './lib/bends.ts';
+import { MODES, analyzeLine, km, type Line, type Proposal, type Region, type Station } from '@rds/engine';
+import { addBend, linePath, moveBend, moveStation, removeBend, removeStation, segmentPath, insertStation } from './lib/bends.ts';
+import { previewSegment, type Tool } from './lib/preview.ts';
 import { buildStyle, hillshadeLayer, RAIL_LAYERS, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
 import { lineSlices } from './lib/terrain.ts';
 import { snap, type Candidate } from './lib/snap.ts';
@@ -19,7 +20,7 @@ import { spikeFeatures, SPIKE_PITCH } from './lib/spikes.ts';
 let protocolAdded = false;
 maplibregl.setWorkerUrl(workerUrl);
 
-export interface HoverInfo { x: number; y: number; html: { title: string; lines: string[] } }
+export interface HoverInfo { x: number; y: number; html: { title: string; lines: string[]; warn?: boolean } }
 
 interface Props {
   region: LoadedRegion;
@@ -31,6 +32,10 @@ interface Props {
   /** WEB-018: the region has terrain tiles, and whether the 3D view is on. */
   hasTerrain: boolean;
   terrain3d: boolean;
+  /** UI-001: the active map tool. */
+  tool: Tool;
+  /** UI-001: a click with a line tool and no line being drawn starts a new line at s. */
+  onStartLine(s: Station): void;
   onAddStation(s: Station): void;
   onFinish(): void;
   onSelect(i: number): void;
@@ -42,6 +47,8 @@ interface Props {
 const TILT_3D = 45, MAX_DRAW_PITCH = 50; // WEB-018, WEB-019: 3D starts at 45°; drawing works up to the spikes view's 50°
 const TILT_HINT = { title: 'Tilt the map down to draw', lines: [`Drawing works up to ${MAX_DRAW_PITCH}° of tilt`] };
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(1) + 'B' : '$' + Math.round(m) + 'M');
+const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram'];
+const EDIT_LAYERS = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'];
 
 export function MapView(props: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -128,17 +135,29 @@ export function MapView(props: Props) {
       if (P.drawing >= 0) {
         const L = P.proposal.lines[P.drawing], s = candidates(e.point).station, last = L?.st.at(-1);
         (map.getSource('preview') as GeoJSONSource)?.setData(last ? { type: 'Feature', geometry: { type: 'LineString', coordinates: [[last.lon, last.lat], [s.lon, s.lat]] }, properties: { color: L.color || MODES[L.mode].col } } : { type: 'FeatureCollection', features: [] });
-        const lines = last ? (() => {
-          const g = seg(last, s, L.mode, P.region);
-          return [`${g.len.toFixed(0)} km, ${g.time.toFixed(0)} min, ${money(g.cost)}`, ...(g.tunnel ? [`${g.tunnel.toFixed(1)} km of tunnel (climb ${Math.round(g.climb)} m)`] : []), ...(g.ex > 0.4 ? ['Reuses an existing corridor'] : [])];
-        })() : ['Click to place the first station'];
-        P.onHover({ x: e.point.x, y: e.point.y, html: { title: s.name, lines } });
+        const pv = previewSegment(L, s, P.region); // UI-002, UI-003
+        const lines = pv ? [
+          `${pv.seg.len.toFixed(1)} km, ${pv.seg.time.toFixed(0)} min, steepest ${(pv.seg.grade * 100).toFixed(1)}%`,
+          `Segment ${money(pv.seg.cost)}${pv.seg.tunnel > 0.05 ? `, ${pv.seg.tunnel.toFixed(1)} km tunnel` : ''}${(pv.seg.viaduct ?? 0) > 0.05 ? `, ${pv.seg.viaduct!.toFixed(1)} km viaduct` : ''}`,
+          ...(pv.seg.ex > 0.4 ? ['Reuses an existing corridor'] : []),
+          `Line total ${money(pv.total)} with this station`,
+          ...pv.warnings.map((w) => '⚠ ' + w),
+        ] : ['Click to place the first station'];
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: s.name, lines, warn: !!pv?.warnings.length } });
+        return;
+      }
+      if (LINE_TOOLS.includes(P.tool)) { // UI-001: the next click starts a line
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: candidates(e.point).station.name, lines: [`Click to start a ${MODES[P.tool as keyof typeof MODES].n.toLowerCase()} line here`] } });
         return;
       }
       const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations'];
       const f = map.queryRenderedFeatures(e.point, { layers })[0];
-      map.getCanvas().style.cursor = f ? 'pointer' : '';
-      if (f?.layer.id === 'proposal-bends') {
+      map.getCanvas().style.cursor = f ? 'pointer' : P.tool !== 'select' ? 'crosshair' : '';
+      if (P.tool === 'remove' && f && (f.layer.id === 'proposal-bends' || f.layer.id === 'proposal-stations') && f.properties.li === P.sel) {
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: f.layer.id === 'proposal-bends' ? 'Bend point' : f.properties.name, lines: ['Click to remove'] } });
+      } else if (P.sel < 0 && !f?.layer.id.startsWith('proposal') && (P.tool === 'station' || P.tool === 'bend' || P.tool === 'remove')) {
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: 'Select a line first', lines: ['Click one of your lines to work on it'] } });
+      } else if (f?.layer.id === 'proposal-bends') {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: 'Bend point', lines: ['Trains pass without stopping', 'Drag to move, double-click to remove'] } });
       } else if (f?.layer.id === 'towns' || f?.layer.id === 'spikes') {
         const p = P.region.places.find((x) => x.id === f.properties.id);
@@ -150,8 +169,8 @@ export function MapView(props: Props) {
 
     map.on('mousedown', (e) => {
       const P = live.current;
-      if (P.drawing >= 0 || P.sel < 0) return;
-      const f = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'] }).find((x) => x.properties.li === P.sel);
+      if (P.drawing >= 0 || P.sel < 0 || P.tool === 'remove' || LINE_TOOLS.includes(P.tool)) return;
+      const f = map.queryRenderedFeatures(e.point, { layers: EDIT_LAYERS }).find((x) => x.properties.li === P.sel);
       if (!f) return;
       if (map.getPitch() > MAX_DRAW_PITCH) { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
       e.preventDefault(); // keep the map still while editing the selected line
@@ -182,6 +201,26 @@ export function MapView(props: Props) {
         const s = candidates(e.point).station, L = P.proposal.lines[P.drawing], last = L.st.at(-1);
         if (last && last.name === s.name && Math.abs(last.lon - s.lon) < 1e-6) P.onFinish();
         else P.onAddStation(s);
+        return;
+      }
+      if (map.getPitch() > MAX_DRAW_PITCH && P.tool !== 'select') { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
+      if (LINE_TOOLS.includes(P.tool)) { P.onStartLine(candidates(e.point).station); return; } // UI-001
+      if (P.tool !== 'select') { // UI-001: station, bend and remove tools work on the selected line
+        const hit = map.queryRenderedFeatures(e.point, { layers: EDIT_LAYERS });
+        const mine = hit.find((x) => x.properties.li === P.sel), other = hit.find((x) => x.properties.li !== P.sel);
+        if (!mine && other) { P.onSelect(other.properties.li as number); return; }
+        if (P.sel < 0) return;
+        const L = P.proposal.lines[P.sel], onLine = mine && (mine.layer.id === 'proposal-lines' || mine.layer.id === 'proposal-tunnels');
+        if (P.tool === 'station') {
+          const s = candidates(e.point).station;
+          P.onEditLine(P.sel, onLine ? insertStation(L, nearestSegment(map, L, e.point), s) : { ...L, st: [...L.st, s] });
+        } else if (P.tool === 'bend' && onLine) {
+          P.onEditLine(P.sel, addBend(L, nearestSegment(map, L, e.point), { lon: e.lngLat.lng, lat: e.lngLat.lat }).line);
+        } else if (P.tool === 'remove' && mine?.layer.id === 'proposal-bends') {
+          P.onEditLine(P.sel, removeBend(L, mine.properties.si, mine.properties.bi));
+        } else if (P.tool === 'remove' && mine?.layer.id === 'proposal-stations') {
+          P.onEditLine(P.sel, removeStation(L, mine.properties.si));
+        }
         return;
       }
       const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', ...RAIL_LAYERS] });
@@ -244,9 +283,9 @@ export function MapView(props: Props) {
     if (!map || !ready.current) return; // isStyleLoaded() is false while GeoJSON sources update
     setFeatures(map, live.current.proposal, live.current.sel, live.current.region);
     if (live.current.drawing < 0) (map.getSource('preview') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: [] });
-    map.getCanvas().style.cursor = live.current.drawing >= 0 ? 'crosshair' : '';
+    map.getCanvas().style.cursor = live.current.drawing >= 0 || live.current.tool !== 'select' ? 'crosshair' : '';
   }
-  useEffect(drawProposal, [props.proposal, props.sel, props.drawing, props.region]);
+  useEffect(drawProposal, [props.proposal, props.sel, props.drawing, props.region, props.tool]);
 
   // WEB-017: columns are rebuilt at the current zoom so they keep their screen size.
   function buildSpikes() {

@@ -78,3 +78,13 @@ export function removeLastStation(line: Line): Line {
   if (st.length) st[st.length - 1] = withVia(st[st.length - 1], []);
   return { ...line, st };
 }
+
+/** UI-008, UI-001 Remove tool: removes station si; the bend points either side of it join into one segment. */
+export function removeStation(line: Line, si: number): Line {
+  if (si === line.st.length - 1) return removeLastStation(line);
+  const st = [...line.st];
+  if (si === 0) { st.shift(); return { ...line, st }; }
+  const prev = st[si - 1], via = [...(prev.via ?? []), ...(st[si].via ?? [])];
+  st.splice(si - 1, 2, withVia(prev, via));
+  return { ...line, st };
+}

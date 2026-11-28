@@ -26,31 +26,35 @@ Out of scope:
 
 ## Parameter status
 
-The 600 px breakpoint, the 250 ms hover delay and the catchment radii are **placeholders** until checked with users or cited sources.
+The 600 px breakpoint, the 250 ms hover delay, the minimum station spacings (UI-003) and the catchment radii are **placeholders** until checked with users or cited sources.
 
 ## Requirements
 
 ### UI-001 Map tool bar
-Status: Draft · Verification: manual
+Status: Implemented · Verification: manual
 
-The web app SHALL show a tool bar on the map with these tools and keys: Select (V), High speed line (1), Regional line (2), Tram line (3), Add station (S), Bend point (B) and Remove (Delete). The active tool SHALL stay active until another is chosen or Escape returns to Select. Keys SHALL be ignored while a text field has focus. Under 600 px wide (placeholder) the tool bar SHALL sit along the bottom edge (MAP-012). Every tool SHALL have a visible label or tooltip naming it and its key (WEB-014).
+The web app SHALL show a tool bar on the map with these tools and keys: Select (V), High speed line (1), Regional line (2), Tram line (3), Add station (S), Bend point (B) and Remove (Delete). The active tool SHALL stay active until another is chosen or Escape returns to Select. Keys SHALL be ignored while a text field has focus. Under 600 px wide (placeholder) the tool bar SHALL sit along the bottom edge (MAP-012). Every tool SHALL have a visible label or tooltip naming it and its key (WEB-014). With a line tool, a click starts a new line of that mode; Enter finishes it and the next click starts another. Add station, Bend point and Remove work on the selected line: Add station inserts a station where the line is clicked or adds one at its end, Bend point adds a bend where the line is clicked, and Remove deletes the station or bend point clicked, each as one undoable step. With no line selected, a click on a line selects it.
 
 Acceptance:
 - Given the Select tool, when the user presses 2, then the Regional line tool is active and the next map click starts a regional line.
 - Given the comment box has focus, when the user types 1, then no tool changes.
 
 ### UI-002 Cost preview at the cursor
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-While a line is being drawn, the app SHALL show beside the cursor the segment from the last station to the cursor: length in km, run time in minutes, steepest grade in percent, tunnel length in km and construction cost, computed with the same engine functions as committed segments (SIM-003 to SIM-007), plus the line's total cost if the click were committed. The preview SHALL NOT change the proposal or the undo history.
+While a line is being drawn, the app SHALL show beside the cursor the segment from the last station to the cursor: length in km, run time in minutes, steepest grade in percent, tunnel and viaduct length in km and construction cost, computed with the same engine functions as committed segments (SIM-003 to SIM-007), plus the line's total cost if the click were committed. The preview SHALL NOT change the proposal or the undo history.
 
 Acceptance:
 - Given a line with one station, when the cursor rests on a point, then the preview's cost equals the cost the line detail shows after clicking that point.
 
 ### UI-003 Limit warnings at the cursor
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-When the previewed segment breaks a mode parameter (for example a grade above the mode's maximum, or a station closer than the mode's minimum spacing), the preview SHALL name the broken limit with both the value and the limit, in plain words, for example "Grade 5.2%, tram limit 4.0%". A warning SHALL NOT block the click: the user may still build, and the line detail SHALL keep showing the warning.
+When the previewed segment breaks a mode limit, the preview SHALL name the limit with both the value and the limit, in plain words. The limits are:
+
+- the mode's maximum grade (SIM-004): with the terrain index, "Grade 4.8%, regional limit 3.0%: needs 4.8 km of tunnel"; with real elevation (SIM-022), where the fitted track never exceeds the limit, "Ground too steep for the regional limit of 3.0%: needs 2.1 km of tunnel and 0.4 km of viaduct";
+- a minimum distance between neighbouring stations, placeholders of 15 km for high speed, 2 km for regional and 300 m for tram: "Stations 4.3 km apart, high speed minimum 15.0 km".
+ A warning SHALL NOT block the click: the user may still build, and the line detail SHALL keep showing the warning.
 
 ### UI-004 Station card
 Status: Draft · Verification: manual
