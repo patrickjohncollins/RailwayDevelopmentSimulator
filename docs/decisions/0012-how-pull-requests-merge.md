@@ -25,7 +25,7 @@ Kept 35 PRs moving in four hours while keeping a human on every code change.
 
 ## Notes
 
-From 28 November 2026 every pull request that chooses between options also adds a record to this log (DEC-006).
+From 28 November 2026 every pull request that chooses between options also adds a record to this log (DEC-006). Since decision 0034 a workflow merges spec and docs pull requests itself once CI passes.
 
 ## Sources
 

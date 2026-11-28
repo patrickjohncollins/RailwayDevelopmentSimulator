@@ -13,6 +13,7 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 7. **Erasable TypeScript only.** Engine code must run under Node's type stripping: no enums, namespaces or parameter properties (`erasableSyntaxOnly` enforces this).
 8. **Label placeholders.** Any number not calibrated against a cited source is a placeholder and must be described as one.
 9. **Log decisions.** A change that chooses between real options (a technology, a model approach, a data source, a licence, hosting, a workflow) adds a record to `docs/decisions/` in the same pull request, or updates an existing one, then runs `npm run decisions` (DEC-006). Mark a reversed decision `Superseded`; never delete or renumber a record.
+10. **Don't babysit docs pull requests.** A pull request that changes only specs and documentation (Markdown anywhere, or images and text under `specs/`, `docs/` or `knowledge/`) merges itself once CI passes (DEC-007). Open it ready for review and move on: don't watch CI and don't merge it yourself. Code pull requests, and changes to `AGENTS.md`, `CLAUDE.md`, the constitution or `.github/`, wait for Patrick. Keep docs and code in separate pull requests when you can, since one code file holds the whole pull request for review. Label a docs pull request `no-auto-merge` to hold it.
 
 ## Commands
 
