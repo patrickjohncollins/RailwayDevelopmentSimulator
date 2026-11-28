@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="310" viewBox="0 0 1720 310" role="img" aria-label="Decision map: 23 decisions on one line, then 9 proposed branches">
+<style>
+:root{--ink:#16202a;--muted:#5a6876;--rule:#c9d1da;--chosen:#c8501a;--rejected:#9aa5b1;--deferred:#2f62c9;--open:#a3650a;--open-bg:#fbf1df;--node:#ffffff}
+@media (prefers-color-scheme: dark){:root{--ink:#e4eaf0;--muted:#94a3b2;--rule:#3a4652;--chosen:#ff8a4f;--rejected:#6f7c89;--deferred:#7ea6ff;--open:#f0b357;--open-bg:#2a2114;--node:#151d25}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--ink)}
+.n{font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.m{fill:var(--muted)}.ph{font-size:12px;font-weight:600;letter-spacing:.04em;fill:var(--muted)}.f{font-size:13px}
+</style>
+<path d="M59 246 V252 H201 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="130" y="272" text-anchor="middle">FRAMING</text>
+<path d="M209 246 V252 H351 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="280" y="272" text-anchor="middle">FOUNDATION</text>
+<path d="M359 246 V252 H651 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="505" y="272" text-anchor="middle">REAL MAP</text>
+<path d="M659 246 V252 H851 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="755" y="272" text-anchor="middle">HONEST GEOGRAPHY</text>
+<path d="M859 246 V252 H951 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="905" y="272" text-anchor="middle">DEMAND AND</text>
+<text class="ph" x="905" y="288" text-anchor="middle">CALIBRATION</text>
+<path d="M959 246 V252 H1101 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="1030" y="272" text-anchor="middle">PLAY AND</text>
+<text class="ph" x="1030" y="288" text-anchor="middle">OPERATIONS</text>
+<path d="M1109 246 V252 H1201 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="1155" y="272" text-anchor="middle">HOSTING</text>
+<line x1="40" y1="150" x2="1220" y2="150" stroke="var(--chosen)" stroke-width="6" stroke-linecap="round"/>
+<path d="M80 150 L96 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="88" y1="90" x2="104" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M130 150 L146 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="138" y1="90" x2="154" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M180 150 L196 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="188" y1="90" x2="204" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<text class="n m" x="196" y="82" text-anchor="middle">×2</text>
+<path d="M230 150 L246 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="238" y1="90" x2="254" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M280 150 L296 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="288" y1="90" x2="304" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M330 150 L346 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="338" y1="90" x2="354" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M380 150 L396 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="388" y1="90" x2="404" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M430 150 L446 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="438" y1="90" x2="454" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M480 150 L496 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="488" y1="90" x2="504" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M530 150 L546 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
+<path d="M580 150 L596 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="588" y1="90" x2="604" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M730 150 L746 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="738" y1="90" x2="754" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M780 150 L796 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="788" y1="90" x2="804" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<text class="n m" x="796" y="82" text-anchor="middle">×3</text>
+<path d="M830 150 L846 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="838" y1="90" x2="854" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<text class="n m" x="846" y="82" text-anchor="middle">×2</text>
+<path d="M880 150 L896 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="888" y1="90" x2="904" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M980 150 L996 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
+<path d="M1030 150 L1046 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="1038" y1="90" x2="1054" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<path d="M1130 150 L1146 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="1138" y1="90" x2="1154" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<text class="n m" x="1146" y="82" text-anchor="middle">×2</text>
+<path d="M1130 150 L1146 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
+<text class="n" x="1146" y="216" text-anchor="middle" style="fill:var(--deferred)">×2</text>
+<path d="M1180 150 L1196 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="1188" y1="90" x2="1204" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<g><title>0001 Web app first</title><circle cx="80" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="80" y="174" text-anchor="middle">1</text></g>
+<g><title>0002 Global from day one</title><circle cx="130" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="130" y="174" text-anchor="middle">2</text></g>
+<g><title>0003 A planning tool that plays like a game</title><circle cx="180" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="180" y="174" text-anchor="middle">3</text></g>
+<g><title>0004 Sketch first, then design</title><circle cx="230" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="230" y="174" text-anchor="middle">4</text></g>
+<g><title>0005 AGPL-3.0 and open content</title><circle cx="280" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="280" y="174" text-anchor="middle">5</text></g>
+<g><title>0006 Spec-driven development</title><circle cx="330" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="330" y="174" text-anchor="middle">6</text></g>
+<g><title>0007 React, GitHub Pages, all of Colorado</title><circle cx="380" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="380" y="174" text-anchor="middle">7</text></g>
+<g><title>0008 Engine as a pure package</title><circle cx="430" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="430" y="174" text-anchor="middle">8</text></g>
+<g><title>0009 Build data in GitHub Actions</title><circle cx="480" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="480" y="174" text-anchor="middle">9</text></g>
+<g><title>0010 Fix the algorithm, not the language</title><circle cx="530" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="530" y="174" text-anchor="middle">10</text></g>
+<g><title>0011 Today's timetables as the baseline</title><circle cx="580" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="580" y="174" text-anchor="middle">11</text></g>
+<g><title>0012 How pull requests merge</title><circle cx="630" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="630" y="174" text-anchor="middle">12</text></g>
+<g><title>0013 Clean up what the map shows</title><circle cx="680" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="680" y="174" text-anchor="middle">13</text></g>
+<g><title>0014 Bend points</title><circle cx="730" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="730" y="174" text-anchor="middle">14</text></g>
+<g><title>0015 Census places and population spikes</title><circle cx="780" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="780" y="174" text-anchor="middle">15</text></g>
+<g><title>0016 Real terrain from a self-hosted DEM</title><circle cx="830" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="830" y="174" text-anchor="middle">16</text></g>
+<g><title>0017 Seasonal demand from traffic counts</title><circle cx="880" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="880" y="174" text-anchor="middle">17</text></g>
+<g><title>0018 Calibrate from open research</title><circle cx="930" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="930" y="174" text-anchor="middle">18</text></g>
+<g><title>0019 An OpenTTD-inspired interface</title><circle cx="980" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="980" y="174" text-anchor="middle">19</text></g>
+<g><title>0020 Start from what runs today</title><circle cx="1030" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="1030" y="174" text-anchor="middle">20</text></g>
+<g><title>0021 A knowledge base in the app</title><circle cx="1080" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="1080" y="174" text-anchor="middle">21</text></g>
+<g><title>0022 Cloudflare Pages and R2</title><circle cx="1130" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="1130" y="174" text-anchor="middle">22</text></g>
+<g><title>0023 Fix the flaky speed test</title><circle cx="1180" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="1180" y="174" text-anchor="middle">23</text></g>
+<line x1="1220" y1="124" x2="1220" y2="176" stroke="var(--ink)" stroke-width="2"/>
+<text class="n" x="1220" y="118" text-anchor="middle">today</text>
+<path d="M1220 150 C 1300 150, 1310 32, 1390 32" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0024 Ridership that can't be gamed</title><circle cx="1390" cy="32" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="1406" y="36"><tspan class="n m">24</tspan>  Ridership that can't be gamed</text></g>
+<path d="M1220 150 C 1300 150, 1310 61, 1390 61" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0025 Fix two licence issues</title><circle cx="1390" cy="61" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="1406" y="65"><tspan class="n m">25</tspan>  Fix two licence issues</text></g>
+<path d="M1220 150 C 1300 150, 1310 90, 1390 90" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0026 Validate and explain the model</title><circle cx="1390" cy="90" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
+<text class="f" x="1406" y="94"><tspan class="n m">26</tspan>  Validate and explain the model</text></g>
+<path d="M1220 150 C 1300 150, 1310 119, 1390 119" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0027 Proposal format v2</title><circle cx="1390" cy="119" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="1406" y="123"><tspan class="n m">27</tspan>  Proposal format v2</text></g>
+<path d="M1220 150 C 1300 150, 1310 148, 1390 148" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0028 Spec and test sweep</title><circle cx="1390" cy="148" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="1406" y="152"><tspan class="n m">28</tspan>  Spec and test sweep</text></g>
+<path d="M1220 150 C 1300 150, 1310 177, 1390 177" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0029 Publishing and accounts</title><circle cx="1390" cy="177" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="1406" y="181"><tspan class="n m">29</tspan>  Publishing and accounts</text></g>
+<path d="M1220 150 C 1300 150, 1310 206, 1390 206" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0030 Discussion, forks and compare</title><circle cx="1390" cy="206" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
+<text class="f" x="1406" y="210"><tspan class="n m">30</tspan>  Discussion, forks and compare</text></g>
+<path d="M1220 150 C 1300 150, 1310 235, 1390 235" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0031 A second, contrasting region</title><circle cx="1390" cy="235" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="1406" y="239"><tspan class="n m">31</tspan>  A second, contrasting region</text></g>
+<path d="M1220 150 C 1300 150, 1310 264, 1390 264" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0032 Global data architecture</title><circle cx="1390" cy="264" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
+<text class="f" x="1406" y="268"><tspan class="n m">32</tspan>  Global data architecture</text></g>
+</svg>
