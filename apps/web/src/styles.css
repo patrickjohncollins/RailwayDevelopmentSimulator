@@ -88,3 +88,13 @@ th{color:var(--quiet);font-weight:600}
 button.link { background: none; border: none; padding: 0 4px; min-height: 44px; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .maplibregl-popup button.popbtn { display: block; margin-top: 8px; min-height: 44px; }
 .maplibregl-popup a { display: block; margin-top: 4px; }
+/* KB-006, KB-007: the knowledge base */
+.kblink{background:none;border:0;padding:0;min-height:0;color:var(--acc);text-decoration:underline;font:inherit;font-weight:600;cursor:pointer}
+.kblink:hover{border:0;color:var(--ink)}
+.kblist{list-style:none;padding:0;margin:8px 0 0}.kblist li{margin:0 0 8px}.kblist .kblink{min-height:32px;text-align:left}
+.kbmodes{margin:8px 0 0}
+.panel.reading>:not(.kb){display:none}
+.kb article{font-size:15px;line-height:1.5}.kb h3{margin:20px 0 6px}.kb h4{margin:14px 0 4px}
+.kb td,.kb th{vertical-align:top}.kbnav{margin-bottom:8px}.kbfoot{margin-top:20px;border-top:1px solid var(--rule);padding-top:10px}
+.kb th,.kb td{text-align:left;white-space:normal}.kb th:first-child,.kb td:first-child{min-width:110px}
+.kb h2[tabindex]:focus{outline:none}

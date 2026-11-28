@@ -1,5 +1,5 @@
 // The web app (spec 005): map on the left, a legend-style panel on the right.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MODES, analyzeLine, network, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
@@ -13,6 +13,9 @@ import { TOOLS, lineWarnings, toolForKey, type Tool } from './lib/preview.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
 import { Profile } from './Profile.tsx';
 import { change, projectLine, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
+import { Knowledge } from './Knowledge.tsx';
+import { ARTICLES } from './articles.ts';
+import { articleForFarebox, articleForMode, articleForWarning } from './lib/knowledge.ts';
 
 const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'] };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -76,6 +79,8 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [fitKey, setFitKey] = useState(0);
   const [saved, setSaved] = useState(readStore);
   const [importText, setImportText] = useState<string | null>(null);
+  const [kb, setKb] = useState<string | null>(null); // KB-006: null shows the simulator, '' the article list, else an article id
+  const fareboxArticle = articleForFarebox(ARTICLES);
 
   const edit = useCallback((f: (p: Proposal) => Proposal) => setHist((h) => push(h, f(structuredClone(h.present)))), []);
   const load = (p: Proposal) => { setHist(start(p)); setSel(p.lines.length ? 0 : -1); setDrawing(-1); };
@@ -160,7 +165,8 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
         <Legend spikes={spikes} onSpikes={setSpikes} existing={existing.length > 0} planned={plannedOn} />
       </div>
-      <aside className="panel">
+      <aside className={'panel' + (kb !== null ? ' reading' : '')}>
+        {kb !== null && <Knowledge articles={ARTICLES} id={kb} onOpen={setKb} onClose={() => setKb(null)} />}
         <section className="sec">
           <h1>Railway Development Simulator</h1>
           <p className="sub">Draw high speed, regional and tram lines on a real map of Colorado. Costs, timetables and riders update as you draw.</p>
@@ -181,7 +187,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           <div className={'meter' + (pct > 1 ? ' over' : '')}><i style={{ width: `${Math.min(100, pct * 100)}%` }} /></div>
           <div className="kpis">
             <div>{B ? 'Extra operating cost' : 'Operating cost'}<b>{money(C.opex)} / yr</b></div><div>{B ? 'Extra fare revenue' : 'Fare revenue'}<b>{money(C.revY)} / yr</b></div>
-            <div>Farebox recovery<b>{Math.round(C.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(C.co2)} t / yr</b></div>
+            <div>Farebox recovery{fareboxArticle && <> <button className="kblink" onClick={() => setKb(fareboxArticle.id)} title={`Read: ${fareboxArticle.title}`} aria-label="What farebox recovery means">?</button></>}<b>{Math.round(C.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(C.co2)} t / yr</b></div>
           </div>
           {seasons && live.length > 0 && <details className="small"><summary>Busiest: {R.peak.n.toLowerCase()}, {fmt(R.peak.riders)} riders</summary>
             <ul>{R.days.map((d) => <li key={d.id}>{d.n}: {fmt(d.riders)} riders a day, {d.days} days a year</li>)}</ul></details>}
@@ -197,6 +203,8 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
                 <small>{m === 'hsr' ? 'Cities, 300 km/h' : m === 'reg' ? 'Towns, 130 km/h' : 'Streets, 50 km/h'}</small>
               </button>))}
           </div>
+          {/* KB-007 */}
+          <p className="small kbmodes">Read about {(Object.keys(MODES) as ModeId[]).map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}</p>
           {drawing < 0 && (tool === 'hsr' || tool === 'reg' || tool === 'tram') && <div className="hint">Click the map to start a {MODES[tool].n.toLowerCase()} line. Escape returns to Select.</div>}
           {drawing >= 0 && proposal.lines[drawing] && (
             <div className="hint">Drawing <b>{proposal.lines[drawing].name}</b>: click stations, towns or anywhere on the map ({proposal.lines[drawing].st.length} so far). Enter or Done finishes, Backspace undoes, Escape finishes and returns to Select.
@@ -215,7 +223,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
             region={region} onSelect={() => setSel(sel === i ? -1 : i)}
             onChange={(f) => edit((p) => { p.lines[i] = f(p.lines[i]); return p; })}
             onDelete={() => { edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); }}
-            onExtend={() => { setSel(i); setDrawing(i); setTool(l.mode); }} />)}
+            onExtend={() => { setSel(i); setDrawing(i); setTool(l.mode); }} onLearn={setKb} />)}
           {sel >= 0 && drawing < 0 && <p className="small">Drag a station of the selected line to move it. Click on the selected line to add a station there.</p>}
         </section>
 
@@ -269,6 +277,12 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         </section>
 
         <section className="sec">
+          <h2>Knowledge base</h2>
+          <p className="small">Cited articles on how railways are built and run, and where the simulator's numbers come from.</p>
+          <ul className="kblist">{ARTICLES.map((a) => <li key={a.id}><button className="kblink" onClick={() => setKb(a.id)}>{a.title}</button></li>)}</ul>
+        </section>
+
+        <section className="sec">
           <h2>Map and assumptions</h2>
           <label className="row check"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasonal demand: five typical days, with ski traffic on winter weekends</label>
           {!seasons && <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>}
@@ -288,9 +302,9 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   );
 }
 
-function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelete, onExtend }: {
+function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelete, onExtend, onLearn }: {
   line: Line; i: number; sel: boolean; riders: number; region: LoadedRegion;
-  onSelect(): void; onChange(f: (l: Line) => Line): void; onDelete(): void; onExtend(): void;
+  onSelect(): void; onChange(f: (l: Line) => Line): void; onDelete(): void; onExtend(): void; onLearn(id: string): void;
 }) {
   const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, dem = !!region.elevation;
   const profile = sel && dem ? lineProfile(l.st, a.segs) : null; // WEB-021
@@ -313,7 +327,7 @@ function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelet
         <div className="scroll"><table><thead><tr><th>Segment</th><th>km</th><th>min</th><th>grade</th><th>tunnel</th>{dem && <th>viaduct</th>}<th>cost</th></tr></thead><tbody>
           {a.segs.map((s, j) => <tr key={j}><td>{l.st[j].name} to {l.st[j + 1].name}{s.ex > 0.4 && <span className="small"> (existing corridor)</span>}</td><td>{s.len.toFixed(0)}</td><td>{s.time.toFixed(0)}</td><td>{(s.grade * 100).toFixed(1)}%</td><td>{s.tunnel ? s.tunnel.toFixed(1) + ' km' : '–'}</td>{dem && <td>{s.viaduct ? s.viaduct.toFixed(1) + ' km' : '–'}</td>}<td>{money(s.cost)}</td></tr>)}
         </tbody></table></div>
-        {lineWarnings(l, a.segs).map((w, j) => <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}</p>) /* UI-003 */}
+        {lineWarnings(l, a.segs).map((w, j) => { const k = articleForWarning(ARTICLES, w.text, l.mode); return <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}{k && <> <button className="kblink" onClick={() => onLearn(k.id)}>Why?</button></>}</p>; }) /* UI-003, KB-007 */}
         <p className="small">Round trip {Math.round(a.rt)} min, needs {a.fleet} trains ({money(a.trains)}). Stations {money(a.stations)}, track and structures {money(a.civil)}.</p>
         <div className="row"><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>
       </div>}
