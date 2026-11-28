@@ -50,6 +50,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | --- | --- | --- | --- |
 | 0017 | [Seasonal demand from traffic counts](0017-seasonal-demand-from-traffic-counts.md) | Town profiles and five representative day types; Calibrate from FHWA continuous counts; Patrick attaches FHWA files to a release by hand | Download FHWA data in CI (rejected) |
 | 0018 | [Calibrate from open research](0018-calibrate-from-open-research.md) | Spec 007: fit ridership to observed travel data, open sources only; Draft SIM-023 to SIM-032 from rail research, start docs/calibration.md | – |
+| 0024 | [Ridership that can't be gamed](0024-ridership-that-cant-be-gamed.md) ¹ | Split each place between nearby stations by access time | Give each place to its nearest station only (rejected); Look up the town an OSM station serves and keep per-station populations (rejected); Split by full journey time to each destination, not only access time (deferred); Bound the grade and flag a negative cost per trip (deferred) |
 
 ## Play and operations
 
@@ -72,7 +73,6 @@ Why the simulator is the way it is: one record per decision, with the options we
 
 | No. | Proposal | Size | Open questions |
 | --- | --- | --- | --- |
-| 0024 | [Ridership that can't be gamed](0024-ridership-that-cant-be-gamed.md) | small to medium | Nearest station or access time for sharing population |
 | 0026 | [Validate and explain the model](0026-validate-and-explain-the-model.md) | medium | – |
 | 0027 | [Proposal format v2](0027-proposal-format-v2.md) | medium | Adopt v2 before proposals are stored anywhere |
 | 0028 | [Spec and test sweep](0028-spec-and-test-sweep.md) | small | Freeze the prototype, or keep it alongside the app |

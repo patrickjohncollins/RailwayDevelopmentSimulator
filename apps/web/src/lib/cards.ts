@@ -1,16 +1,19 @@
 // UI-004, UI-005 and UI-006: what the station card, line card and catchment preview show. DOM-free so tests can import it.
-import { MODES, km, skey, stationPop, type Line, type ModeId, type NetworkResult, type Proposal, type Region, type Station } from '@rds/engine';
+import { MODES, km, skey, urbanPop, type Line, type ModeId, type NetworkResult, type Proposal, type Region, type Station } from '@rds/engine';
 
 /** UI-006: catchment radius per mode, km. Placeholders, not cited walk or drive access studies. */
 export const CATCHMENT_KM: Record<ModeId, number> = { tram: 1, reg: 3, hsr: 10 };
 
 export interface Catchment { radius: number; covered: number; towns: number; model: number }
-/** UI-006: people in towns whose centre lies within the mode's radius of p, and the SIM-012 population the model uses there. */
-export function catchment(p: Station, mode: ModeId, region: Region): Catchment {
+/**
+ * UI-006: people in towns whose centre lies within the mode's radius of p, and the people the model gives the station:
+ * its shared catchment (SIM-034) when `model` is given, else what a station alone would draw there (the SIM-012 kernel).
+ */
+export function catchment(p: Station, mode: ModeId, region: Region, model?: number): Catchment {
   const radius = CATCHMENT_KM[mode];
   let covered = 0, towns = 0;
   for (const t of region.places) if (Math.abs(t.lat - p.lat) < radius / 100 && km(p, t) <= radius) { covered += t.pop; towns++; }
-  return { radius, covered, towns, model: stationPop(p, region) };
+  return { radius, covered, towns, model: model ?? urbanPop(p, region) };
 }
 
 /** UI-006: a circle of radius km around p, as a GeoJSON ring of 64 points. */
@@ -38,7 +41,7 @@ export function stationCard(k: string, proposal: Proposal, R: NetworkResult, reg
   if (!st) return null;
   const trips = R.pairs.reduce((s, p) => s + (skey(p.a) === k || skey(p.b) === k ? p.T : 0), 0);
   const best = lines.reduce((m, x) => (CATCHMENT_KM[x.mode] > CATCHMENT_KM[m] ? x.mode : m), lines[0].mode);
-  return { name: st.name, key: k, lines, trips, transfers: lines.length > 1, cost, catchment: catchment(st, best, region), comments: proposal.comments.filter((c) => c.at === st!.name) };
+  return { name: st.name, key: k, lines, trips, transfers: lines.length > 1, cost, catchment: catchment(st, best, region, R.catch.get(k)?.pop), comments: proposal.comments.filter((c) => c.at === st!.name) };
 }
 
 /** UI-005: the comments pinned to a line. */

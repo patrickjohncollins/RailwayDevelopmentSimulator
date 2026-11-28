@@ -54,7 +54,7 @@ test('UI-003 warnings name the value and the limit, and stay on the committed li
 
 import { catchment, circle, stationCard, CATCHMENT_KM } from '../apps/web/src/lib/cards.ts';
 
-test('UI-006 the catchment counts towns whose centre is inside the mode radius', () => {
+test('UI-006 SIM-034 the catchment counts towns whose centre is inside the mode radius', () => {
   assert.deepEqual(CATCHMENT_KM, { tram: 1, reg: 3, hsr: 10 });
   const d = at('Denver'), place = R.places.find((p) => p.n === 'Denver');
   const c = catchment(d, 'hsr', R);
@@ -63,7 +63,7 @@ test('UI-006 the catchment counts towns whose centre is inside the mode radius',
   assert.equal(c.towns, expect.length);
   assert.equal(c.covered, expect.reduce((s, t) => s + t.pop, 0));
   assert.ok(c.covered >= place.pop);
-  assert.equal(c.model, E.stationPop(d, R), 'the model population is SIM-012');
+  assert.equal(c.model, E.urbanPop(d, R), 'alone, the model population is the SIM-012 kernel (SIM-034)');
   assert.ok(catchment(d, 'tram', R).covered <= c.covered);
   const ring = circle(d, 10);
   assert.equal(ring.length, 65);
@@ -71,7 +71,7 @@ test('UI-006 the catchment counts towns whose centre is inside the mode radius',
   assert.ok(Math.abs(E.km(d, { lon: ring[16][0], lat: ring[16][1] }) - 10) < 0.05);
 });
 
-test('UI-004 the station card lists the lines that call, transfers, trips and cost', () => {
+test('UI-004 SIM-034 the station card lists the lines that call, transfers, trips and cost', () => {
   const den = at('Denver'), bou = at('Boulder'), gol = at('Golden');
   const p = { name: 'T', author: '', scen: 'sandbox', comments: [{ who: 'A', at: 'Denver', text: 'Hub' }], lines: [line('reg', [den, bou]), { ...line('tram', [gol, den]), name: 'Tram' }] };
   const R2 = E.network(p.lines, {}, R), c = stationCard(E.skey(den), p, R2, R);
@@ -80,6 +80,7 @@ test('UI-004 the station card lists the lines that call, transfers, trips and co
   assert.equal(c.cost, E.MODES.reg.st + E.MODES.tram.st);
   assert.equal(c.trips, R2.pairs.filter((x) => E.skey(x.a) === E.skey(den) || E.skey(x.b) === E.skey(den)).reduce((s, x) => s + x.T, 0));
   assert.equal(c.catchment.radius, 3, 'the widest-reaching mode that calls');
+  assert.equal(c.catchment.model, R2.catch.get(E.skey(den)).pop, 'the card shows the shared catchment (SIM-034)');
   assert.deepEqual(c.comments.map((m) => m.text), ['Hub']);
   assert.equal(stationCard(E.skey(bou), p, R2, R).transfers, false);
   assert.equal(stationCard('nowhere', p, R2, R), null);

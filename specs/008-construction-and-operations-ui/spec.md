@@ -72,7 +72,7 @@ Clicking a line that is not selected, with the Select tool, SHALL select it and 
 ### UI-006 Catchment preview
 Status: Implemented · Verification: test
 
-While drawing a line, with a line tool, or with the Add station tool and a line selected, the app SHALL draw a circle of the mode's catchment radius around the point a click would place, and state the people in towns whose centre lies inside it and how many towns that is. The station card SHALL also show the SIM-012 population the ridership model uses there, so the two can be compared. Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
+While drawing a line, with a line tool, or with the Add station tool and a line selected, the app SHALL draw a circle of the mode's catchment radius around the point a click would place, and state the people in towns whose centre lies inside it and how many towns that is. The station card SHALL also show the people the ridership model gives that station from its shared catchment (SIM-034), so the two can be compared. The people a station alone would draw at a point are the SIM-012 urban kernel there. Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
 
 ### UI-007 Service window
 Status: Implemented · Verification: test

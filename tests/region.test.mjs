@@ -23,7 +23,7 @@ const withinBudget = (ms) => assert.ok(ms < BUDGET_MS, `median ${ms.toFixed(1)} 
 
 test('SIM-019 SIM-020 the Colorado region reproduces the original prototype results', () => {
   for (const [name, { lines, opt, result }] of Object.entries(golden)) {
-    const r = E.network(lines, opt, E.COLORADO);
+    const r = E.network(lines, { ...opt, catchments: 'each' }, E.COLORADO); // SIM-034 off: the prototype's own rule
     for (const k of ['total', 'capex', 'opex', 'revY', 'co2', 'perTrip']) close(r[k], result[k], `${name} ${k}`);
     r.lineRiders.forEach((v, i) => close(v, result.lineRiders[i], `${name} line ${i} riders`));
     assert.equal(r.pairs.length, result.pairs, `${name} pairs`);
