@@ -296,6 +296,16 @@ Status: Draft · Verification: review
 
 The scorecard SHOULD show, for each pair of hub stations, how far the run time falls short of the next multiple of 30 minutes, so proposals can be tuned to an integrated timetable the Swiss way. Whether this should also change ridership is an open question.
 
+### SIM-033 Stations trains pass
+Status: Implemented · Verification: test
+
+A station other than a line's first or last MAY be marked as passed (`pass: true`). On that line:
+- the segment arriving at a passed station SHALL leave out the stop penalty and dwell of SIM-007;
+- a passed station SHALL NOT count in the line's station cost (SIM-008);
+- riders SHALL NOT board or leave the line there (SIM-009), so it makes no trips of its own; trains still run through it;
+- a tram line's local riders (SIM-013) SHALL leave it out.
+The flag on a first or last station SHALL be ignored. Every train on the line follows the same pattern; mixed local and express patterns are an open question.
+
 ## Known limitations
 
 - The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). SIM-022 replaces it with elevation sampled along the path wherever a region has an elevation grid (DATA-006).

@@ -108,3 +108,13 @@ button.link { background: none; border: none; padding: 0 4px; min-height: 44px; 
 .kb td,.kb th{vertical-align:top}.kbnav{margin-bottom:8px}.kbfoot{margin-top:20px;border-top:1px solid var(--rule);padding-top:10px}
 .kb th,.kb td{text-align:left;white-space:normal}.kb th:first-child,.kb td:first-child{min-width:110px}
 .kb h2[tabindex]:focus{outline:none}
+/* UI-007 service window */
+.card.service{width:420px}
+.card .stops{list-style:none;padding:0;margin:4px 0 8px;columns:2;font-size:13px}
+.card .stops li{break-inside:avoid}
+.tdd{width:100%;height:auto;display:block;margin:4px 0}
+.tdd text{font-size:10px;fill:var(--quiet,#666)}
+.tdd text.pass{font-style:italic;opacity:.6}
+.tdd .grid{stroke:var(--rule,#ddd);stroke-width:1}
+.tdd .grid.pass{stroke-dasharray:2 3}
+.card.service .row>div{flex:1;min-width:0}.card.service select{width:100%}

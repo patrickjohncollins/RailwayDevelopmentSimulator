@@ -1,6 +1,6 @@
 // The web app (spec 005): map on the left, a legend-style panel on the right.
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { MODES, analyzeLine, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
+import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
 import { SCENARIOS, townsConnected } from './lib/scenarios.ts';
@@ -11,6 +11,7 @@ import { asset, RAIL_COLORS, SPIKE_COLORS } from './mapStyle.ts';
 import { removeLastStation } from './lib/bends.ts';
 import { TOOLS, lineWarnings, toolForKey, type Tool } from './lib/preview.ts';
 import { lineComments, stationCard } from './lib/cards.ts';
+import { setStop, timeDistance } from './lib/service.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
 import { Profile } from './Profile.tsx';
 import { change, projectLine, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
@@ -70,7 +71,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
   const [tool, setTool] = useState<Tool>('select'); // UI-001
-  type Card = { kind: 'station'; key: string } | { kind: 'line'; li: number } | null;
+  type Card = { kind: 'station'; key: string } | { kind: 'line'; li: number } | { kind: 'service'; li: number } | null;
   const [card, setCard] = useState<Card>(null); // UI-004, UI-005: one card at a time
   const [ski, setSki] = useState(true);
   const [seasons, setSeasons] = useState(true); // WEB-022
@@ -169,7 +170,9 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         {card?.kind === 'station' && <StationCardView k={card.key} proposal={proposal} R={R} region={region} onClose={() => setCard(null)} onLine={(li) => { setSel(li); setCard({ kind: 'line', li }); }} />}
         {card?.kind === 'line' && proposal.lines[card.li] && <LineCardView line={proposal.lines[card.li]} proposal={proposal} region={region}
           riders={live.indexOf(proposal.lines[card.li]) >= 0 ? R.lineRiders[off + live.indexOf(proposal.lines[card.li])] : 0} onClose={() => setCard(null)}
-          onStation={(k) => setCard({ kind: 'station', key: k })} />}
+          onStation={(k) => setCard({ kind: 'station', key: k })} onService={() => setCard({ kind: 'service', li: (card as { li: number }).li })} />}
+        {card?.kind === 'service' && proposal.lines[card.li] && <ServiceWindow line={proposal.lines[card.li]} region={region} onClose={() => setCard(null)}
+          onChange={(f) => edit((p) => { p.lines[card.li] = f(p.lines[card.li]); return p; })} />}
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
         <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing.length > 0} planned={plannedOn} />
@@ -232,7 +235,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
             region={region} onSelect={() => setSel(sel === i ? -1 : i)}
             onChange={(f) => edit((p) => { p.lines[i] = f(p.lines[i]); return p; })}
             onDelete={() => { edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); setCard(null); }}
-            onExtend={() => { setSel(i); setDrawing(i); setTool(l.mode); }} onLearn={setKb} />)}
+            onExtend={() => { setSel(i); setDrawing(i); setTool(l.mode); }} onLearn={setKb} onService={() => setCard({ kind: 'service', li: i })} />)}
           {sel >= 0 && drawing < 0 && <p className="small">Drag a station of the selected line to move it. Click on the selected line to add a station there.</p>}
         </section>
 
@@ -311,9 +314,9 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   );
 }
 
-function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelete, onExtend, onLearn }: {
+function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelete, onExtend, onLearn, onService }: {
   line: Line; i: number; sel: boolean; riders: number; region: LoadedRegion;
-  onSelect(): void; onChange(f: (l: Line) => Line): void; onDelete(): void; onExtend(): void; onLearn(id: string): void;
+  onSelect(): void; onChange(f: (l: Line) => Line): void; onDelete(): void; onExtend(): void; onLearn(id: string): void; onService(): void;
 }) {
   const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, dem = !!region.elevation;
   const profile = sel && dem ? lineProfile(l.st, a.segs) : null; // WEB-021
@@ -338,7 +341,7 @@ function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelet
         </tbody></table></div>
         {lineWarnings(l, a.segs).map((w, j) => { const k = articleForWarning(ARTICLES, w.text, l.mode); return <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}{k && <> <button className="kblink" onClick={() => onLearn(k.id)}>Why?</button></>}</p>; }) /* UI-003, KB-007 */}
         <p className="small">Round trip {Math.round(a.rt)} min, needs {a.fleet} trains ({money(a.trains)}). Stations {money(a.stations)}, track and structures {money(a.civil)}.</p>
-        <div className="row"><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>
+        <div className="row"><button onClick={onService}>Service plan</button><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>
       </div>}
     </div>
   );
@@ -406,7 +409,7 @@ function StationCardView({ k, proposal, R, region, onClose, onLine }: { k: strin
 }
 
 /** UI-005: the line card, pinned over the map. The full segment table stays in the side panel. */
-function LineCardView({ line: l, proposal, region, riders, onClose, onStation }: { line: Line; proposal: Proposal; region: LoadedRegion; riders: number; onClose(): void; onStation(k: string): void }) {
+function LineCardView({ line: l, proposal, region, riders, onClose, onStation, onService }: { line: Line; proposal: Proposal; region: LoadedRegion; riders: number; onClose(): void; onStation(k: string): void; onService(): void }) {
   const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, warn = lineWarnings(l, a.segs), comments = lineComments(l, proposal);
   return <div className="card" role="dialog" aria-label={`Line ${l.name}`} style={{ ['--lc' as string]: color }}>
     <div className="cardhead"><b><i className="sw" style={{ background: color }} />{l.name}</b><button className="x" aria-label="Close" onClick={onClose}>×</button></div>
@@ -420,9 +423,40 @@ function LineCardView({ line: l, proposal, region, riders, onClose, onStation }:
       <div>Round trip<b>{Math.round(a.rt)} min</b></div>
     </div>
     <div className="small">Stations</div>
-    <ol className="cardstops">{l.st.map((s, i) => <li key={i}><button className="linkish" onClick={() => onStation(skey(s))}>{s.name}</button></li>)}</ol>
+    <ol className="cardstops">{l.st.map((s, i) => <li key={i}><button className="linkish" onClick={() => onStation(skey(s))}>{s.name}</button>{passes(l, i) && <span className="small"> (trains pass)</span>}</li>)}</ol>
     {warn.map((w, j) => <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}</p>)}
+    <button onClick={onService}>Service plan</button>
     <p className="small">Segment costs, grades and the height profile are under Your lines in the panel.</p>
     {comments.length > 0 && <><div className="small">Comments</div>{comments.map((m, i) => <div className="cm" key={i}><b>{m.who}</b><div>{m.text}</div></div>)}</>}
+  </div>;
+}
+
+/** UI-007: the operating plan of one line: headway, hours, stopping pattern (SIM-033), fleet, and a time-distance diagram. */
+function ServiceWindow({ line: l, region, onClose, onChange }: { line: Line; region: LoadedRegion; onClose(): void; onChange(f: (l: Line) => Line): void }) {
+  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, D = timeDistance(l, a.segs);
+  const W = 380, H = Math.max(160, Math.min(320, 26 * l.st.length)), L = 96, T = 8, B = 22, x = (t: number) => L + (t / 60) * (W - L - 8), y = (k: number) => T + (D.total ? k / D.total : 0) * (H - T - B);
+  return <div className="card service" role="dialog" aria-label={`Service plan for ${l.name}`}>
+    <div className="cardhead"><b><i className="sw" style={{ background: color }} />{l.name}: service plan</b><button className="x" aria-label="Close" onClick={onClose}>×</button></div>
+    <div className="row nowrap">
+      <div><label htmlFor="svc-hw">Train every</label>
+        <select id="svc-hw" value={l.hw} onChange={(e) => onChange((x) => ({ ...x, hw: +e.target.value }))}>{[5, 8, 10, 15, 20, 30, 60, 120].map((v) => <option key={v} value={v}>{v} min</option>)}</select></div>
+      <div><label htmlFor="svc-hr">Service hours</label>
+        <select id="svc-hr" value={l.hours} onChange={(e) => onChange((x) => ({ ...x, hours: +e.target.value }))}>{[12, 16, 18, 20, 24].map((v) => <option key={v} value={v}>{v} h / day</option>)}</select></div>
+    </div>
+    <div className="kpis">
+      <div>End to end<b>{Math.round(a.time)} min</b></div><div>Round trip<b>{Math.round(a.rt)} min</b></div>
+      <div>Trains needed<b>{a.fleet} ({money(a.trains)})</b></div><div>Operating cost<b>{money(a.opex)} / yr</b></div>
+    </div>
+    <div className="small">Stopping pattern: untick a station for every train to pass it. The ends are always stops.</div>
+    <ul className="stops">{l.st.map((s, i) => <li key={i}><label className="check"><input type="checkbox" checked={!passes(l, i)} disabled={i === 0 || i === l.st.length - 1}
+      onChange={(e) => onChange((x) => setStop(x, i, e.target.checked))} /> {s.name}</label></li>)}</ul>
+    <svg className="tdd" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Time-distance diagram: trains every ${l.hw} minutes in both directions over one hour`}>
+      <defs><clipPath id="tdd-clip"><rect x={L} y={0} width={W - L - 8} height={H} /></clipPath></defs>
+      {[0, 15, 30, 45, 60].map((t) => <g key={t}><line x1={x(t)} x2={x(t)} y1={T} y2={H - B} className="grid" /><text x={x(t)} y={H - 6} textAnchor="middle">{t}</text></g>)}
+      {D.stations.map((s, i) => <g key={i}><line x1={L} x2={W - 8} y1={y(s.km)} y2={y(s.km)} className={s.stop ? 'grid' : 'grid pass'} />
+        <text x={L - 4} y={y(s.km) + 4} textAnchor="end" className={s.stop ? '' : 'pass'}>{s.name.length > 14 ? s.name.slice(0, 13) + '…' : s.name}</text></g>)}
+      <g clipPath="url(#tdd-clip)">{D.traces.map((t, i) => <polyline key={i} points={t.pts.map(([tm, k]) => `${x(tm)},${y(k)}`).join(' ')} fill="none" stroke={color} strokeWidth={1.6} strokeOpacity={t.up ? 0.55 : 1} strokeDasharray={t.up ? '4 3' : undefined} />)}</g>
+    </svg>
+    <p className="small">Minutes past the hour across, distance down. Solid lines run from {l.st[0]?.name}, dashed lines back. Run times come from the engine (SIM-007); one headway all day until demand by time of day is modelled (UI-009).</p>
   </div>;
 }
