@@ -1,0 +1,160 @@
+// Tests for specs/001-simulation-engine and specs/003-proposals-and-discussion.
+// Each test names the requirement IDs it verifies; tests/traceability.test.mjs checks the links.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const E = require('../prototype/src/engine.js');
+const { TOWN, MODES } = E;
+const T = (id) => ({ id, name: TOWN[id].n, lon: TOWN[id].lon, lat: TOWN[id].lat });
+const line = (mode, ids, hw = MODES[mode].hw, hours = 18) => ({ name: 'L', mode, hw, hours, st: ids.map(T) });
+const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);
+
+test('SIM-001 distance uses 111.32 km per degree of latitude and cos(latitude) for longitude', () => {
+  close(E.km({ lon: 0, lat: 10 }, { lon: 0, lat: 11 }), 111.32, 0.01);
+  close(E.km({ lon: 0, lat: 0 }, { lon: 1, lat: 0 }), 111.32, 0.01);
+  close(E.km({ lon: 0, lat: 60 }, { lon: 1, lat: 60 }), 55.66, 0.01);
+  close(E.km({ lon: 150, lat: -33 }, { lon: 151, lat: -33 }), 111.32 * Math.cos((33 * Math.PI) / 180), 0.01, 'southern hemisphere');
+});
+
+test('SIM-002 mode parameters match the spec table', () => {
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(MODES).map(([k, m]) => [k, [m.vmax, m.grade, m.newC, m.upgC, m.st, m.train, m.tkm, m.stop, m.dwell, m.curv, m.hw]])),
+    {
+      hsr: [300, 0.035, 60, 30, 150, 40, 45, 4, 2, 1.05, 30],
+      reg: [130, 0.03, 20, 6, 25, 12, 25, 2.5, 1, 1.12, 60],
+      tram: [50, 0.07, 30, 30, 3, 4.5, 12, 0.6, 0.4, 1.15, 10],
+    },
+  );
+});
+
+test('SIM-003 corridor share, urban share and terrain index are fractions; trams never reuse corridors', () => {
+  const s = E.seg(T('den'), T('cas'), 'reg');
+  for (const v of [s.m, s.ex, s.urb]) assert.ok(v >= 0 && v <= 1);
+  assert.ok(s.ex > 0.5, 'Denver to Castle Rock follows the Joint Line');
+  assert.equal(E.seg(T('den'), T('cas'), 'tram').ex, 0);
+  assert.ok(E.seg(T('gol'), T('ids'), 'reg').m > E.seg(T('den'), T('cas'), 'reg').m, 'mountains have a higher terrain index');
+});
+
+test('SIM-004 track length uses the curvature factor and grade is climb over length', () => {
+  const s = E.seg(T('den'), T('bou'), 'reg');
+  close(s.len, s.d * 1.12, 1e-9);
+  close(s.grade, s.climb / (s.len * 1000), 1e-12);
+  assert.ok(s.climb >= Math.abs(TOWN.den.el - TOWN.bou.el));
+});
+
+test('SIM-005 tunnels appear only where grade exceeds the mode maximum', () => {
+  const plains = E.seg(T('den'), T('cas'), 'reg');
+  assert.equal(plains.tunnel, 0);
+  const pass = E.seg(T('gol'), T('ids'), 'reg');
+  assert.ok(pass.grade > MODES.reg.grade);
+  close(pass.tunnel, Math.min(pass.len * 0.9, pass.len * (1 - MODES.reg.grade / pass.grade) * 0.7), 1e-9);
+});
+
+test('SIM-006 segment cost follows the formula and corridor reuse is cheaper', () => {
+  const s = E.seg(T('den'), T('cas'), 'reg'), M = MODES.reg;
+  const expected = s.len * ((1 - s.ex) * M.newC + s.ex * M.upgC) * (1 + 1.4 * s.m) * (1 + 0.6 * s.urb) + s.tunnel * M.newC * 3;
+  close(s.cost, expected, 1e-9);
+  const asNew = s.len * M.newC * (1 + 1.4 * s.m) * (1 + 0.6 * s.urb);
+  assert.ok(s.cost < asNew);
+});
+
+test('SIM-007 run time from effective speed, stop penalty and dwell', () => {
+  for (const mode of ['hsr', 'reg', 'tram']) {
+    const s = E.seg(T('den'), T('bou'), mode), M = MODES[mode];
+    const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * s.m) : mode === 'reg' ? M.vmax * (1 - 0.35 * s.m) : M.vmax;
+    close(s.time, (s.len / v) * 60 + M.stop + M.dwell, 1e-9, mode);
+  }
+});
+
+test('SIM-008 line operating plan: round trip, fleet, train-km, operating and capital cost', () => {
+  const L = line('reg', ['foc', 'lov', 'lon', 'den'], 30, 18), a = E.analyzeLine(L), M = MODES.reg;
+  close(a.rt, 2 * a.time + 12, 1e-9);
+  assert.equal(a.fleet, Math.ceil((a.rt / 30) * 1.1));
+  close(a.tkm, 2 * a.len * ((18 * 60) / 30) * 365, 1e-6);
+  close(a.opex, (a.tkm * M.tkm) / 1e6, 1e-9);
+  close(a.capex, a.civil + 4 * M.st + a.fleet * M.train, 1e-9);
+  assert.equal(E.analyzeLine(line('reg', ['den'])).fleet, 0);
+});
+
+test('SIM-009 lines sharing a station form one network, and both lines count through riders', () => {
+  const a = line('reg', ['bou', 'den'], 30), b = line('reg', ['den', 'cos'], 30);
+  const r = E.network([a, b]);
+  const through = r.pairs.find((p) => [p.a.id, p.b.id].sort().join() === 'bou,cos');
+  assert.ok(through, 'Boulder to Colorado Springs is reachable with a transfer');
+  const solo = E.network([b]);
+  assert.ok(r.lineRiders[1] > solo.lineRiders[0], 'the feeder adds riders to the second line');
+});
+
+test('SIM-010 ski traffic slows car trips into the mountains but not on the plains', () => {
+  const mtn = [line('reg', ['den', 'bre'])], flat = [line('reg', ['den', 'cos'])];
+  const car = (lines, ski) => E.network(lines, { ski }).pairs[0].tCar;
+  close(car(mtn, true) / car(mtn, false), 1.35, 1e-9);
+  close(car(flat, true), car(flat, false), 1e-9);
+});
+
+test('SIM-011 ridership: Denver to Boulder in range, and faster service never lowers it', () => {
+  const r30 = E.network([line('reg', ['den', 'bou'], 30)]);
+  assert.ok(r30.total >= 3000 && r30.total <= 15000, `got ${r30.total}`);
+  const r15 = E.network([line('reg', ['den', 'bou'], 15)]);
+  assert.ok(r15.total >= r30.total);
+  const hsr = E.network([line('hsr', ['den', 'bou'], 30)]);
+  assert.ok(hsr.pairs[0].tRail < r30.pairs[0].tRail);
+  const near = [{ name: 'a', lon: -104.99, lat: 39.74 }, { name: 'b', lon: -104.94, lat: 39.74 }];
+  assert.equal(E.network([{ name: 'short', mode: 'reg', hw: 30, hours: 18, st: near }]).pairs.length, 0, 'pairs under 6 km are not counted');
+});
+
+test('SIM-012 station population includes visitors; free stops are capped at 60,000', () => {
+  assert.equal(E.stationPop(T('bre')), TOWN.bre.pop * (1 + TOWN.bre.vis));
+  assert.equal(E.stationPop({ name: 'stop', lon: TOWN.den.lon + 0.01, lat: TOWN.den.lat }), 60000);
+});
+
+test('SIM-013 tram local riders scale with frequency', () => {
+  const stops = [[-105.05, 39.74], [-105.0, 39.74], [-104.95, 39.74]].map(([lon, lat], i) => ({ name: 's' + i, lon, lat }));
+  const tram = (hw) => E.network([{ name: 't', mode: 'tram', hw, hours: 18, st: stops }]).total;
+  close(tram(5) / tram(20), Math.sqrt(10 / 5) / Math.sqrt(10 / 20), 1e-9);
+});
+
+test('SIM-014 high speed fares are 50% higher than regional for the same trip', () => {
+  const reg = E.network([line('reg', ['den', 'cos'])]), hsr = E.network([line('hsr', ['den', 'cos'])]);
+  const perRider = (r) => r.revY / (r.total * 340) * 1e6;
+  close(perRider(hsr) / perRider(reg), 1.5, 1e-9);
+});
+
+test('SIM-015 scorecard figures and grade bands', () => {
+  const r = E.network([line('reg', ['den', 'bou'], 30)]);
+  close(r.recovery, r.revY / r.opex, 1e-12);
+  close(r.perTrip, (r.capex + 30 * (r.opex - r.revY)) / (r.total * 340 * 30) * 1e6, 1e-9);
+  assert.ok(r.co2 > 0);
+  assert.deepEqual([7.99, 8, 14.99, 29.99, 59.99, 60].map(E.grade), ['A', 'B', 'B', 'C', 'D', 'F']);
+});
+
+test('SIM-016 results are deterministic', () => {
+  const lines = [line('hsr', ['foc', 'den', 'cos', 'pue']), line('reg', ['den', 'gol', 'ids', 'sil', 'bre'])];
+  assert.deepEqual(E.network(lines, { ski: true }), E.network(structuredClone(lines), { ski: true }));
+});
+
+test('SHR-001 SHR-002 share codes round-trip a proposal, including non-ASCII names', () => {
+  const p = { name: 'Cañon City link', author: 'A', scen: 'sandbox', lines: [line('reg', ['pue', 'can'])], comments: [{ who: 'B', at: 'General', text: 'Olé' }] };
+  assert.deepEqual(E.decodeProposal(E.encodeProposal(p)), p);
+});
+
+test('SHR-003 import rejects junk, drops bad parts and clamps values', () => {
+  assert.throws(() => E.sanitizeProposal({ name: 'x' }));
+  assert.throws(() => E.sanitizeProposal(null));
+  const p = E.sanitizeProposal({
+    name: 'n'.repeat(500), scen: '<script>',
+    lines: [
+      { name: 'ok', mode: 'reg', hw: 1, hours: 99, color: 'red', st: [{ name: 'a', lon: -105, lat: 39 }, { name: 'bad', lon: 'x', lat: 39 }, { name: 'far', lon: 500, lat: 0 }] },
+      { name: 'bad mode', mode: 'rocket', st: [] },
+    ],
+    comments: Array.from({ length: 300 }, () => ({ who: 'w', text: 't'.repeat(5000) })),
+  });
+  assert.equal(p.name.length, 80);
+  assert.equal(p.scen, 'sandbox');
+  assert.equal(p.lines.length, 1);
+  assert.deepEqual([p.lines[0].hw, p.lines[0].hours, p.lines[0].color, p.lines[0].st.length], [2, 24, '', 1]);
+  assert.equal(p.comments.length, 200);
+  assert.equal(p.comments[0].text.length, 1000);
+});
