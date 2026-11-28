@@ -3,7 +3,8 @@
 //   node data/scripts/gtfs-to-services.mjs --region build/region-colorado.json --curated data/curated/colorado.json \
 //     --feed rtd=build/gtfs/rtd --feed amtrak=build/gtfs/amtrak --date 2026-11-28 -o build
 // Each --feed points at an unzipped feed folder. Feed URLs, terms and labels come from the curated file (SVC-001).
-// Writes services-<region>.json and gtfs-match-report.md. Raw feeds are never written out (SVC-007).
+// Writes services-<region>.json and gtfs-match-report.md. Raw feeds are never written out (SVC-007),
+// and the services file holds no OpenStreetMap names or positions (SVC-017).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -180,7 +181,9 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date }) {
     const mode = type === 0 || (type >= 900 && type <= 906) ? 'tram' : type === 101 || kmh > 160 ? 'hsr' : 'reg';
     const color = /^[0-9a-f]{6}$/i.test(r.route_color || '') ? '#' + r.route_color.toLowerCase() : '';
     const name = (r.route_long_name && r.route_short_name ? `${r.route_short_name} ${r.route_long_name}` : r.route_short_name || r.route_long_name || rid).slice(0, 60);
-    lines.push({ name, mode, hw, hours, ...(color ? { color } : {}), st, base: { hw, hours, t }, agency: agencyName(r), feed: feedId, trips: nTrips });
+    // SVC-017: a matched station is written as its OSM id alone; the app joins name and position from the region file.
+    const ref = st.map((s) => (s.id ? { id: s.id } : s));
+    lines.push({ name, mode, hw, hours, ...(color ? { color } : {}), st: ref, base: { hw, hours, t }, agency: agencyName(r), feed: feedId, trips: nTrips });
   }
   return { lines, report };
 }
@@ -193,7 +196,7 @@ export function resolveProjects(projects, places) {
     const st = (p.stops || []).map((x) => {
       if (Array.isArray(x)) return { name: String(x[0]), lon: +x[1], lat: +x[2] };
       const q = places.find((pl) => pl.n === x);
-      return q ? { id: q.id, name: q.n, lon: q.lon, lat: q.lat } : null;
+      return q ? { id: q.id } : null; // SVC-017: the place's id only; the app joins its name and position
     }).filter(Boolean);
     const hwPlaceholder = p.hw == null;
     return {
@@ -205,6 +208,17 @@ export function resolveProjects(projects, places) {
   }).filter((p) => p.st.length >= 2);
 }
 
+// ---------- SVC-007, SVC-017 Licence notices ----------
+
+/** SVC-007, SVC-017: what the services file holds and under whose terms; written into the file itself. */
+export const SERVICES_NOTICE = 'Timetables derived from each agency\'s GTFS feed, under that agency\'s own terms (see feeds[].label and feeds[].terms). '
+  + 'Not under this project\'s licences. Contains no OpenStreetMap data: matched stations and project stops are given by id only, '
+  + 'and their names and positions come from the region file of the same release (ODbL). Unofficial: not provided or endorsed by any agency.';
+
+/** SVC-007, SVC-017: the match report sets OSM names beside agency names, so it says whose each column is. */
+export const REPORT_NOTICE = 'The GTFS station column is derived from each agency\'s feed under its own terms. '
+  + 'The OSM station column is © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright). Not under this project\'s licences.';
+
 // ---------- Main ----------
 
 function main(argv) {
@@ -214,7 +228,7 @@ function main(argv) {
   const curated = JSON.parse(readFileSync(opt('--curated'), 'utf8'));
   const out = opt('-o', '.'), from = opt('--date', new Date().toISOString().slice(0, 10));
   const meta = new Map((curated.gtfs || []).map((f) => [f.id, f]));
-  const result = { region: region.id, built: from, feeds: [], lines: [], projects: resolveProjects(curated.projects, region.places) };
+  const result = { region: region.id, built: from, notice: SERVICES_NOTICE, feeds: [], lines: [], projects: resolveProjects(curated.projects, region.places) };
   const report = [];
   for (const { id, dir } of feeds) {
     const m = meta.get(id);
@@ -233,7 +247,7 @@ function main(argv) {
   const gz = gzipSync(json).length;
   console.log(`Wrote ${file}: ${result.lines.length} lines, ${result.projects.length} projects, ${(gz / 1024).toFixed(0)} KB gzipped`);
   if (gz > 500 * 1024) console.log('::warning::services file is over 500 KB gzipped (SVC-006)');
-  const md = ['# GTFS station matches (SVC-004)', '', '| Feed | GTFS station | OSM station | Distance, m | Method |', '| --- | --- | --- | --- | --- |',
+  const md = ['# GTFS station matches (SVC-004)', '', REPORT_NOTICE, '', '| Feed | GTFS station | OSM station | Distance, m | Method |', '| --- | --- | --- | --- | --- |',
     ...report.map((x) => `| ${x.feed} | ${x.gtfs} | ${x.osm ?? '–'} | ${x.d ?? '–'} | ${x.method} |`)];
   writeFileSync(join(out, 'gtfs-match-report.md'), md.join('\n') + '\n');
 }
