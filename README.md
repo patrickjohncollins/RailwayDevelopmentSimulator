@@ -44,6 +44,22 @@ Every decision so far, and the proposed next steps, are logged in [docs/decision
 
 [![Decision map of the Railway Development Simulator](docs/decisions/map.svg)](docs/decisions/)
 
+## How this project is developed
+
+[Patrick](https://github.com/patrickjohncollins) directs the project: he sets its goals and makes every decision. Most of the specs, code, data tooling and research are written by AI agents (Claude, through Claude Code), several working at once in separate threads, each on one task and each opening its own pull request. The work follows these rules:
+
+- **Specs come first.** A change in behavior starts as a numbered requirement in [`specs/`](specs/). Tests name the requirement IDs they verify, and CI checks that every implemented requirement has a test. [AGENTS.md](AGENTS.md) holds the rules every agent follows.
+- **Every choice is recorded.** A pull request that chooses between options adds a record to [docs/decisions/](docs/decisions/), including the options turned down or parked, and CI checks that the decision map above is regenerated from those records.
+- **Pull requests open ready for review.** Pull requests that change only specs or documentation merge once CI passes; Patrick reviews and merges code changes ([decision 0012](docs/decisions/0012-how-pull-requests-merge.md)).
+- **Every pull request gets a preview.** Cloudflare Pages builds each pull request at its own address, so changes can be tried before they merge.
+- **Data is built in GitHub Actions.** Region data is built from OpenStreetMap and other open sources by a workflow, published as a release and copied to Cloudflare R2, rather than built on anyone's machine.
+
+AI-written work can be wrong. Numbers not yet calibrated against a cited source are labelled as placeholders, and corrections are welcome.
+
+### Contributing
+
+Anyone can take part: open an issue to question a requirement or a number, comment on a pull request, propose a feature as a draft spec, or build an accepted requirement. You may use AI tools too; the same rules apply. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Develop
 
 Requires Node 22.18 or later. The engine has no runtime dependencies; the web app uses React, MapLibre GL and PMTiles.
