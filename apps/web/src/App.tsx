@@ -7,7 +7,7 @@ import { SCENARIOS, townsConnected } from './lib/scenarios.ts';
 import { SAMPLE_NAMES, sampleProposal } from './lib/samples.ts';
 import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
-import { asset, RAIL_COLORS } from './mapStyle.ts';
+import { asset, RAIL_COLORS, SPIKE_COLORS } from './mapStyle.ts';
 import { removeLastStation } from './lib/bends.ts';
 
 const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'] };
@@ -38,6 +38,7 @@ function Simulator({ region }: { region: LoadedRegion }) {
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
   const [ski, setSki] = useState(true);
+  const [spikes, setSpikes] = useState(false);
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [msg, setMsg] = useState('');
   const [fitKey, setFitKey] = useState(0);
@@ -97,12 +98,12 @@ function Simulator({ region }: { region: LoadedRegion }) {
   return (
     <div className="app">
       <div className="mapwrap">
-        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey}
+        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
         {hover && <div className="tip" style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i}>{l}</div>)}</div>}
-        <Legend />
+        <Legend spikes={spikes} onSpikes={setSpikes} />
       </div>
       <aside className="panel">
         <section className="sec">
@@ -201,9 +202,10 @@ function Simulator({ region }: { region: LoadedRegion }) {
         <section className="sec">
           <h2>Map and assumptions</h2>
           <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>
+          <label className="row check"><input type="checkbox" checked={spikes} onChange={(e) => setSpikes(e.target.checked)} /> Show population as spikes on a tilted map</label>
           <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate. Terrain is approximated from mountain ranges until real elevation data is added.</p>
           <h2>About the data</h2>
-          <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {region.places.filter((p) => p.est).length} towns have estimated populations. <a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
+          <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}, public domain, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. <a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
         </section>
       </aside>
     </div>
@@ -255,9 +257,13 @@ function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors:
   );
 }
 
-function Legend() {
+function Legend({ spikes, onSpikes }: { spikes: boolean; onSpikes(on: boolean): void }) {
   const items: [string, string][] = [['Mainline', `linear-gradient(${RAIL_COLORS.main},${RAIL_COLORS.main})`], ['Branch', `linear-gradient(${RAIL_COLORS.branch},${RAIL_COLORS.branch})`],
     ['Light rail', `linear-gradient(${RAIL_COLORS.light_rail},${RAIL_COLORS.light_rail})`], ['Disused', `repeating-linear-gradient(90deg,${RAIL_COLORS.disused} 0 6px,transparent 6px 9px)`],
     ['Abandoned (zoom in)', `repeating-linear-gradient(90deg,${RAIL_COLORS.abandoned} 0 2px,transparent 2px 6px)`], ['Heritage', `repeating-linear-gradient(90deg,${RAIL_COLORS.heritage} 0 3px,transparent 3px 5px)`]];
-  return <div className="legend" aria-label="Map legend">{items.map(([n, bg]) => <span key={n}><i className="sw" style={{ background: bg }} />{n}</span>)}</div>;
+  return <div className="legend" aria-label="Map legend">{items.map(([n, bg]) => <span key={n}><i className="sw" style={{ background: bg }} />{n}</span>)}
+    {/* WEB-017 */}
+    <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
+    {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span></>}
+  </div>;
 }

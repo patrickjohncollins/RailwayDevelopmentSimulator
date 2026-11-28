@@ -70,7 +70,7 @@ The converter SHALL classify each OSM railway way into an engine railway kind (S
 ### DATA-010 Places and population
 Status: Implemented · Verification: test
 
-The converter SHALL take places from OSM `place=city|town|village` points with a name. Population SHALL be the `population` tag read as a whole number, ignoring thousands separators and spaces. When the tag is missing or unreadable, population SHALL be the WEB-006 placeholder (50,000 city, 5,000 town, 500 village) and the place SHALL be flagged `est: true`. Visitor multipliers SHALL come from a curated file per region, matched by place name. Places without a curated multiplier SHALL get 0.
+The converter SHALL take places from OSM `place=city|town|village` points with a name. Where an official places file covers the region (DATA-013), its populations take precedence as DATA-014 describes; everything below applies to places it does not cover. Population SHALL be the `population` tag read as a whole number, ignoring thousands separators and spaces. When the tag is missing or unreadable, population SHALL be the WEB-006 placeholder (50,000 city, 5,000 town, 500 village) and the place SHALL be flagged `est: true`. Visitor multipliers SHALL come from a curated file per region, matched by place name. Places without a curated multiplier SHALL get 0.
 
 ### DATA-011 Place elevation
 Status: Implemented · Verification: test
@@ -82,12 +82,33 @@ Status: Implemented · Verification: test
 
 Railway lines in the engine's region file SHALL be simplified with the Douglas-Peucker algorithm at a 50 m tolerance, measured in a local projection, and SHALL keep both endpoints. Coordinates SHALL be rounded to 5 decimal places (about 1 m). Sidings, and features outside the region file per DATA-009, SHALL be left out.
 
-### DATA-013 Terrain tiles
+### DATA-013 Official places file
+Status: Implemented · Verification: test
+
+A region MAY have an official places file: a list of places from a national statistics source, each with an id, name, kind, longitude, latitude and a whole-number population, plus the source's label, vintage and licence. For the United States it SHALL be built from the Census Bureau's 2020 decennial census:
+- every incorporated place and census-designated place (CDP) in the region's state or states: the summary level 160 records of the 2020 redistricting data (PL 94-171) geographic header file, which needs no API key;
+- position from the record's internal point (`INTPTLAT`, `INTPTLON`) and population from `POP100` (total population, the same count as table `P1_001N`);
+- id `census/<GEOID>`; name without the legal suffix (" city", " town", " village", " CDP" and the like) and without the state; kind from that suffix (`city`, `town`, `village`, `cdp`, or `place` for any other);
+- places with a population of 0 left out, and the build stopped if the file's layout is not as expected.
+
+Census data is in the public domain. Other countries keep OSM populations (DATA-010) until a national source or a global one such as GHSL (DATA-007) is written to the same format. The file SHALL be optional: a region without one builds exactly as before.
+
+### DATA-014 Merging official places with OSM places
+Status: Implemented · Verification: test
+
+The converter SHALL match each official place (DATA-013) inside the bounding box to the nearest OSM place (DATA-010) that has the same normalised name (case, accents, punctuation and spaces ignored) and lies within 20 km (a large city's Census internal point can sit 10 km from its centre: Denver's is near the airport), each OSM place matching at most once, official places taken in order of falling population. Then:
+- a matched place SHALL keep its OSM id, name, position and elevation, take the official population, drop any `est` flag and record the source in `popSrc`;
+- an unmatched official place SHALL be added with its official id, name, position, kind and population, its elevation estimated per DATA-011;
+- an unmatched OSM place SHALL be kept as DATA-010 describes.
+
+The region file SHALL list each source label under `popSources`, keyed by the `popSrc` value. The converter SHALL print how many places were matched, added and kept from OSM alone.
+
+### DATA-015 Terrain tiles
 Status: Accepted · Verification: manual
 
-The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-017): 256-pixel raster tiles from zoom 5 to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (a measured estimate is about 145 MB) so the site stays under the GitHub Pages limit of 1 GB.
+The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 5 to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (a measured estimate is about 145 MB) so the site stays under the GitHub Pages limit of 1 GB.
 
-### DATA-014 Elevation credits
+### DATA-016 Elevation credits
 Status: Accepted · Verification: review
 
 The data build SHALL list the elevation sources and their required credits in `SOURCES.md`, and the map SHALL show a terrain credit beside the OpenStreetMap credit whenever terrain is drawn. For AWS Terrain Tiles in the United States the credit is "3DEP data courtesy of the U.S. Geological Survey"; the full list is the Joerd attribution document (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).

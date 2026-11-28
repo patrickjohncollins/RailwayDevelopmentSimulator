@@ -1,4 +1,4 @@
-// MapLibre style: self-hosted Protomaps basemap (WEB-002), OSM railways and stations (WEB-005, WEB-006).
+// MapLibre style: self-hosted Protomaps basemap (WEB-002), OSM railways and stations (WEB-005, WEB-006), population spikes (WEB-017).
 import type { StyleSpecification, LayerSpecification, ExpressionSpecification } from 'maplibre-gl';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 
@@ -9,6 +9,8 @@ export const RAIL_COLORS = {
   main: '#13242e', branch: '#4d5d66', light_rail: '#7a3fa0', tram: '#b0306a', subway: '#2a59a8',
   disused: '#a8551b', abandoned: '#a8551b', heritage: '#6b4a2b', other: '#8a8f93',
 };
+
+export const SPIKE_COLORS = { counted: '#c2410c', est: '#9aa0a6' };
 
 const kind = (...k: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', k]];
 const width = (z6: number, z14: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 6, z6, 14, z14];
@@ -52,6 +54,7 @@ export function buildStyle(): StyleSpecification {
       protomaps: { type: 'vector', url: 'pmtiles://' + asset('data/basemap.pmtiles'), attribution: `${PROTOMAPS_ATTRIBUTION} ${OSM_ATTRIBUTION}` },
       rail: { type: 'vector', url: 'pmtiles://' + asset('data/rail.pmtiles'), attribution: OSM_ATTRIBUTION },
       towns: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      spikes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       proposal: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       preview: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
@@ -60,6 +63,8 @@ export function buildStyle(): StyleSpecification {
       ...railLayers(),
       { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], 20, 2.5, 850, 10], 'circle-color': '#ffffff', 'circle-stroke-color': '#13242e', 'circle-stroke-width': 1.2, 'circle-opacity': 0.9 } },
       { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': '#13242e', 'text-halo-color': '#fbfbf2', 'text-halo-width': 1.8 } },
+      // WEB-017: heights from the ground (base 0), so columns stand on terrain if it is added later.
+      { id: 'spikes', type: 'fill-extrusion', source: 'spikes', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['case', ['get', 'est'], SPIKE_COLORS.est, SPIKE_COLORS.counted], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.85 } },
       { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['+', ['get', 'width'], 3] } },
       { id: 'proposal-lines', type: 'line', source: 'proposal', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.5, 1] } },
       { id: 'preview', type: 'line', source: 'preview', paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.5, 1.2], 'line-opacity': 0.85 } },

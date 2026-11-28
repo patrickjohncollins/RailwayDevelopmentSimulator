@@ -7,6 +7,7 @@ import { start, push, undo, redo, LIMIT } from '../apps/web/src/lib/history.ts';
 import { townsConnected } from '../apps/web/src/lib/scenarios.ts';
 import { sampleProposal, SAMPLE_NAMES } from '../apps/web/src/lib/samples.ts';
 import * as B from '../apps/web/src/lib/bends.ts';
+import { stationKind, stationTitle } from '../apps/web/src/lib/labels.ts';
 import * as E from '../packages/engine/src/index.ts';
 
 const c = (name, x, y, id) => ({ station: { id, name, lon: x / 100, lat: y / 100 }, x, y });
@@ -100,4 +101,47 @@ test('WEB-016 inserting a station splits the bend points, and removing the last 
 test('WEB-016 bend points survive a #p= link', () => {
   const p = { name: 'P', author: '', scen: 'sandbox', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, color: '', st: [{ name: 'A', lon: -105, lat: 39.7, via: [[-105.3, 39.8]] }, { name: 'B', lon: -106, lat: 39.6 }] }] };
   assert.deepEqual(proposalFromHash(proposalHash(p)).lines[0].st[0].via, [[-105.3, 39.8]]);
+});
+
+test('WEB-006 station tooltips use the name and plain words for the kind, not the data source', () => {
+  assert.equal(stationKind('station'), 'Railway station');
+  assert.equal(stationKind('halt'), 'Halt (small station)');
+  assert.equal(stationKind('tram_stop'), 'Tram stop');
+  assert.equal(stationKind(undefined), 'Station');
+  assert.equal(stationTitle('Union Station'), 'Union Station');
+  assert.equal(stationTitle('  '), 'Unnamed station');
+  for (const k of ['station', 'halt', 'tram_stop', 'x']) assert.doesNotMatch(stationKind(k), /OpenStreetMap|_/);
+});
+
+test('WEB-017 population spikes are hexagonal columns sized in screen pixels, with estimates flagged', async () => {
+  const S = await import('../apps/web/src/lib/spikes.ts');
+  assert.ok(Math.abs(S.metresPerPixel(0, 0) - 78271.517) < 0.01, '512-pixel tiles at zoom 0 on the equator');
+  assert.ok(Math.abs(S.metresPerPixel(8, 60) - S.metresPerPixel(8, 0) / 2) < 1e-9);
+  const places = [
+    { id: 'a', n: 'Big', lon: -105, lat: 39.7, pop: 1000000 },
+    { id: 'b', n: 'Small', lon: -105.5, lat: 39.7, pop: 500, est: true },
+  ];
+  const zoom = 9, lat = 39.7, mpp = S.metresPerPixel(zoom, lat);
+  const fc = S.spikeFeatures(places, zoom, lat);
+  assert.deepEqual(fc.features.map((f) => f.properties.id), ['b', 'a'], 'tallest drawn last');
+  const big = fc.features[1], small = fc.features[0];
+  assert.equal(big.properties.h, Math.round(S.SPIKE_PX_PER_MILLION * mpp), '1,000,000 people stand 240 px tall');
+  assert.equal(small.properties.h, Math.round(500 * S.SPIKE_PX_PER_MILLION * mpp / 1e6), 'height is proportional to population');
+  assert.equal(small.properties.est, true);
+  assert.equal(big.properties.est, false);
+  const ring = big.geometry.coordinates[0];
+  assert.equal(ring.length, 7, 'six sides, closed');
+  assert.deepEqual(ring[0], ring[6]);
+  const rx = (ring[0][0] - -105) * 111320 * Math.cos(39.7 * Math.PI / 180);
+  assert.ok(Math.abs(rx / mpp - S.SPIKE_RADIUS_PX) < 1e-6, 'base radius is 2.5 px');
+  assert.ok(S.spikeFeatures(places, zoom + 1, lat).features[1].properties.h < big.properties.h, 'rebuilt smaller in metres when zoomed in');
+});
+
+test('WEB-006 WEB-017 town tooltips name the population source or flag an estimate', async () => {
+  const { placeLines } = await import('../apps/web/src/lib/region.ts');
+  const src = { census2020: 'US Census 2020' };
+  assert.equal(placeLines({ id: 'x', n: 'A', lon: 0, lat: 0, pop: 2913, el: 2766, vis: 0, popSrc: 'census2020' }, src)[0], 'Population 2,913 (US Census 2020)');
+  assert.equal(placeLines({ id: 'x', n: 'A', lon: 0, lat: 0, pop: 500, el: 2766, vis: 0, est: true }, src)[0], 'Population 500 (estimated)');
+  assert.equal(placeLines({ id: 'x', n: 'A', lon: 0, lat: 0, pop: 108250, el: 1655, vis: 0 }, src)[0], 'Population 108,250 (OpenStreetMap)');
+  assert.equal(placeLines({ id: 'x', n: 'A', lon: 0, lat: 0, pop: 1, el: 1, vis: 2, eleEst: true }, src).length, 3);
 });
