@@ -69,6 +69,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [ski, setSki] = useState(true);
   const [seasons, setSeasons] = useState(true); // WEB-022
   const [spikes, setSpikes] = useState(false);
+  const [spikeTop, setSpikeTop] = useState<{ n: string; pop: number } | null>(null);
   const [existingOn, setExistingOn] = useState(true); // SVC-010: on by default
   const [plannedOn, setPlannedOn] = useState(true); // SVC-016: on by default
   const [hover, setHover] = useState<HoverInfo | null>(null);
@@ -149,7 +150,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   return (
     <div className="app">
       <div className="mapwrap">
-        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine}
+        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} onSpikeScale={setSpikeTop} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine}
           existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
@@ -158,7 +159,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         <Toolbar tool={tool} onPick={pickTool} />
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
-        <Legend spikes={spikes} onSpikes={setSpikes} existing={existing.length > 0} planned={plannedOn} />
+        <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing.length > 0} planned={plannedOn} />
       </div>
       <aside className="panel">
         <section className="sec">
@@ -336,7 +337,7 @@ function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors:
   );
 }
 
-function Legend({ spikes, onSpikes, existing, planned }: { spikes: boolean; onSpikes(on: boolean): void; existing: boolean; planned: boolean }) {
+function Legend({ spikes, spikeTop, onSpikes, existing, planned }: { spikes: boolean; spikeTop: { n: string; pop: number } | null; onSpikes(on: boolean): void; existing: boolean; planned: boolean }) {
   const items: [string, string][] = [['Mainline', `linear-gradient(${RAIL_COLORS.main},${RAIL_COLORS.main})`], ['Branch', `linear-gradient(${RAIL_COLORS.branch},${RAIL_COLORS.branch})`],
     ['Light rail', `linear-gradient(${RAIL_COLORS.light_rail},${RAIL_COLORS.light_rail})`], ['Disused', `repeating-linear-gradient(90deg,${RAIL_COLORS.disused} 0 6px,transparent 6px 9px)`],
     ['Abandoned (zoom in)', `repeating-linear-gradient(90deg,${RAIL_COLORS.abandoned} 0 2px,transparent 2px 6px)`], ['Heritage', `repeating-linear-gradient(90deg,${RAIL_COLORS.heritage} 0 3px,transparent 3px 5px)`]];
@@ -347,7 +348,8 @@ function Legend({ spikes, onSpikes, existing, planned }: { spikes: boolean; onSp
   return <div className="legend" aria-label="Map legend">{items.map(([n, bg]) => <span key={n}><i className="sw" style={{ background: bg }} />{n}</span>)}
     {/* WEB-017 */}
     <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
-    {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span></>}
+    {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span>
+      {spikeTop && <span className="small">Tallest: {spikeTop.n}, {fmt(spikeTop.pop)} people</span>}</>}
   </div>;
 }
 
