@@ -38,3 +38,4 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 | `tests/` | `node:test` tests, named by requirement ID; `fixtures/prototype-golden.json` holds results from the original JavaScript engine |
 | `data/` | OpenStreetMap converter, curated region inputs, and how the data build runs (GitHub Actions) |
 | `docs/` | Design background and data sources |
+| `knowledge/` | Knowledge base articles shown in the app (spec 009): cited Markdown, CC BY-SA 4.0, guide in `knowledge/README.md` |
