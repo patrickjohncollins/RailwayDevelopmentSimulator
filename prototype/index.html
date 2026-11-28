@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Railway Sandbox Colorado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:ital,wght@0,400;0,600;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a planner's survey sheet that is fun to scribble on; confident, exact, playful scoring.
+   IDEA: a USGS-style survey map with a legend panel, where your proposal is drawn in bold route ink.
+   PICTURE: the full-bleed terrain map of the Front Range and I-70 mountains, live, with your lines on it.
+   COLOUR and TYPE: land #fbfbf2, contour brown, ink #13242e, route magenta accent; Overpass 800 + Overpass.
+   LAYOUT: map fills the left, a legend-style panel on the right; stacks map then panel under 900px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#112630);--ink:light-dark(#13242e,#e4edf1);--quiet:light-dark(#566872,#9db1ba);
+ --rule:light-dark(#dfe3d6,#22404d);--contour:light-dark(#a8551b,#c98552);--hill:light-dark(#e9dcc4,#1d3340);--acc:#d6127e;
+ --road:light-dark(#b9b2a3,#3d5864);--rail:light-dark(#13242e,#cfdde3);--urban:light-dark(#7a3fa0,#c79be6);--halo:light-dark(#fbfbf2,#0d1c24);
+ --good:light-dark(#17804f,#4fd08f);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100vh}
+.mapwrap{position:relative;overflow:hidden;border-right:1px solid var(--rule);touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;user-select:none}
+#map.drawing{cursor:crosshair}
+.panel{overflow-y:auto;background:var(--panel);padding:0 0 40px}
+.sec{padding:16px 20px;border-bottom:1px solid var(--rule)}
+h1{font-size:26px;line-height:1.05;margin:0 0 4px;font-weight:800;text-wrap:balance}
+h2{font-size:16px;margin:0 0 10px;font-weight:800}
+.sub{color:var(--quiet);font-size:14px;margin:0}
+select,input,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+select,input[type=text],textarea{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;width:100%;min-height:44px}
+textarea{min-height:70px;resize:vertical}
+button{min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);padding:0 14px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mode{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:8px 10px;text-align:left;line-height:1.2}
+.mode b{display:flex;align-items:center;gap:6px}.mode small{color:var(--quiet);font-weight:400;font-size:13px}
+.sw{display:inline-block;width:18px;height:6px;border-radius:3px;flex:none}
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.grade{font-size:52px;font-weight:800;line-height:1;width:72px;height:72px;display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%}
+.big{font-size:32px;font-weight:800;line-height:1.05}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:14px}
+.kpis div{font-size:13px;color:var(--quiet)}.kpis b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
+.meter{height:10px;background:var(--rule);border-radius:5px;overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;background:var(--ink)}
+.meter.over i{background:var(--bad)}
+.goals{list-style:none;padding:0;margin:12px 0 0;font-size:14px}.goals li{padding:2px 0}.goals .ok{color:var(--good)}.goals .no{color:var(--quiet)}
+.line{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.line.sel{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--lc)}
+.line .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.line .meta{font-size:13px;color:var(--quiet)}
+.detail{margin-top:10px;cursor:default}
+.detail label{font-size:13px;color:var(--quiet);display:block;margin:8px 0 2px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+th,td{padding:4px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--quiet);font-weight:600}
+.hint{background:var(--acc);color:#fff;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.hint .row{margin-top:8px}.hint button{background:#fff;color:#13242e;border-color:#fff}
+.small{font-size:13px;color:var(--quiet)}
+.cm{border-top:1px solid var(--rule);padding:8px 0;font-size:14px}.cm b{font-size:13px}.cm .at{color:var(--quiet);font-size:13px}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.15);max-width:240px;display:none;z-index:3}
+.zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{width:44px;padding:0;font-size:20px;background:var(--panel)}
+.legend{position:absolute;left:12px;bottom:12px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:8px 12px;font-size:13px;z-index:2;line-height:1.7}
+.legend span{display:flex;align-items:center;gap:8px}
+.attr{position:absolute;right:12px;bottom:12px;font-size:13px;color:var(--quiet);background:var(--panel);padding:2px 8px;border-radius:6px;z-index:2}
+svg text{font-family:Overpass,system-ui,sans-serif}
+.tl{fill:var(--ink);paint-order:stroke;stroke:var(--halo);stroke-width:3.5px;stroke-linejoin:round}
+.rl{fill:var(--contour);font-style:italic;letter-spacing:.5px;opacity:.85}
+@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.mapwrap{height:62vh;border-right:0;border-bottom:1px solid var(--rule)}.panel{overflow:visible}.legend{display:none}}
+@media(max-width:420px){.modes{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:no-preference){.prop path.run{animation:dash 1.2s linear infinite}}
+@keyframes dash{to{stroke-dashoffset:-24}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="mapwrap" id="wrap">
+  <svg id="map" viewBox="0 0 1000 986" role="img" aria-label="Map of the Colorado Front Range and mountain towns with existing and proposed railways">
+   <defs><radialGradient id="hillg"><stop offset="0" stop-color="var(--hill)" stop-opacity="1"/><stop offset="1" stop-color="var(--hill)" stop-opacity="0"/></radialGradient></defs>
+   <g id="gTerrain"></g><g id="gRoads"></g><g id="gExist"></g><g id="gTowns"></g><g id="gProp" class="prop"></g><g id="gPreview"></g><g id="gLabels"></g>
+  </svg>
+  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit map" style="font-size:14px">Fit</button></div>
+  <div class="legend">
+   <span><i class="sw" style="background:var(--rail)"></i>Existing mainline</span>
+   <span><i class="sw" style="background:repeating-linear-gradient(90deg,var(--contour) 0 5px,transparent 5px 8px)"></i>Dormant line</span>
+   <span><i class="sw" style="background:var(--urban)"></i>Denver RTD rail</span>
+   <span><i class="sw" style="background:var(--road)"></i>Interstate</span>
+  </div>
+  <div class="attr">Schematic, approximate data. Real build: © OpenStreetMap contributors</div>
+  <div class="tip" id="tip"></div>
+ </div>
+ <aside class="panel">
+  <div class="sec">
+   <h1>Railway Sandbox: Colorado</h1>
+   <p class="sub">Draw high speed, regional and tram lines over the Front Range and I-70 mountain towns. Costs, timetables and riders update as you draw.</p>
+   <label class="small" for="scen" style="display:block;margin-top:12px">Scenario</label>
+   <select id="scen"></select>
+  </div>
+  <div class="sec" id="scoreSec"></div>
+  <div class="sec">
+   <h2>Build a new line</h2>
+   <div class="modes" id="modes"></div>
+   <div id="drawHint"></div>
+  </div>
+  <div class="sec"><h2>Your lines</h2><div id="lines"></div></div>
+  <div class="sec"><h2>Busiest trips</h2><div id="trips"></div></div>
+  <div class="sec">
+   <h2>Proposal</h2>
+   <div class="row" style="flex-wrap:nowrap"><input type="text" id="pname" aria-label="Proposal name" placeholder="Proposal name"><button id="save">Save</button></div>
+   <label class="small" for="samples" style="display:block;margin-top:10px">Open a sample or a saved proposal</label>
+   <select id="samples"></select>
+   <div class="row" style="margin-top:10px"><button id="newp">Start blank</button><button id="share">Copy share code</button><button id="impBtn">Import code</button></div>
+   <div id="imp" style="display:none;margin-top:10px"><textarea id="impText" aria-label="Paste share code" placeholder="Paste a share code from someone else"></textarea><div class="row" style="margin-top:6px"><button id="impGo">Load it</button></div></div>
+   <p class="small" id="pmsg" style="margin:8px 0 0"></p>
+  </div>
+  <div class="sec">
+   <h2>Discussion</h2>
+   <p class="small" style="margin:0 0 8px">Pin a comment to a line or station. In this prototype comments travel inside the share code; the full app keeps them on a shared server.</p>
+   <div class="row" style="flex-wrap:nowrap"><input type="text" id="cname" aria-label="Your name" placeholder="Your name" style="max-width:130px"><select id="canchor" aria-label="Comment about"></select></div>
+   <textarea id="ctext" aria-label="Comment" placeholder="This grade needs a tunnel under Loveland Pass..." style="margin-top:6px"></textarea>
+   <div class="row" style="margin-top:6px"><button id="cadd">Add comment</button></div>
+   <div id="clist"></div>
+  </div>
+  <div class="sec">
+   <h2>Map and assumptions</h2>
+   <label class="row" style="font-size:15px"><input type="checkbox" id="ski" checked style="width:22px;height:22px"> Weekend ski traffic on I-70 (car trips 35% slower)</label>
+   <label class="row" style="font-size:15px"><input type="checkbox" id="showEx" checked style="width:22px;height:22px"> Show existing rail</label>
+   <p class="small">Towns, populations, elevations and rail corridors are hand-entered approximations, not live OpenStreetMap data. Costs per km: high speed $60M new or $30M on an existing corridor, regional $20M or $6M, tram $30M, with terrain, urban and tunnel multipliers. Ridership uses a gravity model with rail versus car travel time and visitor multipliers for resort towns. All figures are rough placeholders for play, not engineering estimates.</p>
+  </div>
+ </aside>
+</div>
+<script>
+// ---- Data (approximate, hand-entered for the prototype) ----
+const TOWNS=[
+ ['den','Denver',-104.99,39.74,715000,1609,0.3],['dia','Denver Airport',-104.67,39.86,60000,1650,0],
+ ['aur','Aurora',-104.83,39.73,390000,1650,0],['lak','Lakewood',-105.08,39.70,156000,1660,0],
+ ['gol','Golden',-105.22,39.76,20000,1730,0.3],['bou','Boulder',-105.27,40.01,105000,1655,0.3],
+ ['lon','Longmont',-105.10,40.17,100000,1520,0],['lov','Loveland',-105.07,40.40,76000,1530,0],
+ ['foc','Fort Collins',-105.08,40.59,170000,1525,0.1],['gre','Greeley',-104.71,40.42,108000,1430,0],
+ ['cas','Castle Rock',-104.86,39.37,75000,1890,0],['cos','Colorado Springs',-104.82,38.83,480000,1840,0.2],
+ ['pue','Pueblo',-104.61,38.25,111000,1430,0],['wop','Woodland Park',-105.06,38.99,8000,2580,0.5],
+ ['can','Cañon City',-105.24,38.44,17000,1630,0.5],['ids','Idaho Springs',-105.51,39.74,1800,2300,2],
+ ['geo','Georgetown',-105.70,39.71,1100,2600,1.5],['sil','Silverthorne',-106.07,39.63,5000,2650,2],
+ ['key','Keystone',-105.97,39.60,1300,2830,4],['fri','Frisco',-106.10,39.57,3000,2770,2],
+ ['bre','Breckenridge',-106.04,39.48,5100,2925,4],['cop','Copper Mountain',-106.15,39.50,400,2960,6],
+ ['vai','Vail',-106.37,39.64,4900,2500,4],['avo','Avon',-106.52,39.63,6000,2280,2.5],
+ ['eag','Eagle',-106.83,39.66,7000,1990,0.5],['gws','Glenwood Springs',-107.32,39.55,10000,1760,2],
+ ['rif','Rifle',-107.78,39.53,10000,1630,0.2],['asp','Aspen',-106.82,39.19,7000,2410,4],
+ ['lea','Leadville',-106.29,39.25,2600,3094,1],['fai','Fairplay',-106.00,39.22,700,3030,1],
+ ['bvi','Buena Vista',-106.13,38.84,2900,2430,1.5],['sal','Salida',-105.99,38.53,5700,2140,1.5],
+ ['wip','Winter Park',-105.78,39.89,1000,2740,4],['gra','Granby',-105.94,40.09,2100,2430,1.5],
+ ['kre','Kremmling',-106.39,40.06,1500,2240,0.5],['ste','Steamboat Springs',-106.83,40.48,13000,2050,2.5],
+ ['est','Estes Park',-105.52,40.38,5900,2290,3]
+].map(([id,n,lon,lat,pop,el,vis])=>({id,n,lon,lat,pop,el,vis}));
+const TOWN=Object.fromEntries(TOWNS.map(t=>[t.id,t]));
+// mountain ranges: lon, lat, sx, sy (deg), height 0..1, name
+const RANGES=[[-105.66,39.95,0.17,0.62,1,'Front Range'],[-105.62,39.45,0.2,0.3,0.8,''],[-106.2,39.95,0.13,0.35,0.8,'Gore Range'],
+ [-106.12,39.33,0.11,0.32,1,'Tenmile and Mosquito'],[-106.42,38.95,0.12,0.5,1,'Sawatch Range'],[-107.0,39.1,0.18,0.25,0.95,'Elk Mountains'],
+ [-107.25,39.95,0.28,0.2,0.6,'Flat Tops'],[-105.05,38.82,0.1,0.11,0.9,'Pikes Peak'],[-106.6,40.55,0.1,0.35,0.6,'Park Range'],
+ [-105.75,40.4,0.2,0.18,0.8,''],[-105.3,38.1,0.1,0.18,0.6,'Wet Mountains']];
+function terr(lon,lat){let s=0;for(const[x,y,sx,sy,h]of RANGES){const a=(lon-x)/sx,b=(lat-y)/sy;s+=h*Math.exp(-(a*a+b*b)/2)}return Math.min(1,s)}
+// existing rail, approximate geometry. kind: main | disused | urban | heritage
+const P=id=>[TOWN[id].lon,TOWN[id].lat];
+const EXIST=[
+ {n:'BNSF Front Range (freight)',k:'main',p:[P('foc'),P('lov'),P('lon'),[-105.05,39.95],P('den')]},
+ {n:'Joint Line (freight)',k:'main',p:[P('den'),[-104.92,39.55],P('cas'),[-104.88,39.1],P('cos'),[-104.7,38.5],P('pue')]},
+ {n:'UP Greeley Sub (freight)',k:'main',p:[P('gre'),[-104.78,40.1],[-104.92,39.85],P('den')]},
+ {n:'Moffat Route (California Zephyr)',k:'main',p:[P('den'),[-105.18,39.88],[-105.48,39.93],[-105.64,39.91],P('wip'),P('gra'),P('kre'),[-106.7,39.87],[-107.07,39.65],P('gws'),P('rif')]},
+ {n:'Craig Branch (freight)',k:'main',p:[[-106.7,39.87],[-106.82,40.2],P('ste')]},
+ {n:'Tennessee Pass Line (dormant)',k:'disused',p:[[-107.07,39.65],P('eag'),P('avo'),[-106.43,39.59],[-106.31,39.36],P('lea'),P('bvi'),P('sal'),P('can'),P('pue')]},
+ {n:'Georgetown Loop (heritage)',k:'heritage',p:[P('geo'),[-105.73,39.70]]},
+ {n:'RTD A Line',k:'urban',p:[P('den'),[-104.8,39.79],P('dia')]},
+ {n:'RTD W Line',k:'urban',p:[P('den'),P('lak'),[-105.16,39.73],P('gol')]},
+ {n:'RTD B Line',k:'urban',p:[P('den'),[-105.03,39.86]]},
+ {n:'RTD R Line',k:'urban',p:[[-104.88,39.6],[-104.85,39.68],P('aur'),[-104.79,39.76]]},
+ {n:'RTD light rail south',k:'urban',p:[P('den'),[-104.99,39.66],[-104.92,39.58],[-104.88,39.55]]},
+];
+const MODES={
+ hsr:{n:'High speed',vmax:300,grade:0.035,newC:60,upgC:30,st:150,train:40,tkm:45,stop:4,dwell:2,curv:1.05,col:'#d0103a',hw:30},
+ reg:{n:'Regional',vmax:130,grade:0.03,newC:20,upgC:6,st:25,train:12,tkm:25,stop:2.5,dwell:1,curv:1.12,col:'#1f5fbf',hw:60},
+ tram:{n:'Tram',vmax:50,grade:0.07,newC:30,upgC:30,st:3,train:4.5,tkm:12,stop:0.6,dwell:0.4,curv:1.15,col:'#178a5c',hw:10}
+};
+// SIM-001: local equirectangular distance, scaled by the cosine of the mean latitude so it works anywhere on Earth
+const KY=111.32,kx=lat=>KY*Math.cos(lat*Math.PI/180);
+const km=(a,b)=>Math.hypot((a.lon-b.lon)*kx((a.lat+b.lat)/2),(a.lat-b.lat)*KY);
+function segDist(p,a,b){const KX=kx(p.lat),ax=a[0]*KX,ay=a[1]*KY,bx=b[0]*KX,by=b[1]*KY,px=p.lon*KX,py=p.lat*KY,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+function nearExisting(p){let m=1e9;for(const e of EXIST){if(e.k==='heritage')continue;for(let i=0;i<e.p.length-1;i++)m=Math.min(m,segDist(p,e.p[i],e.p[i+1]))}return m}
+function urbanPop(p){let s=0;for(const t of TOWNS){const r=1.5+Math.sqrt(t.pop)/160;s+=t.pop*(1+t.vis)*Math.exp(-km(p,t)/r)}return s}
+function elev(p){if(p.id&&TOWN[p.id])return TOWN[p.id].el;let w=0,s=0;for(const t of TOWNS){const d=km(p,t)+0.5,k=1/(d*d);w+=k;s+=k*t.el}return s/w+terr(p.lon,p.lat)*400}
+function seg(a,b,mode){
+ const M=MODES[mode],d=km(a,b),N=14;let m=0,mmax=0,ex=0,urb=0;
+ for(let i=0;i<=N;i++){const f=i/N,p={lon:a.lon+(b.lon-a.lon)*f,lat:a.lat+(b.lat-a.lat)*f};const t=terr(p.lon,p.lat);m+=t/(N+1);mmax=Math.max(mmax,t);if(nearExisting(p)<3)ex++;if(urbanPop(p)>150000)urb++}
+ ex/=N+1;urb/=N+1;if(mode==='tram')ex=0;
+ const ea=elev(a),eb=elev(b),ridge=Math.max(0,mmax-0.35)*900;
+ const climb=Math.abs(ea-eb)+ridge, len=d*M.curv, grade=climb/(len*1000||1);
+ const tunnel=grade>M.grade?Math.min(len*0.9,len*(1-M.grade/grade)*0.7):0;
+ const base=len*((1-ex)*M.newC+ex*M.upgC)*(1+1.4*m)*(1+0.6*urb);
+ const cost=base+tunnel*M.newC*3;
+ const v=mode==='hsr'?M.vmax*(1-0.5*m):mode==='reg'?M.vmax*(1-0.35*m):M.vmax;
+ const time=len/v*60+M.stop+M.dwell;
+ return {d,len,m,ex,urb,climb,grade,tunnel,cost,time,v};
+}
+function analyzeLine(L){
+ const M=MODES[L.mode],segs=[];for(let i=0;i<L.st.length-1;i++)segs.push(seg(L.st[i],L.st[i+1],L.mode));
+ const len=segs.reduce((s,x)=>s+x.len,0),time=segs.reduce((s,x)=>s+x.time,0),tunnel=segs.reduce((s,x)=>s+x.tunnel,0);
+ const rt=2*time+12,fleet=L.st.length>1?Math.ceil(rt/L.hw*1.1):0;
+ const civil=segs.reduce((s,x)=>s+x.cost,0),stations=L.st.length*M.st,trains=fleet*M.train;
+ const tkm=2*len*(L.hours*60/L.hw)*365,opex=tkm*M.tkm/1e6;
+ return {segs,len,time,tunnel,rt,fleet,civil,stations,trains,capex:civil+stations+trains,opex,tkm};
+}
+const skey=s=>s.id||(s.lon.toFixed(3)+','+s.lat.toFixed(3));
+function stationPop(s){const t=s.id&&TOWN[s.id];if(t)return t.pop*(1+t.vis);return Math.min(urbanPop(s),60000)}
+function network(lines,opt={}){
+ const A=lines.map(analyzeLine);
+ // expanded graph nodes: key|line
+ const nodes=new Map(),adj=new Map(),info=new Map();
+ const add=(u,v,w)=>{if(!adj.has(u))adj.set(u,[]);adj.get(u).push([v,w])};
+ lines.forEach((L,li)=>{if(L.st.length<2)return;L.st.forEach((s,i)=>{const k=skey(s);info.set(k,s);const n=k+'|'+li;add('in:'+k,n,L.hw/2+(nodes.has(k)?0:0));add(n,'out:'+k,0);nodes.set(k,1);
+  if(i>0){const w=A[li].segs[i-1].time;const p=skey(L.st[i-1])+'|'+li;add(p,n,w);add(n,p,w)}})});
+ // transfers: out:k -> in:k with penalty
+ for(const k of nodes.keys())add('out:'+k,'in:'+k,5);
+ const keys=[...nodes.keys()];const lineRiders=lines.map(()=>0);let total=0,rev=0,carKm=0;const pairs=[];
+ for(const a of keys){
+  // dijkstra from in:a
+  const dist=new Map([['in:'+a,0]]),prev=new Map(),done=new Set();const q=[['in:'+a,0]];
+  while(q.length){q.sort((x,y)=>x[1]-y[1]);const[u,du]=q.shift();if(done.has(u))continue;done.add(u);for(const[v,w]of adj.get(u)||[]){const nd=du+w;if(nd<(dist.get(v)??1e9)){dist.set(v,nd);prev.set(v,u);q.push([v,nd])}}}
+  for(const b of keys){if(b<=a)continue;const tr=dist.get('out:'+b);if(tr==null)continue;
+   const sa=info.get(a),sb=info.get(b),d=km(sa,sb);if(d<6)continue;
+   // terrain along OD for car
+   let m=0;for(let i=0;i<=8;i++){const f=i/8;m+=terr(sa.lon+(sb.lon-sa.lon)*f,sa.lat+(sb.lat-sa.lat)*f)/9}
+   const dCar=d*(1.2+0.3*m),vCar=100-35*m;let tCar=dCar/vCar*60+10;if(opt.ski&&m>0.15)tCar*=1.35;
+   const tRail=tr+8,share=0.5/(1+Math.exp((tRail-tCar)/25));
+   const T=0.012*Math.pow(stationPop(sa),0.75)*Math.pow(stationPop(sb),0.75)/Math.pow(Math.max(d,5),1.4)*share;
+   if(T<1)continue;
+   // lines used
+   const used=new Set();let u='out:'+b;while(prev.has(u)){const p=u.split('|');if(p.length>1)used.add(+p[1]);u=prev.get(u)}
+   const hsr=[...used].some(i=>lines[i].mode==='hsr');if([...used].every(i=>lines[i].mode==='tram')&&d<15)continue;
+   used.forEach(i=>lineRiders[i]+=2*T);total+=2*T;rev+=2*T*(2.5+0.12*d)*(hsr?1.5:1);carKm+=2*T*dCar*0.6;
+   pairs.push({a:sa,b:sb,T:2*T,tRail,tCar,share})}
+ }
+ // tram local riders
+ lines.forEach((L,li)=>{if(L.mode!=='tram'||L.st.length<2)return;const f=Math.sqrt(10/L.hw)*Math.min(1,L.hours/18);let r=0;L.st.forEach(s=>{r+=900*Math.pow(Math.min(4,urbanPop(s)/100000),0.7)*f});lineRiders[li]+=r;total+=r;rev+=r*2.5;carKm+=r*4*0.4});
+ const capex=A.reduce((s,x)=>s+x.capex,0),opex=A.reduce((s,x)=>s+x.opex,0),revY=rev*340/1e6;
+ const life=(capex+30*(opex-revY))/(Math.max(total,1)*340*30)*1e6;
+ return {A,lineRiders,total,capex,opex,revY,recovery:opex?revY/opex:0,co2:carKm*340*0.17/1000,perTrip:life,pairs};
+}
+// SIM-015: letter grade from lifetime cost per trip (USD)
+function grade(perTrip){return perTrip<8?'A':perTrip<15?'B':perTrip<30?'C':perTrip<60?'D':'F'}
+// SHR-002, SHR-003: share codes and sanitizing proposals that come from other people
+function encodeProposal(o){const j=JSON.stringify(o);return typeof btoa==='function'?btoa(unescape(encodeURIComponent(j))):Buffer.from(j,'utf8').toString('base64')}
+function decodeProposal(s){const t=String(s).trim();return JSON.parse(typeof atob==='function'?decodeURIComponent(escape(atob(t))):Buffer.from(t,'base64').toString('utf8'))}
+function sanitizeProposal(p){
+ if(!p||!Array.isArray(p.lines))throw new Error('Not a proposal');
+ const str=(v,d,n)=>String(v==null||v===''?d:v).slice(0,n);
+ return {name:str(p.name,'Imported',80),author:str(p.author,'',40),scen:typeof p.scen==='string'&&/^[a-z0-9]{1,20}$/.test(p.scen)?p.scen:'sandbox',
+  lines:p.lines.slice(0,50).filter(l=>l&&MODES[l.mode]&&Array.isArray(l.st)).map(l=>({name:str(l.name,'Line',60),mode:l.mode,
+   hw:Math.min(240,Math.max(2,+l.hw||30)),hours:Math.min(24,Math.max(1,+l.hours||18)),color:/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'',
+   st:l.st.slice(0,100).filter(s=>s&&Number.isFinite(+s.lon)&&Number.isFinite(+s.lat)&&Math.abs(+s.lat)<=90&&Math.abs(+s.lon)<=180)
+    .map(s=>({id:TOWN[s.id]?s.id:undefined,name:str(s.name,'Stop',60),lon:+s.lon,lat:+s.lat}))})),
+  comments:(Array.isArray(p.comments)?p.comments:[]).slice(0,200).map(c=>({who:str(c&&c.who,'',40),at:str(c&&c.at,'General',80),text:str(c&&c.text,'',1000)}))};
+}
+if(typeof module!=='undefined')module.exports={TOWNS,TOWN,MODES,network,analyzeLine,seg,terr,km,EXIST,RANGES,urbanPop,stationPop,grade,encodeProposal,decodeProposal,sanitizeProposal};
+
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const X=lon=>(lon+108)/3.8*1000,Y=lat=>(40.85-lat)*340,LON=x=>x/1000*3.8-108,LAT=y=>40.85-y/340;
+const SIDE={aur:'b',lak:'b',cop:'l',fri:'l',gol:'l',ids:'l',geo:'b',key:'r',bre:'b',avo:'l',eag:'l',gws:'b',wip:'l',bou:'l',dia:'r',cas:'l'};
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const money=m=>m>=1000?'$'+(m/1000).toFixed(m>=10000?0:1)+'B':'$'+Math.round(m)+'M';
+const PALETTE={hsr:['#d0103a','#a3123f','#e2543a'],reg:['#1f5fbf','#0f7fa3','#4b4fc4'],tram:['#178a5c','#5c8a17','#0f8a85']};
+const SCEN={
+ sandbox:{n:'Sandbox: $40B, no rules',budget:40000,goals:[]},
+ i70:{n:'I-70 Mountain challenge: $8B',budget:8000,goals:[['link','den','bre'],['link','den','vai'],['link','den','wip'],['riders',10000]]},
+ front:{n:'Front Range spine: $6B',budget:6000,goals:[['link','foc','den'],['link','den','cos'],['link','cos','pue'],['riders',30000]]},
+ tram:{n:'Urban trams: $1.5B',budget:1500,goals:[['mode','tram'],['riders',20000]]}
+};
+const T=id=>({id,name:TOWN[id].n,lon:TOWN[id].lon,lat:TOWN[id].lat});
+const F=(name,lon,lat)=>({name,lon,lat});
+const SAMPLES=[
+ {name:'I-70 Mountain Rail',author:'Sample',scen:'i70',lines:[
+  {name:'Denver to Breckenridge',mode:'reg',hw:60,hours:18,st:['den','gol','ids','geo','sil','fri','bre'].map(T)},
+  {name:'Summit to Vail Valley',mode:'reg',hw:60,hours:18,st:['fri','cop','vai','avo'].map(T)},
+  {name:'Summit County tram',mode:'tram',hw:15,hours:18,st:['bre','fri','sil','key'].map(T)}],
+  comments:[{who:'Sample',at:'Denver to Breckenridge',text:'Georgetown to Silverthorne needs a long base tunnel. Is that worth it versus a cog section?'}]},
+ {name:'Front Range high speed',author:'Sample',scen:'front',lines:[
+  {name:'Front Range HSR',mode:'hsr',hw:30,hours:18,st:['foc','lon','bou','den','cas','cos','pue'].map(T)},
+  {name:'Greeley commuter',mode:'reg',hw:60,hours:18,st:['gre','den'].map(T)}],comments:[]},
+ {name:'Colfax tram',author:'Sample',scen:'tram',lines:[
+  {name:'Colfax Avenue tram',mode:'tram',hw:8,hours:20,st:[F('Lakewood stop',-105.08,39.74),F('Sheridan',-105.05,39.74),T('den'),F('Capitol Hill',-104.95,39.74),F('Colorado Blvd',-104.92,39.74),F('Yosemite',-104.88,39.74),T('aur')]}],comments:[]}
+];
+let prop,sel=-1,drawing=-1,hoverPt=null,vb={x:300,y:120,w:660,h:650};
+const clone=o=>JSON.parse(JSON.stringify(o));
+function load(p){prop=clone(p);prop.lines.forEach((l,i)=>l.color=l.color||PALETTE[l.mode][i%3]);sel=prop.lines.length?0:-1;drawing=-1;$('pname').value=prop.name;$('scen').value=prop.scen||'sandbox';render()}
+function store(){try{return JSON.parse(localStorage.getItem('rail-proposals')||'[]')}catch(e){return[]}}
+function putStore(a){try{localStorage.setItem('rail-proposals',JSON.stringify(a));return true}catch(e){return false}}
+
+// ---------- static layers ----------
+function drawStatic(){
+ let t='';
+ RANGES.forEach(([x,y,sx,sy,h])=>{const cx=X(x),cy=Y(y),rx=sx/3.8*1000,ry=sy*340;
+  t+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx*2.4}" ry="${ry*2.4}" fill="url(#hillg)" opacity="${0.5+h*0.5}"/>`;
+  [1.6,1.0,0.5].forEach((k,i)=>{if(h<0.7&&i>1)return;t+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx*k}" ry="${ry*k}" fill="none" stroke="var(--contour)" stroke-width="0.7" opacity="${0.18+i*0.1}"/>`})});
+ $('gTerrain').innerHTML=t;
+ const road=ids=>ids.map((id,i)=>(i?'L':'M')+X(TOWN[id].lon).toFixed(1)+' '+Y(TOWN[id].lat).toFixed(1)).join('');
+ const i25=road(['foc','lov','lon','den','cas','cos','pue']),i70=road(['rif','gws','eag','avo','vai','cop','fri','sil','geo','ids','gol','den','aur'])+`L1000 ${Y(39.73)}`;
+ $('gRoads').innerHTML=[i25,i70].map(d=>`<path d="${d}" fill="none" stroke="var(--road)" stroke-width="3.2" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--bg)" stroke-width="1.2"/>`).join('')+
+  `<text x="${X(-104.74)}" y="${Y(39.2)}" class="small" fill="var(--quiet)" font-size="12">I-25</text><text x="${X(-106.62)}" y="${Y(39.69)}" fill="var(--quiet)" font-size="12">I-70</text>`;
+ let lab='';RANGES.forEach(r=>{if(r[5])lab+=`<text class="rl" x="${X(r[0])}" y="${Y(r[1])}" text-anchor="middle" font-size="13">${r[5]}</text>`});
+ $('gLabels').dataset.ranges=lab;
+}
+function drawExisting(){
+ if(!$('showEx').checked){$('gExist').innerHTML='';return}
+ $('gExist').innerHTML=EXIST.map(e=>{const d=e.p.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+  if(e.k==='main')return `<path d="${d}" fill="none" stroke="var(--rail)" stroke-width="2"/><path d="${d}" fill="none" stroke="var(--rail)" stroke-width="6" stroke-dasharray="1 7" opacity=".7"><title>${esc(e.n)}</title></path>`;
+  if(e.k==='disused')return `<path d="${d}" fill="none" stroke="var(--contour)" stroke-width="2" stroke-dasharray="6 4"><title>${esc(e.n)}</title></path>`;
+  if(e.k==='urban')return `<path d="${d}" fill="none" stroke="var(--urban)" stroke-width="2.4"><title>${esc(e.n)}</title></path>`;
+  return `<path d="${d}" fill="none" stroke="var(--rail)" stroke-width="2" stroke-dasharray="2 3"><title>${esc(e.n)}</title></path>`}).join('');
+}
+function drawTowns(){
+ const k=vb.w/1000;
+ $('gTowns').innerHTML=TOWNS.map(t=>{const r=(2.5+Math.sqrt(t.pop)/90)*Math.max(0.5,k);return `<circle cx="${X(t.lon)}" cy="${Y(t.lat)}" r="${r}" fill="var(--bg)" stroke="var(--ink)" stroke-width="${1.4*k}" data-town="${t.id}"/>`}).join('');
+ const fs=v=>v*Math.max(0.45,k);
+ $('gLabels').innerHTML=$('gLabels').dataset.ranges.replace(/font-size="13"/g,`font-size="${fs(13)}"`)+TOWNS.map(t=>{const big=t.pop>90000;const sd=SIDE[t.id]||'r',lx=X(t.lon)+(sd==='l'?-fs(8):sd==='b'?0:fs(8)),ly=Y(t.lat)+(sd==='b'?fs(18):-fs(6));return `<text class="tl" x="${lx}" y="${ly}" text-anchor="${sd==='l'?'end':sd==='b'?'middle':'start'}" font-size="${fs(big?15:12.5)}" font-weight="${big?800:600}" style="stroke-width:${fs(3.5)}px">${esc(t.n)}</text>`}).join('');
+}
+// ---------- proposal layer ----------
+function drawProp(){
+ const k=Math.max(0.45,vb.w/1000);let s='';
+ prop.lines.forEach((l,i)=>{if(!l.st.length)return;const d=l.st.map((p,j)=>(j?'L':'M')+X(p.lon).toFixed(1)+' '+Y(p.lat).toFixed(1)).join('');
+  const w=(l.mode==='tram'?4:l.mode==='hsr'?7:5.5)*k;
+  s+=`<path d="${d}" fill="none" stroke="var(--bg)" stroke-width="${w+4*k}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${l.color}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" data-line="${i}" style="cursor:pointer" opacity="${sel===-1||sel===i?1:.55}"/>`;
+  if(l.mode==='hsr')s+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${8*k} ${8*k}" pointer-events="none"/>`;
+  if(i===sel)s+=`<path class="run" d="${d}" fill="none" stroke="#fff" stroke-width="${1.6*k}" stroke-dasharray="4 20" pointer-events="none" opacity=".9"/>`;
+  l.st.forEach(p=>{s+=`<circle cx="${X(p.lon)}" cy="${Y(p.lat)}" r="${(l.mode==='tram'?3.5:5)*k}" fill="#fff" stroke="${l.color}" stroke-width="${2.4*k}" pointer-events="none"/>`})});
+ $('gProp').innerHTML=s;
+}
+function drawPreview(){
+ if(drawing<0||!hoverPt||!prop.lines[drawing].st.length){$('gPreview').innerHTML='';return}
+ const l=prop.lines[drawing],a=l.st.at(-1),k=Math.max(0.45,vb.w/1000);
+ $('gPreview').innerHTML=`<line x1="${X(a.lon)}" y1="${Y(a.lat)}" x2="${X(hoverPt.lon)}" y2="${Y(hoverPt.lat)}" stroke="${l.color}" stroke-width="${4*k}" stroke-dasharray="${6*k} ${5*k}" opacity=".8"/>`;
+}
+function setVB(){$('map').setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);drawTowns();drawProp();drawPreview()}
+
+// ---------- results ----------
+let R=null;
+function links(){const par={},f=x=>par[x]===undefined||par[x]===x?(par[x]=par[x]??x):(par[x]=f(par[x]));
+ prop.lines.forEach(l=>{for(let i=1;i<l.st.length;i++){const a=f(l.st[i-1].id||'p'+l.st[i-1].lon+l.st[i-1].lat),b=f(l.st[i].id||'p'+l.st[i].lon+l.st[i].lat);par[a]=b}});
+ return (a,b)=>par[a]!==undefined&&par[b]!==undefined&&f(a)===f(b)}
+function renderScore(){
+ const lines=prop.lines.filter(l=>l.st.length>1);R=network(lines,{ski:$('ski').checked});
+ const sc=SCEN[$('scen').value],pct=R.capex/sc.budget,ln=links();
+ const goals=sc.goals.map(g=>{let ok,txt;if(g[0]==='link'){ok=ln(g[1],g[2]);txt=`Connect ${TOWN[g[1]].n} to ${TOWN[g[2]].n}`}else if(g[0]==='riders'){ok=R.total>=g[1];txt=`At least ${fmt(g[1])} riders a day`}else{ok=lines.some(l=>l.mode===g[1]);txt='Build at least one tram line'}return `<li class="${ok?'ok':'no'}">${ok?'✓':'○'} ${txt}</li>`});
+ if(sc.goals.length)goals.push(`<li class="${pct<=1?'ok':'no'}">${pct<=1?'✓':'○'} Stay within ${money(sc.budget)}</li>`);
+ const g=lines.length?grade(R.perTrip):'–';
+ $('scoreSec').innerHTML=`<div class="score"><div class="grade" title="Grade from lifetime cost per trip">${g}</div><div><div class="small">Daily riders</div><div class="big">${fmt(R.total)}</div><div class="small">${lines.length?`Lifetime cost ${R.perTrip<0?'covered by fares':'$'+R.perTrip.toFixed(2)+' per trip'} over 30 years`:'Draw a line to see results'}</div></div></div>
+ <div style="margin-top:14px"><div class="row" style="justify-content:space-between;font-size:14px"><span>Capital cost <b>${money(R.capex)}</b></span><span class="small">budget ${money(sc.budget)}</span></div><div class="meter ${pct>1?'over':''}"><i style="width:${Math.min(100,pct*100)}%"></i></div></div>
+ <div class="kpis"><div>Operating cost<b>${money(R.opex)} / yr</b></div><div>Fare revenue<b>${money(R.revY)} / yr</b></div><div>Farebox recovery<b>${Math.round(R.recovery*100)}%</b></div><div>CO2 avoided<b>${fmt(R.co2)} t / yr</b></div></div>
+ ${goals.length?`<ul class="goals">${goals.join('')}</ul>`:''}`;
+}
+function renderLines(){
+ if(!prop.lines.length){$('lines').innerHTML='<p class="small" style="margin:0">No lines yet. Pick a mode above, then click towns on the map.</p>';return}
+ const live=prop.lines.filter(l=>l.st.length>1);
+ $('lines').innerHTML=prop.lines.map((l,i)=>{const a=analyzeLine(l),li=live.indexOf(l),rid=li>=0?R.lineRiders[li]:0,M=MODES[l.mode];
+  let det='';if(i===sel){det=`<div class="detail">
+   <label for="ln${i}">Line name</label><input type="text" id="ln${i}" data-f="name" data-i="${i}" value="${esc(l.name)}">
+   <div class="row" style="flex-wrap:nowrap"><div style="flex:1"><label for="hw${i}">Train every</label><select id="hw${i}" data-f="hw" data-i="${i}">${[5,8,10,15,20,30,60,120].map(v=>`<option value="${v}" ${v===l.hw?'selected':''}>${v} min</option>`).join('')}</select></div>
+   <div style="flex:1"><label for="hr${i}">Service hours</label><select id="hr${i}" data-f="hours" data-i="${i}">${[12,16,18,20,24].map(v=>`<option value="${v}" ${v===l.hours?'selected':''}>${v} h / day</option>`).join('')}</select></div></div>
+   <table><thead><tr><th>Segment</th><th>km</th><th>min</th><th>grade</th><th>tunnel</th><th>cost</th></tr></thead><tbody>
+   ${a.segs.map((s,j)=>`<tr><td>${esc(l.st[j].name)} to ${esc(l.st[j+1].name)}${s.ex>.4?' <span class="small">(existing corridor)</span>':''}</td><td>${s.len.toFixed(0)}</td><td>${s.time.toFixed(0)}</td><td>${(s.grade*100).toFixed(1)}%</td><td>${s.tunnel?s.tunnel.toFixed(1)+' km':'–'}</td><td>${money(s.cost)}</td></tr>`).join('')}
+   </tbody></table>
+   <p class="small" style="margin:8px 0">Round trip ${Math.round(a.rt)} min, needs ${a.fleet} trains (${money(a.trains)}). Stations ${money(a.stations)}, track and structures ${money(a.civil)}. ${fmt(a.tkm/1000)}k train-km a year.</p>
+   <div class="row"><button data-act="extend" data-i="${i}">Add stations</button><button data-act="undo" data-i="${i}">Remove last station</button><button data-act="del" data-i="${i}">Delete line</button></div></div>`}
+  return `<div class="line ${i===sel?'sel':''}" style="--lc:${l.color}" data-sel="${i}"><div class="top"><span class="row" style="gap:8px;flex-wrap:nowrap"><i class="sw" style="background:${l.color}"></i>${esc(l.name)}</span><span style="white-space:nowrap">${fmt(rid)} / day</span></div>
+  <div class="meta">${M.n} · ${a.len.toFixed(0)} km · ${l.st.length} stations · ${Math.round(a.time)} min end to end · every ${l.hw} min · ${money(a.capex)}</div>${det}</div>`}).join('');
+}
+function renderTrips(){
+ const p=(R?R.pairs:[]).slice().sort((a,b)=>b.T-a.T).slice(0,6);
+ $('trips').innerHTML=p.length?`<table><thead><tr><th>Trip</th><th>per day</th><th>rail</th><th>car</th></tr></thead><tbody>${p.map(x=>`<tr><td>${esc(x.a.name)} to ${esc(x.b.name)}</td><td>${fmt(x.T)}</td><td>${Math.round(x.tRail)} min</td><td>${Math.round(x.tCar)} min</td></tr>`).join('')}</tbody></table><p class="small" style="margin:6px 0 0">Times are door to door, including the average wait for a train.</p>`:'<p class="small" style="margin:0">Trips between stations show here once a line has two stations at least 6 km apart.</p>';
+}
+function renderComments(){
+ const opts=['General'].concat(prop.lines.map(l=>l.name)).concat([...new Set(prop.lines.flatMap(l=>l.st.map(s=>s.name)))]);
+ const cur=$('canchor').value;$('canchor').innerHTML=opts.map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('');
+ $('clist').innerHTML=(prop.comments||[]).map(c=>`<div class="cm"><b>${esc(c.who||'Anonymous')}</b> <span class="at">on ${esc(c.at)}</span><div>${esc(c.text)}</div></div>`).join('')||'<p class="small">No comments yet.</p>';
+}
+function renderModes(){
+ $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button class="mode" data-mode="${k}"><b><i class="sw" style="background:${m.col}"></i>${m.n}</b><small>${k==='hsr'?'Cities, 300 km/h':k==='reg'?'Towns, 130 km/h':'Streets, 50 km/h'}</small></button>`).join('');
+ if(drawing>=0){const l=prop.lines[drawing];$('drawHint').innerHTML=`<div class="hint">Drawing <b>${esc(l.name)}</b>: click towns or anywhere on the map to add stations (${l.st.length} so far). Press Enter or Done to finish, Backspace to undo.<div class="row"><button id="done">Done</button><button id="undoSt">Undo station</button></div></div>`;$('done').onclick=finish;$('undoSt').onclick=()=>{l.st.pop();render()}}else $('drawHint').innerHTML='';
+}
+function render(){renderScore();renderLines();renderTrips();renderComments();renderModes();drawProp();drawPreview();$('map').classList.toggle('drawing',drawing>=0);refreshSaved()}
+function refreshSaved(){const cur=$('samples').value;$('samples').innerHTML='<option value="">Choose…</option><optgroup label="Samples">'+SAMPLES.map((s,i)=>`<option value="s${i}">${esc(s.name)}</option>`).join('')+'</optgroup>'+(store().length?'<optgroup label="Saved in this browser">'+store().map((s,i)=>`<option value="u${i}">${esc(s.name)}</option>`).join('')+'</optgroup>':'');$('samples').value=cur}
+
+// ---------- interaction ----------
+function newLine(mode){finish();const n=prop.lines.filter(l=>l.mode===mode).length;prop.lines.push({name:`${MODES[mode].n} line ${n+1}`,mode,hw:MODES[mode].hw,hours:18,color:PALETTE[mode][n%3],st:[]});sel=drawing=prop.lines.length-1;render()}
+function finish(){if(drawing<0)return;const l=prop.lines[drawing];if(l.st.length<2&&l.st.length>=0&&!l.st.length){prop.lines.splice(drawing,1);sel=Math.min(sel,prop.lines.length-1)}drawing=-1;hoverPt=null;render()}
+function toSvg(e){const s=$('map'),p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse())}
+function snap(pt){const tol=14*vb.w/$('map').clientWidth;let best=null,bd=tol;TOWNS.forEach(t=>{const d=Math.hypot(X(t.lon)-pt.x,Y(t.lat)-pt.y);if(d<bd){bd=d;best=t}});
+ if(best)return T(best.id);for(const l of prop.lines)for(const s of l.st){if(Math.hypot(X(s.lon)-pt.x,Y(s.lat)-pt.y)<tol)return s}
+ const near=TOWNS.slice().sort((a,b)=>Math.hypot(X(a.lon)-pt.x,Y(a.lat)-pt.y)-Math.hypot(X(b.lon)-pt.x,Y(b.lat)-pt.y))[0];
+ const n=prop.lines.reduce((s,l)=>s+l.st.filter(x=>!x.id).length,0)+1;return F(`${near.n} stop ${n}`,+LON(pt.x).toFixed(4),+LAT(pt.y).toFixed(4))}
+let drag=null;
+const svg=$('map');
+svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y,moved:false};svg.setPointerCapture(e.pointerId)});
+svg.addEventListener('pointermove',e=>{
+ if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){const k=vb.w/svg.clientWidth;vb.x=drag.vx-dx*k;vb.y=drag.vy-dy*k;setVB();return}}
+ const pt=toSvg(e),tip=$('tip'),wr=$('wrap').getBoundingClientRect();
+ if(drawing>=0){hoverPt=snap(pt);drawPreview();const l=prop.lines[drawing];
+  if(l.st.length){const s=seg(l.st.at(-1),hoverPt,l.mode);tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>${s.len.toFixed(0)} km, ${s.time.toFixed(0)} min, ${money(s.cost)}${s.tunnel?`<br>${s.tunnel.toFixed(1)} km of tunnel (climb ${Math.round(s.climb)} m)`:''}${s.ex>.4?'<br>Reuses an existing corridor':''}`}else tip.innerHTML=`<b>${esc(hoverPt.name)}</b><br>Click to place the first station`;
+  tip.style.display='block'}
+ else{const t=e.target.dataset&&e.target.dataset.town;if(t){const o=TOWN[t];tip.innerHTML=`<b>${esc(o.n)}</b><br>Population ${fmt(o.pop)}<br>Elevation ${fmt(o.el)} m${o.vis?`<br>Visitors add ${Math.round(o.vis*100)}% to demand`:''}`;tip.style.display='block'}else tip.style.display='none'}
+ tip.style.left=Math.min(e.clientX-wr.left+14,wr.width-250)+'px';tip.style.top=(e.clientY-wr.top+14)+'px';
+});
+svg.addEventListener('pointerleave',()=>{$('tip').style.display='none'});
+svg.addEventListener('pointerup',e=>{const was=drag;drag=null;if(!was||was.moved)return;
+ if(drawing>=0){const p=snap(toSvg(e)),l=prop.lines[drawing];if(l.st.length&&l.st.at(-1).name===p.name)return finish();l.st.push(p);render();return}
+ const li=e.target.dataset&&e.target.dataset.line;if(li!==undefined){sel=+li;render()}});
+svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(toSvg(e),e.deltaY>0?1.15:1/1.15)},{passive:false});
+function zoomAt(p,f){const w=Math.max(120,Math.min(1400,vb.w*f)),k=w/vb.w;vb.x=p.x-(p.x-vb.x)*k;vb.y=p.y-(p.y-vb.y)*k;vb.w=w;vb.h=vb.h*k;setVB()}
+$('zin').onclick=()=>zoomAt({x:vb.x+vb.w/2,y:vb.y+vb.h/2},1/1.4);$('zout').onclick=()=>zoomAt({x:vb.x+vb.w/2,y:vb.y+vb.h/2},1.4);
+$('zfit').onclick=()=>{vb={x:0,y:0,w:1000,h:986};setVB()};
+document.addEventListener('keydown',e=>{if(drawing<0||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='Enter'||e.key==='Escape')finish();if(e.key==='Backspace'){e.preventDefault();prop.lines[drawing].st.pop();render()}});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)newLine(b.dataset.mode)});
+$('lines').addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a){const i=+a.dataset.i;if(a.dataset.act==='del'){prop.lines.splice(i,1);sel=-1;drawing=-1}else if(a.dataset.act==='undo')prop.lines[i].st.pop();else{drawing=sel=i}render();return}
+ if(e.target.closest('.detail'))return;const s=e.target.closest('[data-sel]');if(s){sel=+s.dataset.sel===sel?-1:+s.dataset.sel;render()}});
+$('lines').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const l=prop.lines[+e.target.dataset.i];l[f]=f==='name'?e.target.value.slice(0,60)||l.name:+e.target.value;render()});
+$('scen').innerHTML=Object.entries(SCEN).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
+$('scen').onchange=()=>{prop.scen=$('scen').value;render()};
+$('ski').onchange=render;$('showEx').onchange=drawExisting;
+$('pname').onchange=()=>{prop.name=$('pname').value.slice(0,80)};
+const msg=t=>{$('pmsg').textContent=t};
+$('save').onclick=()=>{prop.name=$('pname').value.slice(0,80)||'Untitled proposal';const a=store().filter(s=>s.name!==prop.name);a.push(clone(prop));msg(putStore(a)?`Saved “${prop.name}” in this browser.`:'This browser blocked saving. Use Copy share code instead.');refreshSaved()};
+$('samples').onchange=()=>{const v=$('samples').value;if(!v)return;const p=v[0]==='s'?SAMPLES[+v.slice(1)]:store()[+v.slice(1)];if(p){load(p);msg(`Opened “${p.name}”.`)}$('samples').value=''};
+$('newp').onclick=()=>{load({name:'My proposal',author:'',scen:$('scen').value,lines:[],comments:[]});msg('Blank proposal started.')};
+const enc=encodeProposal,dec=decodeProposal;
+$('share').onclick=async()=>{const code=enc(prop);try{await navigator.clipboard.writeText(code);msg('Share code copied. Paste it to a friend; they choose Import code.')}catch(e){$('imp').style.display='block';$('impText').value=code;$('impText').select();msg('Copy the code from the box below.')}};
+$('impBtn').onclick=()=>{$('imp').style.display=$('imp').style.display==='none'?'block':'none'};
+$('impGo').onclick=()=>{try{const p=sanitizeProposal(dec($('impText').value));load(p);msg('Imported.');$('imp').style.display='none'}catch(e){msg('That code could not be read.')}};
+$('cadd').onclick=()=>{const t=$('ctext').value.trim();if(!t)return;(prop.comments=prop.comments||[]).push({who:$('cname').value.trim().slice(0,40)||'Anonymous',at:$('canchor').value,text:t.slice(0,1000)});$('ctext').value='';renderComments()};
+drawStatic();drawExisting();load(SAMPLES[0]);setVB();
+}
+</script>
+</body>
+</html>

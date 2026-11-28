@@ -1,0 +1,177 @@
+# 001 Simulation engine
+
+Status: Implemented (prototype)
+Code: [`prototype/src/engine.js`](../../prototype/src/engine.js)
+Tests: [`tests/engine.test.mjs`](../../tests/engine.test.mjs)
+
+## Purpose
+
+The engine turns a proposal (lines, stations, frequencies) into construction cost, operating plan, ridership, revenue and a score. It is pure and deterministic so the same code can run in the browser while drawing and on a server when a proposal is published.
+
+## Scope
+
+In scope: geometry, segment costing, run times, fleet, operating cost, network routing, ridership, revenue, scorecard.
+
+Out of scope for now: phased construction over years, timetable conflicts and track capacity, freight, real terrain and population rasters (see spec 004).
+
+## Parameter status
+
+All numeric parameters below are **placeholders** chosen to give plausible results in the Colorado demo. They are not calibrated against published project costs or ridership studies. Calibration is tracked by SIM-017.
+
+## Requirements
+
+### SIM-001 Distance between two points
+Status: Implemented · Verification: test
+
+The engine SHALL compute the distance in km between two points as a local equirectangular approximation: north-south 111.32 km per degree of latitude, east-west 111.32 × cos(mean latitude) km per degree of longitude. It SHALL work at any latitude between 80°S and 80°N.
+
+Acceptance:
+- One degree of latitude is 111.32 km (±0.01) anywhere.
+- One degree of longitude is about 111.32 km at the equator and about 55.66 km at 60°N.
+
+### SIM-002 Mode parameters
+Status: Implemented · Verification: test
+
+The engine SHALL define three modes with these parameters:
+
+| Parameter | High speed (`hsr`) | Regional (`reg`) | Tram (`tram`) |
+| --- | --- | --- | --- |
+| Top speed, km/h | 300 | 130 | 50 |
+| Maximum grade | 3.5% | 3.0% | 7.0% |
+| New build, $M per km | 60 | 20 | 30 |
+| Upgrade of an existing corridor, $M per km | 30 | 6 | 30 |
+| Station, $M each | 150 | 25 | 3 |
+| Train, $M each | 40 | 12 | 4.5 |
+| Operating cost, $ per train-km | 45 | 25 | 12 |
+| Stop penalty (braking and acceleration), min | 4 | 2.5 | 0.6 |
+| Dwell per station, min | 2 | 1 | 0.4 |
+| Curvature factor (track length / straight distance) | 1.05 | 1.12 | 1.15 |
+| Default headway, min | 30 | 60 | 10 |
+
+### SIM-003 Segment sampling
+Status: Implemented · Verification: test
+
+For each segment between consecutive stations the engine SHALL sample 15 evenly spaced points, including both ends, and derive:
+- terrain index `m`: the mean terrain value (0 to 1) of the samples, and `mmax`, the maximum;
+- existing-corridor share: the fraction of samples within 3 km of an existing non-heritage railway. Tram segments SHALL always have a share of 0;
+- urban share: the fraction of samples where the urban population kernel (SIM-012) exceeds 150,000.
+
+### SIM-004 Climb and grade
+Status: Implemented · Verification: test
+
+Track length SHALL be straight distance × the mode's curvature factor. Climb SHALL be |elevation difference between the two stations| + max(0, `mmax` − 0.35) × 900 m, the second term standing in for crossing a ridge. Grade SHALL be climb / track length.
+
+### SIM-005 Tunnels
+Status: Implemented · Verification: test
+
+When a segment's grade exceeds the mode's maximum grade, tunnel length SHALL be min(0.9 × length, length × (1 − max grade / grade) × 0.7). Otherwise it SHALL be 0.
+
+Acceptance:
+- A flat segment on the plains has no tunnel.
+- A regional segment from Golden to Idaho Springs needs a tunnel.
+
+### SIM-006 Segment construction cost
+Status: Implemented · Verification: test
+
+Segment cost in $M SHALL be:
+
+length × (new cost × (1 − corridor share) + upgrade cost × corridor share) × (1 + 1.4 × `m`) × (1 + 0.6 × urban share) + tunnel length × new cost × 3
+
+Acceptance:
+- Reusing an existing corridor makes a regional segment cheaper than the same segment built new.
+
+### SIM-007 Run time
+Status: Implemented · Verification: test
+
+Effective speed SHALL be top speed × (1 − 0.5 × `m`) for high speed, top speed × (1 − 0.35 × `m`) for regional, and top speed for tram. Segment time in minutes SHALL be length / speed × 60 + stop penalty + dwell.
+
+### SIM-008 Line operating plan and cost
+Status: Implemented · Verification: test
+
+For a line with headway `h` minutes and `H` service hours per day:
+- end-to-end time SHALL be the sum of segment times;
+- round trip SHALL be 2 × end-to-end time + 12 minutes of turnaround;
+- fleet SHALL be ceil(round trip / `h` × 1.1), and 0 for a line with fewer than two stations;
+- annual train-km SHALL be 2 × length × (`H` × 60 / `h`) × 365;
+- annual operating cost SHALL be train-km × the mode's cost per train-km;
+- capital cost SHALL be the sum of segment costs + stations × station cost + fleet × train cost.
+
+### SIM-009 Network routing
+Status: Implemented · Verification: test
+
+Stations SHALL be shared between lines when they are the same town (same `id`) or, for free stops, have the same coordinates rounded to 0.001°. The engine SHALL find the fastest path between every pair of stations, where boarding a line costs half its headway, riding costs the segment times, and changing lines costs an extra 5 minutes.
+
+Acceptance:
+- Two lines that share a station let riders travel between them, and riders on both lines count that trip.
+
+### SIM-010 Car travel time
+Status: Implemented · Verification: test
+
+For each station pair, with straight distance `d` and terrain index `m` sampled at 9 points along the straight line:
+- car distance SHALL be `d` × (1.2 + 0.3 × `m`);
+- car speed SHALL be 100 − 35 × `m` km/h;
+- car time SHALL be car distance / speed × 60 + 10 minutes for parking;
+- when the ski traffic option is on and `m` > 0.15, car time SHALL be multiplied by 1.35.
+
+### SIM-011 Ridership between stations
+Status: Implemented · Verification: test
+
+For each station pair at least 6 km apart that the network connects:
+- rail time SHALL be the routed time (SIM-009) + 8 minutes of access;
+- rail share SHALL be 0.5 / (1 + e^((rail time − car time) / 25));
+- one-way daily trips SHALL be 0.012 × P_a^0.75 × P_b^0.75 / max(d, 5)^1.4 × share, where P is station population (SIM-012);
+- pairs with fewer than 1 one-way trip SHALL be dropped, and pairs under 15 km served only by trams SHALL be skipped (SIM-013 covers them);
+- daily riders for the pair SHALL be twice the one-way trips, and SHALL be added to every line on the path.
+
+Acceptance:
+- Faster rail service never lowers ridership for a pair.
+- A Denver to Boulder regional line every 30 minutes carries between 3,000 and 15,000 riders a day.
+
+### SIM-012 Station population
+Status: Implemented · Verification: test
+
+A station at a town SHALL have population = town population × (1 + the town's visitor multiplier). A free stop SHALL have population = min(urban kernel, 60,000), where the urban kernel at a point is the sum over towns of population × (1 + visitor multiplier) × e^(−distance / r), with r = 1.5 + √population / 160 km.
+
+### SIM-013 Tram local ridership
+Status: Implemented · Verification: test
+
+Each tram line SHALL add local riders of 900 × min(4, urban kernel / 100,000)^0.7 per station, multiplied by √(10 / headway) and by min(1, service hours / 18).
+
+### SIM-014 Fares and revenue
+Status: Implemented · Verification: test
+
+The fare for a station-pair trip SHALL be $2.50 + $0.12 per km of straight distance, × 1.5 if the path uses a high speed line. A tram local trip SHALL be $2.50. Annual figures SHALL use 340 operating days per year.
+
+### SIM-015 Scorecard
+Status: Implemented · Verification: test
+
+The engine SHALL report:
+- capital cost, annual operating cost and annual fare revenue;
+- farebox recovery = revenue / operating cost;
+- CO2 avoided in tonnes per year = car-km avoided × 340 × 0.17 kg / 1000, where 60% of station-pair riders and 40% of tram local riders (4 km each) would otherwise have driven;
+- lifetime cost per trip = (capital cost + 30 × (operating cost − revenue)) / (daily riders × 340 × 30);
+- a grade from lifetime cost per trip: A under $8, B under $15, C under $30, D under $60, otherwise F.
+
+### SIM-016 Determinism
+Status: Implemented · Verification: test
+
+The engine SHALL use no randomness, clock or external state. The same proposal and options SHALL always produce identical results.
+
+### SIM-017 Calibration against real projects
+Status: Draft · Verification: review
+
+Each parameter in SIM-002 and every coefficient in SIM-004 to SIM-015 SHOULD be calibrated against at least two cited sources per world region (for example published cost per km of built lines and observed ridership), with the sources listed in `docs/calibration.md`.
+
+### SIM-018 Regional parameter sets
+Status: Draft · Verification: test
+
+The engine SHOULD accept a regional parameter set (cost index, fares, car speeds, operating days) so the same proposal can be priced for different countries.
+
+## Known limitations
+
+- The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). DATA-006 replaces it with elevation sampled along the alignment.
+
+## Open questions
+
+- Should ridership include induced demand for trips not made today, or only trips shifted from cars?
+- How should seasonal demand (ski season versus summer) be represented: one average day or several?
