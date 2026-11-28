@@ -1,0 +1,188 @@
+// Converts OpenStreetMap features (GeoJSON sequence from `osmium export`) into:
+//   region-<id>.json       the engine's region data (SIM-019): places, railways, stations, terrain ranges
+//   rail.geojsonseq        railway lines with display properties, for tippecanoe (WEB-005)
+//   stations.geojsonseq    stations and stops, for tippecanoe (WEB-006)
+// Rules: specs/004-osm-data-pipeline/spec.md DATA-009 to DATA-012, specs/005-web-app/spec.md WEB-006.
+//
+// Usage: node data/scripts/osm-to-region.mjs <features.geojsonseq> <outdir> --id colorado --name Colorado
+//          --bbox -109.06,36.99,-102.04,41.00 --curated data/curated/colorado.json [--osm-date 2026-11-27T21:00:00Z]
+import { createReadStream, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { join } from 'node:path';
+
+// ---------- DATA-009 railway classification ----------
+
+const SERVICE_TRACK = new Set(['siding', 'yard', 'spur', 'crossover']);
+const URBAN = new Set(['light_rail', 'tram', 'subway', 'monorail']);
+
+/** Returns the engine railway kind for a way's tags, or null if it is not part of the region file. */
+export function classifyRailway(tags) {
+  const r = tags.railway;
+  const heavy = r === 'rail' || r === 'narrow_gauge';
+  if (heavy && SERVICE_TRACK.has(tags.service)) return 'siding';
+  if (tags.usage === 'tourism' || r === 'preserved') return 'heritage';
+  if (heavy) return tags.usage === 'main' ? 'main' : 'branch';
+  if (URBAN.has(r)) return 'urban';
+  if (r === 'disused' || r === 'abandoned') return r;
+  return null;
+}
+
+// ---------- DATA-010 population ----------
+
+export const POPULATION_PLACEHOLDER = { city: 50000, town: 5000, village: 500 };
+
+/** Parses an OSM population tag ("12,345", "12 345", "12345") into a whole number, or null. */
+export function parsePopulation(v) {
+  if (v == null) return null;
+  const s = String(v).trim().replace(/[\s,  ]/g, '');
+  if (!/^\d+$/.test(s)) return null;
+  const n = parseInt(s, 10);
+  return n > 0 ? n : null;
+}
+
+// ---------- DATA-011 elevation ----------
+
+/** Parses an OSM ele tag into metres: "2925", "2925 m", "2925.5m", "9600 ft", "9600'". Returns null if unreadable. */
+export function parseEle(v) {
+  if (v == null) return null;
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*(m|ft|feet|')?\s*$/i.exec(String(v).replace(',', '.'));
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  return m[2] && m[2].toLowerCase() !== 'm' ? n * 0.3048 : n;
+}
+
+const KY = 111.32;
+const kmBetween = (a, b) => Math.hypot((a.lon - b.lon) * KY * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), (a.lat - b.lat) * KY);
+
+/** Fills missing elevations from the 8 nearest places that have one, weighted by inverse distance squared. */
+export function fillElevations(places) {
+  const known = places.filter((p) => p.el != null);
+  for (const p of places) {
+    if (p.el != null || !known.length) continue;
+    const near = known.map((q) => [kmBetween(p, q) + 0.5, q.el]).sort((a, b) => a[0] - b[0]).slice(0, 8);
+    let w = 0, s = 0;
+    for (const [d, el] of near) { const k = 1 / (d * d); w += k; s += k * el; }
+    p.el = Math.round(s / w);
+    p.eleEst = true;
+  }
+  return places;
+}
+
+// ---------- DATA-012 simplification ----------
+
+/** Douglas-Peucker simplification of [lon, lat] points with a tolerance in metres. Keeps both ends. */
+export function simplify(points, toleranceM = 50) {
+  if (points.length < 3) return points.slice();
+  const lat0 = points[0][1] * Math.PI / 180, kx = KY * 1000 * Math.cos(lat0), ky = KY * 1000;
+  const xy = points.map(([lon, lat]) => [lon * kx, lat * ky]);
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop();
+    const [ax, ay] = xy[i], [bx, by] = xy[j], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+    let best = -1, bestD = toleranceM;
+    for (let k = i + 1; k < j; k++) {
+      const [px, py] = xy[k];
+      const d = L ? Math.abs(dy * px - dx * py + bx * ay - by * ax) / L : Math.hypot(px - ax, py - ay);
+      if (d > bestD) { bestD = d; best = k; }
+    }
+    if (best > 0) { keep[best] = 1; stack.push([i, best], [best, j]); }
+  }
+  return points.filter((_, k) => keep[k]);
+}
+
+const r5 = (n) => Math.round(n * 1e5) / 1e5;
+
+// ---------- conversion ----------
+
+const STATION_RAILWAY = new Set(['station', 'halt', 'tram_stop']);
+const PLACE_KINDS = new Set(['city', 'town', 'village']);
+const RAIL_PROPS = ['railway', 'usage', 'service', 'name', 'operator', 'gauge', 'electrified', 'maxspeed', 'ref'];
+
+function pointOf(geom) {
+  if (!geom) return null;
+  if (geom.type === 'Point') return geom.coordinates;
+  const ring = geom.type === 'Polygon' ? geom.coordinates[0] : geom.type === 'MultiPolygon' ? geom.coordinates[0][0] : null;
+  if (!ring || !ring.length) return null;
+  const n = ring.length;
+  return [ring.reduce((s, c) => s + c[0], 0) / n, ring.reduce((s, c) => s + c[1], 0) / n];
+}
+const inBox = (c, b) => c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3];
+
+/** Converts features into region data and tile features. Pure apart from its inputs. */
+export function convert(features, { id, name, bbox, curated = {}, osmDate = null }) {
+  const places = [], railways = [], stations = [], railTiles = [], stationTiles = [];
+  const visitors = curated.visitors || {};
+  for (const f of features) {
+    const t = f.properties || {}, g = f.geometry;
+    const osmId = t['@id'] != null ? `${t['@type'] || 'node'}/${t['@id']}` : undefined;
+    if (PLACE_KINDS.has(t.place) && t.name) {
+      const c = pointOf(g);
+      if (!c || !inBox(c, bbox)) continue;
+      const pop = parsePopulation(t.population);
+      places.push({
+        id: osmId || `place/${places.length}`, n: t.name, lon: r5(c[0]), lat: r5(c[1]),
+        pop: pop ?? POPULATION_PLACEHOLDER[t.place], el: parseEle(t.ele), vis: visitors[t.name] ?? 0,
+        kind: t.place, ...(pop == null ? { est: true } : {}),
+      });
+    } else if (STATION_RAILWAY.has(t.railway) || t.public_transport === 'station') {
+      const c = pointOf(g);
+      if (!c || !inBox(c, bbox)) continue;
+      const s = { id: osmId, name: t.name || '', lon: r5(c[0]), lat: r5(c[1]), type: t.railway || 'station' };
+      if (t.name) stations.push(s);
+      stationTiles.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { name: t.name || '', railway: s.type, id: osmId } });
+    } else if (t.railway && g && (g.type === 'LineString' || g.type === 'MultiLineString')) {
+      const kind = classifyRailway(t);
+      const props = { kind: kind || t.railway };
+      for (const k of RAIL_PROPS) if (t[k] != null) props[k] = t[k];
+      railTiles.push({ type: 'Feature', geometry: g, properties: props });
+      if (!kind || kind === 'siding') continue;
+      const lines = g.type === 'LineString' ? [g.coordinates] : g.coordinates;
+      for (const line of lines) {
+        if (!line.some((c) => inBox(c, bbox))) continue;
+        const p = simplify(line, 50).map(([x, y]) => [r5(x), r5(y)]);
+        if (p.length >= 2) railways.push({ n: t.name || '', k: kind, p });
+      }
+    }
+  }
+  fillElevations(places);
+  places.sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
+  const region = { id, name, bbox, osmDate, source: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0', ranges: curated.ranges || [], places, railways, stations };
+  return { region, railTiles, stationTiles };
+}
+
+// ---------- CLI ----------
+
+async function* readSeq(path) {
+  const rl = createInterface({ input: createReadStream(path, 'utf8'), crlfDelay: Infinity });
+  for await (const raw of rl) {
+    const line = raw.replace(/^\x1e/, '').trim();
+    if (line) yield JSON.parse(line);
+  }
+}
+
+async function main(argv) {
+  const [input, outdir, ...rest] = argv;
+  const opt = {};
+  for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^--/, '')] = rest[i + 1];
+  if (!input || !outdir || !opt.id || !opt.bbox) {
+    console.error('Usage: osm-to-region.mjs <features.geojsonseq> <outdir> --id <id> --name <name> --bbox w,s,e,n [--curated file] [--osm-date iso]');
+    process.exit(2);
+  }
+  const features = [];
+  for await (const f of readSeq(input)) features.push(f);
+  const curated = opt.curated ? JSON.parse(readFileSync(opt.curated, 'utf8')) : {};
+  const { region, railTiles, stationTiles } = convert(features, {
+    id: opt.id, name: opt.name || opt.id, bbox: opt.bbox.split(',').map(Number), curated, osmDate: opt['osm-date'] || null,
+  });
+  mkdirSync(outdir, { recursive: true });
+  writeFileSync(join(outdir, `region-${opt.id}.json`), JSON.stringify(region));
+  writeFileSync(join(outdir, 'rail.geojsonseq'), railTiles.map((f) => JSON.stringify(f)).join('\n') + '\n');
+  writeFileSync(join(outdir, 'stations.geojsonseq'), stationTiles.map((f) => JSON.stringify(f)).join('\n') + '\n');
+  const est = region.places.filter((p) => p.est).length, eleEst = region.places.filter((p) => p.eleEst).length;
+  console.log(`${region.places.length} places (${est} with placeholder population, ${eleEst} with estimated elevation), ` +
+    `${region.railways.length} railway lines, ${region.stations.length} named stations, ${railTiles.length} railway features for tiles`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) await main(process.argv.slice(2));

@@ -42,6 +42,23 @@ export const MODES: Record<ModeId, Mode> = {
   tram: { n: 'Tram', vmax: 50, grade: 0.07, newC: 30, upgC: 30, st: 3, train: 4.5, tkm: 12, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#178a5c', hw: 10 },
 };
 
+// ---------- SIM-019 Terrain from mountain ranges ----------
+
+/** A mountain range as a Gaussian bump: centre lon, lat, spread in degrees (x, y), height 0..1, label. */
+export type TerrainRange = [number, number, number, number, number, string];
+
+/** SIM-019: terrain index from a list of ranges, as a stand-in until real elevation data (DATA-006). */
+export function rangesTerrain(ranges: TerrainRange[]): (lon: number, lat: number) => number {
+  return (lon, lat) => {
+    let s = 0;
+    for (const [x, y, sx, sy, h] of ranges) {
+      const a = (lon - x) / sx, b = (lat - y) / sy;
+      s += h * Math.exp(-(a * a + b * b) / 2);
+    }
+    return Math.min(1, s);
+  };
+}
+
 // ---------- SIM-001 Distance ----------
 
 const KY = 111.32;

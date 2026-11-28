@@ -1,6 +1,6 @@
 // Colorado demo region. Hand-entered approximations, not OpenStreetMap data (see docs/data-sources.md).
 // Populations, elevations (m) and visitor multipliers are placeholders.
-import type { Place, Railway, Region } from '../index.ts';
+import { rangesTerrain, type Place, type Railway, type Region, type TerrainRange } from '../index.ts';
 
 const PLACES: Place[] = ([
   ['den', 'Denver', -104.99, 39.74, 715000, 1609, 0.3], ['dia', 'Denver Airport', -104.67, 39.86, 60000, 1650, 0],
@@ -24,22 +24,15 @@ const PLACES: Place[] = ([
   ['est', 'Estes Park', -105.52, 40.38, 5900, 2290, 3],
 ] as const).map(([id, n, lon, lat, pop, el, vis]) => ({ id, n, lon, lat, pop, el, vis }));
 
-/** Mountain ranges as Gaussian bumps: lon, lat, spread in degrees (x, y), height 0..1, label. */
-export const RANGES: [number, number, number, number, number, string][] = [
+/** Mountain ranges as Gaussian bumps: lon, lat, spread in degrees (x, y), height 0..1, label. Placeholders. */
+export const RANGES: TerrainRange[] = [
   [-105.66, 39.95, 0.17, 0.62, 1, 'Front Range'], [-105.62, 39.45, 0.2, 0.3, 0.8, ''], [-106.2, 39.95, 0.13, 0.35, 0.8, 'Gore Range'],
   [-106.12, 39.33, 0.11, 0.32, 1, 'Tenmile and Mosquito'], [-106.42, 38.95, 0.12, 0.5, 1, 'Sawatch Range'], [-107.0, 39.1, 0.18, 0.25, 0.95, 'Elk Mountains'],
   [-107.25, 39.95, 0.28, 0.2, 0.6, 'Flat Tops'], [-105.05, 38.82, 0.1, 0.11, 0.9, 'Pikes Peak'], [-106.6, 40.55, 0.1, 0.35, 0.6, 'Park Range'],
   [-105.75, 40.4, 0.2, 0.18, 0.8, ''], [-105.3, 38.1, 0.1, 0.18, 0.6, 'Wet Mountains'],
 ];
 
-function terrain(lon: number, lat: number): number {
-  let s = 0;
-  for (const [x, y, sx, sy, h] of RANGES) {
-    const a = (lon - x) / sx, b = (lat - y) / sy;
-    s += h * Math.exp(-(a * a + b * b) / 2);
-  }
-  return Math.min(1, s);
-}
+const terrain = rangesTerrain(RANGES);
 
 const byId = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 const P = (id: string): [number, number] => [byId[id].lon, byId[id].lat];

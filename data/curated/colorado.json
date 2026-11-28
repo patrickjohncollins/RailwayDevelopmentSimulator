@@ -1,0 +1,125 @@
+{
+ "region": "colorado",
+ "note": "Hand-curated inputs that OpenStreetMap does not provide. Visitor multipliers and terrain ranges are placeholders (see specs/001 SIM-012 and DATA-006).",
+ "visitors": {
+  "Denver": 0.3,
+  "Golden": 0.3,
+  "Boulder": 0.3,
+  "Fort Collins": 0.1,
+  "Colorado Springs": 0.2,
+  "Woodland Park": 0.5,
+  "Cañon City": 0.5,
+  "Idaho Springs": 2,
+  "Georgetown": 1.5,
+  "Silverthorne": 2,
+  "Keystone": 4,
+  "Frisco": 2,
+  "Breckenridge": 4,
+  "Copper Mountain": 6,
+  "Vail": 4,
+  "Avon": 2.5,
+  "Eagle": 0.5,
+  "Glenwood Springs": 2,
+  "Rifle": 0.2,
+  "Aspen": 4,
+  "Leadville": 1,
+  "Fairplay": 1,
+  "Buena Vista": 1.5,
+  "Salida": 1.5,
+  "Winter Park": 4,
+  "Granby": 1.5,
+  "Kremmling": 0.5,
+  "Steamboat Springs": 2.5,
+  "Estes Park": 3
+ },
+ "ranges": [
+  [
+   -105.66,
+   39.95,
+   0.17,
+   0.62,
+   1,
+   "Front Range"
+  ],
+  [
+   -105.62,
+   39.45,
+   0.2,
+   0.3,
+   0.8,
+   ""
+  ],
+  [
+   -106.2,
+   39.95,
+   0.13,
+   0.35,
+   0.8,
+   "Gore Range"
+  ],
+  [
+   -106.12,
+   39.33,
+   0.11,
+   0.32,
+   1,
+   "Tenmile and Mosquito"
+  ],
+  [
+   -106.42,
+   38.95,
+   0.12,
+   0.5,
+   1,
+   "Sawatch Range"
+  ],
+  [
+   -107,
+   39.1,
+   0.18,
+   0.25,
+   0.95,
+   "Elk Mountains"
+  ],
+  [
+   -107.25,
+   39.95,
+   0.28,
+   0.2,
+   0.6,
+   "Flat Tops"
+  ],
+  [
+   -105.05,
+   38.82,
+   0.1,
+   0.11,
+   0.9,
+   "Pikes Peak"
+  ],
+  [
+   -106.6,
+   40.55,
+   0.1,
+   0.35,
+   0.6,
+   "Park Range"
+  ],
+  [
+   -105.75,
+   40.4,
+   0.2,
+   0.18,
+   0.8,
+   ""
+  ],
+  [
+   -105.3,
+   38.1,
+   0.1,
+   0.18,
+   0.6,
+   "Wet Mountains"
+  ]
+ ]
+}
