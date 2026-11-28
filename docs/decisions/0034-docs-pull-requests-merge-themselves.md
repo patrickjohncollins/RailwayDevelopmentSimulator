@@ -6,7 +6,7 @@ phase: hosting
 source: chat
 requirements: DEC-007
 specs: 010
-prs: 
+prs: 42
 ---
 
 # 0034 Docs pull requests merge themselves
