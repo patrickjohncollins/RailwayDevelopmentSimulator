@@ -66,12 +66,12 @@ Why the simulator is the way it is: one record per decision, with the options we
 | --- | --- | --- | --- |
 | 0022 | [Cloudflare Pages and R2](0022-cloudflare-pages-and-r2.md) ¹ | Cloudflare Pages with region data in R2, on the free tier | Stay on GitHub Pages (rejected); Supabase for proposals and accounts (deferred); Serve from pjcollins.org (rejected); A new domain of its own (deferred) |
 | 0023 | [Fix the flaky speed test](0023-fix-the-flaky-speed-test.md) | Take the median of several runs and loosen the CI limit | Delete the test (rejected) |
+| 0025 | [Fix two licence issues](0025-fix-two-licence-issues.md) | Keep only OSM ids in the services file and join names and positions from the region file in the app | Publish the services file under ODbL as well, because RTD's agreement grants use, reproduction and redistribution but no right to modify or relicense (rejected); Get written Amtrak terms or switch the Amtrak feed off. Patrick said on 28 November 2026 not to worry about Amtrak for now, so its feed stays published, labelled with its own terms (deferred) |
 
 ## Proposed next
 
 | No. | Proposal | Size | Open questions |
 | --- | --- | --- | --- |
-| 0025 | [Fix two licence issues](0025-fix-two-licence-issues.md) | small | Get written Amtrak terms or switch the feed off |
 | 0026 | [Validate and explain the model](0026-validate-and-explain-the-model.md) | medium | – |
 | 0027 | [Proposal format v2](0027-proposal-format-v2.md) | medium | Adopt v2 before proposals are stored anywhere |
 | 0028 | [Spec and test sweep](0028-spec-and-test-sweep.md) | small | Freeze the prototype, or keep it alongside the app |
