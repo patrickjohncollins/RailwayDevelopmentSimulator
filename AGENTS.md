@@ -12,6 +12,7 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 6. **Keep the constitution.** If a change conflicts with `specs/000-constitution.md`, stop and raise it instead of working around it.
 7. **Erasable TypeScript only.** Engine code must run under Node's type stripping: no enums, namespaces or parameter properties (`erasableSyntaxOnly` enforces this).
 8. **Label placeholders.** Any number not calibrated against a cited source is a placeholder and must be described as one.
+9. **Log decisions.** A change that chooses between real options (a technology, a model approach, a data source, a licence, hosting, a workflow) adds a record to `docs/decisions/` in the same pull request, or updates an existing one, then runs `npm run decisions` (DEC-006). Mark a reversed decision `Superseded`; never delete or renumber a record.
 
 ## Commands
 
@@ -24,7 +25,8 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 | `npm run data` | Downloads the latest published Colorado data release into `apps/web/public/data` |
 | `npm run dev` | Runs the web app with Vite at http://localhost:5173 (needs `npm run data` first) |
 | `npm run build:web` | Builds the web app into `apps/web/dist` |
-| `npm run check` | Type-checks, verifies the built prototype is up to date, builds the web app, then runs the tests (what CI runs) |
+| `npm run decisions` | Regenerates the decision log index and map in `docs/decisions/` from its records |
+| `npm run check` | Type-checks, verifies the built prototype and decision map are up to date, builds the web app, then runs the tests (what CI runs) |
 
 ## Layout
 
@@ -37,5 +39,5 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 | `prototype/index.html` | Built single-file prototype. Do not edit by hand |
 | `tests/` | `node:test` tests, named by requirement ID; `fixtures/prototype-golden.json` holds results from the original JavaScript engine |
 | `data/` | OpenStreetMap converter, curated region inputs, and how the data build runs (GitHub Actions) |
-| `docs/` | Design background and data sources |
+| `docs/` | Design background and data sources; `docs/decisions/` holds the decision log (spec 010) and its generated map |
 | `knowledge/` | Knowledge base articles shown in the app (spec 009): cited Markdown, CC BY-SA 4.0, guide in `knowledge/README.md` |
