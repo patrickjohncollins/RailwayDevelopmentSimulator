@@ -15,6 +15,7 @@ import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
 import { spikeFeatures, SPIKE_PITCH } from './lib/spikes.ts';
+import { STATUS_LABEL, type Project, type ServiceFeed, type ServiceLine } from './lib/services.ts';
 
 let protocolAdded = false;
 maplibregl.setWorkerUrl(workerUrl);
@@ -31,6 +32,13 @@ interface Props {
   /** WEB-018: the region has terrain tiles, and whether the 3D view is on. */
   hasTerrain: boolean;
   terrain3d: boolean;
+  /** SVC-010: today's services to draw (empty when switched off). */
+  existing: ServiceLine[];
+  feeds: ServiceFeed[];
+  /** SVC-014, SVC-016: planned and under-construction lines, shown when `planned` is on. */
+  projects: Project[];
+  planned: boolean;
+  onAdoptProject(i: number): void;
   onAddStation(s: Station): void;
   onFinish(): void;
   onSelect(i: number): void;
@@ -78,6 +86,7 @@ export function MapView(props: Props) {
       });
       drawProposal();
       showSpikes();
+      drawServices();
     });
     map.on('zoomend', () => { if (live.current.spikes) buildSpikes(); }); // WEB-017
 
@@ -135,7 +144,7 @@ export function MapView(props: Props) {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: s.name, lines } });
         return;
       }
-      const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations'];
+      const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations', 'project-lines', 'existing-lines'];
       const f = map.queryRenderedFeatures(e.point, { layers })[0];
       map.getCanvas().style.cursor = f ? 'pointer' : '';
       if (f?.layer.id === 'proposal-bends') {
@@ -184,7 +193,7 @@ export function MapView(props: Props) {
         else P.onAddStation(s);
         return;
       }
-      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', ...RAIL_LAYERS] });
+      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'project-lines', 'project-stations', 'existing-lines', 'existing-stations', 'rail-construction', 'rail-proposed', ...RAIL_LAYERS] });
       const f = hits[0];
       if (!f || f.layer.id === 'proposal-bends') return;
       if (f.layer.id === 'proposal-lines' || f.layer.id === 'proposal-tunnels') {
@@ -198,10 +207,32 @@ export function MapView(props: Props) {
         return;
       }
       if (f.layer.id === 'proposal-stations') { P.onSelect(f.properties.li as number); return; }
-      const d = lineDetails(f), box = document.createElement('div'), h = document.createElement('strong');
+      // SVC-010, SVC-016: details of today's services and planned projects; text only (SHR-004).
+      let d = lineDetails(f), link: string | null = null, adopt: number | null = null;
+      if (f.layer.id.startsWith('existing')) {
+        const L = P.existing[f.properties.xi as number], feed = P.feeds.find((x) => x.id === L?.feed);
+        if (L) d = { title: L.name, lines: [`${L.agency} · today's service`, `${L.base!.hw >= 240 && L.trips <= 1 ? 'One train a day' : `Every ${L.base!.hw} min`} for ${L.base!.hours} h a day (${L.trips} trips)`, feed?.label ?? ''] };
+        link = feed?.terms ?? null;
+      } else if (f.layer.id.startsWith('project')) {
+        const pi = f.properties.pi as number, pr = P.projects[pi];
+        if (pr) {
+          d = { title: pr.name, lines: [`${STATUS_LABEL[pr.status]}${pr.opens ? `, expected ${pr.opens}` : ''}`, pr.st.map((s) => s.name).join(', '), ...(pr.note ? [pr.note] : []), ...(pr.placeholder ? ['Headway is a placeholder'] : [])] };
+          link = pr.source || null; adopt = pi;
+        }
+      } else if (f.layer.id === 'rail-construction' || f.layer.id === 'rail-proposed') {
+        d = { ...d, lines: [f.layer.id === 'rail-construction' ? 'Under construction (OpenStreetMap)' : 'Proposed (OpenStreetMap)', ...d.lines.filter((x) => !x.startsWith('Type'))] };
+      }
+      const box = document.createElement('div'), h = document.createElement('strong');
       h.textContent = d.title; box.append(h);
-      for (const l of d.lines) { const p = document.createElement('div'); p.textContent = l; box.append(p); }
-      new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+      for (const l of d.lines) { if (!l) continue; const p = document.createElement('div'); p.textContent = l; box.append(p); }
+      if (link && /^https:\/\//.test(link)) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = adopt !== null ? 'Source' : 'Data terms'; box.append(a); }
+      let popup: maplibregl.Popup | null = null;
+      if (adopt !== null) {
+        const b = document.createElement('button'), pi = adopt; b.textContent = 'Add to my proposal'; b.className = 'popbtn';
+        b.addEventListener('click', () => { live.current.onAdoptProject(pi); popup?.remove(); });
+        box.append(b);
+      }
+      popup = new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
     });
     map.on('mouseout', () => live.current.onHover(null));
     return () => map.remove();
@@ -247,6 +278,29 @@ export function MapView(props: Props) {
     map.getCanvas().style.cursor = live.current.drawing >= 0 ? 'crosshair' : '';
   }
   useEffect(drawProposal, [props.proposal, props.sel, props.drawing, props.region]);
+
+  // SVC-010, SVC-014, SVC-016: today's services and planned lines.
+  function drawServices() {
+    const map = mapRef.current;
+    if (!map || !ready.current) return;
+    const { existing, projects, planned } = live.current;
+    const ex: Feature[] = [];
+    existing.forEach((l, xi) => {
+      const color = l.color || MODES[l.mode].col;
+      ex.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(l.st) }, properties: { xi, color } });
+      l.st.forEach((s) => ex.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { xi, color } }));
+    });
+    (map.getSource('existing') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: ex });
+    const pf: Feature[] = [];
+    if (planned) projects.forEach((p, pi) => {
+      const color = MODES[p.mode].col;
+      pf.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(p.st) }, properties: { pi, color, status: p.status } });
+      p.st.forEach((s) => pf.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { pi, color } }));
+    });
+    (map.getSource('projects') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: pf });
+    for (const id of ['rail-construction', 'rail-proposed']) map.setLayoutProperty(id, 'visibility', planned ? 'visible' : 'none');
+  }
+  useEffect(drawServices, [props.existing, props.projects, props.planned]);
 
   // WEB-017: columns are rebuilt at the current zoom so they keep their screen size.
   function buildSpikes() {

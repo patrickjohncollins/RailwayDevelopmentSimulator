@@ -8,6 +8,7 @@ const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" r
 export const RAIL_COLORS = {
   main: '#13242e', branch: '#4d5d66', light_rail: '#7a3fa0', tram: '#b0306a', subway: '#2a59a8',
   disused: '#a8551b', abandoned: '#a8551b', heritage: '#6b4a2b', other: '#8a8f93',
+  construction: '#d97706', proposed: '#0e7490', // SVC-014
 };
 
 export const SPIKE_COLORS = { counted: '#c2410c', est: '#9aa0a6' };
@@ -22,7 +23,10 @@ function railLayers(): LayerSpecification[] {
     ({ id, type: 'line', source: 'rail', 'source-layer': 'rail', minzoom, filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint } as LayerSpecification);
   return [
     line('rail-abandoned', kind('abandoned'), { 'line-color': RAIL_COLORS.abandoned, 'line-width': width(0.8, 1.6), 'line-opacity': 0.55, 'line-dasharray': [0.5, 2.5] }, 9),
-    line('rail-other', ['all', ['!', tunnel], ['!', ['in', ['get', 'kind'], ['literal', ['main', 'branch', 'siding', 'urban', 'disused', 'abandoned', 'heritage']]]]], { 'line-color': RAIL_COLORS.other, 'line-width': width(0.8, 2), 'line-dasharray': [3, 2] }, 10),
+    // SVC-014: lines being built and lines proposed in OSM, from zoom 6, each in its own style.
+    line('rail-proposed', kind('proposed'), { 'line-color': RAIL_COLORS.proposed, 'line-width': width(1.2, 3), 'line-dasharray': [0.6, 1.6] }),
+    line('rail-construction', kind('construction'), { 'line-color': RAIL_COLORS.construction, 'line-width': width(1.6, 4), 'line-dasharray': [2, 1] }),
+    line('rail-other', ['all', ['!', tunnel], ['!', ['in', ['get', 'kind'], ['literal', ['main', 'branch', 'siding', 'urban', 'disused', 'abandoned', 'heritage', 'construction', 'proposed']]]]], { 'line-color': RAIL_COLORS.other, 'line-width': width(0.8, 2), 'line-dasharray': [3, 2] }, 10),
     line('rail-siding', kind('siding'), { 'line-color': RAIL_COLORS.branch, 'line-width': width(0.5, 1.2), 'line-opacity': 0.7 }, 12),
     line('rail-disused', kind('disused'), { 'line-color': RAIL_COLORS.disused, 'line-width': width(1, 2.5), 'line-dasharray': [3, 2] }),
     line('rail-heritage', kind('heritage'), { 'line-color': RAIL_COLORS.heritage, 'line-width': width(1, 2.5), 'line-dasharray': [1, 1.5] }),
@@ -74,12 +78,21 @@ export function buildStyle(): StyleSpecification {
       rail: { type: 'vector', url: 'pmtiles://' + asset('data/rail.pmtiles'), attribution: OSM_ATTRIBUTION },
       towns: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       spikes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      existing: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // SVC-010
+      projects: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // SVC-016
       proposal: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       preview: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
       ...base,
       ...railLayers(),
+      // SVC-016: curated projects, dashed in their mode colour over a casing coloured by status.
+      { id: 'project-casing', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'status'], 'construction', RAIL_COLORS.construction, 'funded', '#ffffff', '#e8eef0'], 'line-width': 7, 'line-opacity': 0.9 } },
+      { id: 'project-lines', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-dasharray': [2, 1.2] } },
+      { id: 'project-stations', type: 'circle', source: 'projects', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
+      // SVC-010: today's services, beneath the user's lines and thinner than them.
+      { id: 'existing-lines', type: 'line', source: 'existing', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 4], 'line-opacity': 0.85 } },
+      { id: 'existing-stations', type: 'circle', source: 'existing', filter: ['==', ['geometry-type'], 'Point'], minzoom: 8, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
       { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], 20, 2.5, 850, 10], 'circle-color': '#ffffff', 'circle-stroke-color': '#13242e', 'circle-stroke-width': 1.2, 'circle-opacity': 0.9 } },
       { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': '#13242e', 'text-halo-color': '#fbfbf2', 'text-halo-width': 1.8 } },
       // WEB-017: heights from the ground (base 0), so columns stand on terrain if it is added later.
