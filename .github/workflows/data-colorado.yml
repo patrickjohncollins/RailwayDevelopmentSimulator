@@ -29,6 +29,8 @@ env:
   CENSUS_STATES: 'Colorado:co'
   # CAL-008: FHWA TMAS continuous counts for seasonal profiles: the state's FIPS code and the year. Leave empty outside the US.
   TMAS_STATE: '08'
+  # Each monthly zip holds one volume file per state, named by its postal code, such as 'CO_Jan_2025 (TMAS).VOL'.
+  TMAS_STATE_CODE: 'CO'
   TMAS_YEAR: '2025'
 
 jobs:
@@ -96,18 +98,28 @@ jobs:
           set -o pipefail
           mkdir -p build/tmas
           : > build/tmas/counts.ndjson
+          MONTHS=""
           # FHWA's site refuses downloads from GitHub's servers (HTTP 403), so the twelve monthly
           # files are downloaded by hand and attached to the release tmas-$TMAS_YEAR in this repository.
           gh release download "tmas-$TMAS_YEAR" --pattern '*_ccs_data.zip' --dir build/tmas
           for MON in jan feb mar apr may jun jul aug sep oct nov dec; do
             ZIP="build/tmas/${MON}_${TMAS_YEAR}_ccs_data.zip"
-            if [ ! -f "$ZIP" ]; then echo "Release tmas-$TMAS_YEAR has no $(basename "$ZIP")"; exit 1; fi
-            VOL=$(unzip -Z1 "$ZIP" | grep -i 'vol' || true)
-            if [ -z "$VOL" ]; then echo "No volume file in $MON zip:"; unzip -Z1 "$ZIP"; exit 1; fi
+            # A missing or unreadable month is skipped with a warning; the fit's minimum days per day type still apply (CAL-008).
+            if [ ! -f "$ZIP" ]; then echo "::warning::Release tmas-$TMAS_YEAR has no $(basename "$ZIP"); skipping $MON"; continue; fi
+            # FHWA's own copy of a month can be cut short (October 2025 is); the files before the cut can still be recovered.
+            if ! unzip -tq "$ZIP" > /dev/null 2>&1; then
+              echo "::warning::$(basename "$ZIP") is damaged; recovering what it holds"
+              yes | zip -FF "$ZIP" --out build/tmas/fixed.zip > /dev/null 2>&1 || true
+              if [ -f build/tmas/fixed.zip ]; then mv build/tmas/fixed.zip "$ZIP"; fi
+            fi
+            VOL=$(unzip -Z1 "$ZIP" 2>/dev/null | grep -i "^${TMAS_STATE_CODE}_.*\.vol$" || true)
+            if [ -z "$VOL" ]; then echo "::warning::No readable $TMAS_STATE_CODE volume file in $(basename "$ZIP"); skipping $MON"; rm -f "$ZIP"; continue; fi
             echo "$MON: $VOL"
-            unzip -p "$ZIP" $VOL | tr -d '\r' | node data/scripts/fit-profiles.mjs extract --state "$TMAS_STATE" >> build/tmas/counts.ndjson
+            unzip -p "$ZIP" "$VOL" | tr -d '\r' | node data/scripts/fit-profiles.mjs extract --state "$TMAS_STATE" >> build/tmas/counts.ndjson
             rm "$ZIP"
+            MONTHS="$MONTHS $MON"
           done
+          echo "Months used:$MONTHS" | tee -a "$GITHUB_STEP_SUMMARY"
           node data/scripts/fit-profiles.mjs fit build/tmas/counts.ndjson --year "$TMAS_YEAR" --state "$TMAS_STATE" -o build/profiles.json | tee -a "$GITHUB_STEP_SUMMARY"
           echo "PROFILES_ARG=--profiles build/profiles.json" >> "$GITHUB_ENV"
 
