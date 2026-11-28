@@ -1,0 +1,104 @@
+# 008 Construction and operations interface
+
+Status: Draft
+Owner: Patrick
+Related: constitution principles 2, 4, 5, 6 and 9; specs 001 (SIM-003 to SIM-008, SIM-012), 002 (MAP-003 to MAP-008, MAP-012), 003 (SHR-001, SHR-002), 005 (WEB-012, WEB-014, WEB-016), 007 (CAL-004)
+
+## Purpose
+
+Building a line should feel like a game: pick a tool, see what the next click costs and whether it works before committing, then click anything on the map to learn about it. This spec borrows interaction patterns from the train game OpenTTD (construction tool bar, cost preview, errors at the cursor, station and vehicle windows, catchment highlight, orders and timetables) and adapts them to a planning tool on a real map.
+
+Background: the "What to borrow from OpenTTD's interface" note (28 Nov 2026).
+
+## Scope
+
+In scope:
+- a tool bar on the map with keyboard shortcuts;
+- previews and warnings at the cursor while drawing;
+- station and line cards opened from the map;
+- a catchment preview while placing a station;
+- a service window per line for its operating plan.
+
+Out of scope:
+- OpenTTD's art, graphics, sounds, window style or any other part of its look; only interaction ideas are borrowed;
+- track-level signalling and freight;
+- a running clock that changes results (results stay steady-state, SIM-016).
+
+## Parameter status
+
+The 600 px breakpoint, the 250 ms hover delay and the catchment radii are **placeholders** until checked with users or cited sources.
+
+## Requirements
+
+### UI-001 Map tool bar
+Status: Draft · Verification: manual
+
+The web app SHALL show a tool bar on the map with these tools and keys: Select (V), High speed line (1), Regional line (2), Tram line (3), Add station (S), Bend point (B) and Remove (Delete). The active tool SHALL stay active until another is chosen or Escape returns to Select. Keys SHALL be ignored while a text field has focus. Under 600 px wide (placeholder) the tool bar SHALL sit along the bottom edge (MAP-012). Every tool SHALL have a visible label or tooltip naming it and its key (WEB-014).
+
+Acceptance:
+- Given the Select tool, when the user presses 2, then the Regional line tool is active and the next map click starts a regional line.
+- Given the comment box has focus, when the user types 1, then no tool changes.
+
+### UI-002 Cost preview at the cursor
+Status: Draft · Verification: test
+
+While a line is being drawn, the app SHALL show beside the cursor the segment from the last station to the cursor: length in km, run time in minutes, steepest grade in percent, tunnel length in km and construction cost, computed with the same engine functions as committed segments (SIM-003 to SIM-007), plus the line's total cost if the click were committed. The preview SHALL NOT change the proposal or the undo history.
+
+Acceptance:
+- Given a line with one station, when the cursor rests on a point, then the preview's cost equals the cost the line detail shows after clicking that point.
+
+### UI-003 Limit warnings at the cursor
+Status: Draft · Verification: test
+
+When the previewed segment breaks a mode parameter (for example a grade above the mode's maximum, or a station closer than the mode's minimum spacing), the preview SHALL name the broken limit with both the value and the limit, in plain words, for example "Grade 5.2%, tram limit 4.0%". A warning SHALL NOT block the click: the user may still build, and the line detail SHALL keep showing the warning.
+
+### UI-004 Station card
+Status: Draft · Verification: manual
+
+Clicking a station with the Select tool SHALL open a card showing: its name, the lines and modes that call there, daily boardings, catchment population (UI-006), the lines a rider can transfer to, the station's construction cost and comments pinned to it (SHR-006). At most one card SHALL be pinned on the map at a time; opening another replaces it. Escape or a close button SHALL close it.
+
+### UI-005 Line card
+Status: Draft · Verification: manual
+
+Clicking a line with the Select tool SHALL open a line card showing daily riders, lifetime cost per trip, fleet, round trip time, headway, hours and the segment table now in the side panel (MAP-007), with a button that opens its service window (UI-007). The card follows the one-card rule of UI-004.
+
+### UI-006 Catchment preview
+Status: Draft · Verification: test
+
+With the Add station tool, or while drawing a line, the app SHALL draw a circle of the mode's catchment radius around the cursor and state the population it covers, computed the same way as station population (SIM-012). Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
+
+### UI-007 Service window
+Status: Draft · Verification: manual
+
+Each line SHALL have a service window for its operating plan (constitution 4): headway in minutes, hours of service per day, stopping pattern (all stations, or which stations a service skips) and the fleet the engine computes (SIM-008). It SHALL show a time-distance diagram: stations on one axis, minutes on the other, one trace per train over one hour. Run times SHALL come from the engine, never typed in. Until ridership has time-of-day demand (CAL-004), a line SHALL have one headway; UI-009 adds time bands later.
+
+### UI-008 Remove and freehand gestures
+Status: Draft · Verification: manual
+
+Ctrl-click (Cmd-click on macOS), or a click with the Remove tool, on a station or bend point of the selected line SHALL remove it as one undoable step. Shift-drag while drawing SHALL lay a freehand path that becomes bend points (WEB-016), simplified so no two bend points are closer than 200 m (placeholder).
+
+### UI-009 Headway by time of day
+Status: Draft · Verification: test
+
+Once CAL-004 provides demand by time of day, a line SHALL allow different headways in time bands (for example peak and off-peak), and riders and operating cost SHALL respond to each band. Until then the proposal format (SHR-001) SHALL accept a single headway, and share codes made before this requirement SHALL still open unchanged (SHR-002).
+
+### UI-010 Finances over time
+Status: Draft · Verification: manual
+
+The scorecard SHALL open a finances view showing capital cost by category, operating cost and fare revenue year by year over the appraisal period as one chart. This needs a year-by-year engine output, specified separately in spec 001.
+
+### UI-011 Map layers
+Status: Draft · Verification: manual
+
+The map SHALL offer layers the user can turn on and off: existing railways, proposed lines, population, terrain grade and riders per segment drawn as line width.
+
+### UI-012 Moving trains
+Status: Draft · Verification: manual
+
+The map SHOULD animate trains along each proposed line, spaced by its headway and moving at the engine's modelled speeds. Animation is visual only: it SHALL NOT change any result (SIM-016) and SHALL stop when the user prefers reduced motion.
+
+## Open questions
+
+- Should the tool bar replace the mode buttons in the side panel, or should both stay?
+- Is one pinned card enough, or should a user be able to compare two stations side by side?
+- Should limit warnings (UI-003) lower the scorecard grade, or only inform?
