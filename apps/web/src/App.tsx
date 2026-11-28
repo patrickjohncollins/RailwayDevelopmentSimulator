@@ -246,7 +246,9 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
           <label className="row check"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasonal demand: five typical days, with ski traffic on winter weekends</label>
           {!seasons && <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>}
           <label className="row check"><input type="checkbox" checked={spikes} onChange={(e) => setSpikes(e.target.checked)} /> Show population as spikes on a tilted map</label>
-          <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate, including the seasonal profiles. {region.elevation
+          <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate. {region.profileSource
+            ? `Seasonal profiles are fitted from ${region.profileSource.counters} FHWA traffic counters (${region.profileSource.year ?? 'latest year'}); which towns get which profile is still a placeholder. `
+            : 'Seasonal profiles are placeholders. '}{region.elevation
             ? 'Grades, tunnels and viaducts come from real elevation sampled every 100 m along each line, with a simple track model that cannot move sideways: use bend points to follow valleys.'
             : 'Terrain is approximated from mountain ranges because the elevation data is not loaded.'}</p>
           <h2>About the data</h2>

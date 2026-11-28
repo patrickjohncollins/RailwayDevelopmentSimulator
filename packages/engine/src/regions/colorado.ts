@@ -34,7 +34,7 @@ export const RANGES: TerrainRange[] = [
 
 const terrain = rangesTerrain(RANGES);
 
-/** CAL-003: seasonal profile per town. Placeholder assignments until CAL-002 fits profiles from road counters. */
+/** CAL-003: seasonal profile per town. Placeholder assignments; CAL-008 fits the profiles themselves, not which town uses which. */
 export const PROFILE_OF: Record<string, string> = {
   den: 'commute', aur: 'commute', lak: 'commute', gol: 'commute', bou: 'commute', lon: 'commute', lov: 'commute', foc: 'commute',
   gre: 'commute', cas: 'commute', cos: 'commute', pue: 'commute', dia: 'intercity',

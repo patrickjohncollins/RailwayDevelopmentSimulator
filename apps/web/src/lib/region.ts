@@ -11,11 +11,14 @@ export interface LoadedRegion extends Region {
   places: RegionPlace[];
   stations: OsmStation[];
   ranges: TerrainRange[];
+  /** CAL-008: where fitted seasonal profiles came from, when the data build fitted them. */
+  profileSource?: { source: string; year: number | null; counters: number };
 }
 
 export interface RegionFile {
   id: string; name: string; bbox: [number, number, number, number]; osmDate: string | null; attribution: string;
   ranges: TerrainRange[]; popSources?: Record<string, string>; places: RegionPlace[]; railways: Railway[]; stations: OsmStation[];
+  profiles?: Region['profiles']; profileSource?: LoadedRegion['profileSource'];
 }
 
 export function toRegion(f: RegionFile): LoadedRegion {

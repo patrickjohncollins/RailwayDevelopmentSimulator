@@ -28,6 +28,7 @@ node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
 
 - `scripts/build-terrain.py`: downloads AWS Terrain Tiles for the bounding box and writes `terrain.mbtiles` (convert it with `pmtiles convert`) and the elevation grid. Needs Python with numpy and Pillow. Rules are in spec 004, DATA-006, DATA-015 and DATA-016.
 - `scripts/osm-to-region.mjs`: the converter. Rules are in spec 004, DATA-009 to DATA-014.
+- `scripts/fit-profiles.mjs`: reads FHWA TMAS continuous count volumes for one state and fits the seasonal demand profiles (CAL-008). The converter adds them to the region file when given `--profiles`. If FHWA's files change and the fit fails, the build carries on with placeholder profiles.
 - `scripts/census-places.mjs`: reads the places and 2020 populations from the Census redistricting data's geographic header file into an official places file (DATA-013). The converter merges it with OSM places when given `--places` (DATA-014).
 - `curated/<region>.json`: inputs OpenStreetMap doesn't have, such as visitor multipliers for resort towns and terrain ranges. All values are placeholders.
 

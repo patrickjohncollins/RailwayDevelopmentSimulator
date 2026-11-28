@@ -60,7 +60,7 @@ Status: Implemented · Verification: test
 
 A seasonal profile SHALL give a demand factor for each CAL-004 day type. The engine SHALL scale a profile's factors so that their average, weighted by each day type's days per year, is 1. A place MAY name a profile (`prof`); the region's own profiles SHALL override built-in ones with the same id, and a place with no profile or an unknown one SHALL use a flat profile of 1.
 
-The engine SHALL provide built-in profiles `flat`, `commute`, `resort` and `intercity`. Until CAL-002 fits them from continuous road counters (for example FHWA TMAS stations and the I-70 Eisenhower Tunnel monthly counts), their factors are **placeholders**:
+The engine SHALL provide built-in profiles `flat`, `commute`, `resort` and `intercity`. Their factors are **placeholders**. A region's data build replaces them with profiles fitted from continuous road counters where CAL-008 can run. The placeholders are:
 
 | Profile | Winter weekend | Winter weekday | Summer weekend | Summer weekday | Spring and autumn |
 | --- | --- | --- | --- | --- | --- |
@@ -118,9 +118,27 @@ Status: Draft · Verification: review
 
 Calibration inputs SHALL be data that the project can redistribute or that the build can fetch under its licence, and the parameter file SHALL be published under CC BY 4.0 (principle 8). Sources that forbid publishing derived figures SHALL NOT be used.
 
+### CAL-008 Seasonal profiles fitted from continuous counters
+Status: Implemented · Verification: test
+
+For a US region, the data build SHALL fit seasonal profiles from one year of FHWA TMAS continuous count station volumes for the region's state (Colorado: state 08, 2025, the twelve monthly files). A script outside the engine (`data/scripts/fit-profiles.mjs`) SHALL:
+- read hourly volume records in the pipe-delimited format with a header (2020 onward), matching columns by name, or in the fixed-width 2001 Traffic Monitoring Guide layout, and drop records with a missing hour;
+- add up each counter's 24 hours over all directions and lanes into daily totals, and assign each date a CAL-004 day type: winter is December to March, summer is June to August, weekends are Saturday and Sunday, and every other day is spring and autumn;
+- keep a counter only if it has at least 8 valid days of every day type (placeholder), and compute its factor per day type as the mean daily total of that type divided by the day-weighted annual average;
+- sort counters into profiles by their factors: `resort` when the winter weekend factor is at least 1.2, otherwise `commute` when the day-weighted weekday average is at least 1.1 times the weekend average, otherwise `intercity` (thresholds are placeholders);
+- for each profile with at least 3 counters (placeholder), take the median factor per day type and record the interquartile range as its spread.
+
+The region file SHALL carry the fitted profiles (`profiles`), which override the built-in ones (CAL-003), and their source, year and counter count (`profileSource`). If the download or the fit fails, the data build SHALL carry on with the built-in placeholder profiles. The web app SHALL say whether seasonal profiles are fitted or placeholders. Which town uses which profile stays a curated placeholder.
+
+Acceptance:
+- Given synthetic counters generated from known factors, the fit recovers each factor within 0.001.
+- A counter missing a whole season is left out, and a class with fewer than 3 counters keeps the built-in profile.
+- A region file with fitted profiles changes the factors the engine uses for those profile ids.
+
 ## Open questions
 
 - How should through traffic on a road count (trips passing between places outside the corridor) be removed? Commute flows (LODES) cover only work trips.
 - Where should car occupancy come from: a national travel survey per country, or a single cited default?
+- Should CAL-008 fit by month as well as by day type, and should holidays (Christmas, Thanksgiving) count as weekends?
 - Which agency data, such as Bustang route ridership, can CDOT provide, and under what terms?
 - Outside the US, which road counter and flow datasets are open (Great Britain's ORR station usage, Eurostat, Japan's MLIT flow surveys), and which seasonal profile applies where no counters exist?
