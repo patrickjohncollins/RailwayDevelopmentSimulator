@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 import * as E from '../packages/engine/src/index.ts';
 
 const golden = JSON.parse(readFileSync(new URL('./fixtures/prototype-golden.json', import.meta.url), 'utf8'));
-const close = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${msg}: expected ${b}, got ${a}`);
+// SIM-020 leaves kernel terms under e^-15 out of the urban kernel, which moves Colorado results by under 1e-7
+// (relative). The spec allows 0.01%; the tighter bound here keeps this test useful as a regression check.
+const close = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(b)), `${msg}: expected ${b}, got ${a}`);
 
-test('SIM-019 the Colorado region reproduces the original prototype results exactly', () => {
+test('SIM-019 SIM-020 the Colorado region reproduces the original prototype results', () => {
   for (const [name, { lines, opt, result }] of Object.entries(golden)) {
     const r = E.network(lines, opt, E.COLORADO);
     for (const k of ['total', 'capex', 'opex', 'revY', 'co2', 'perTrip']) close(r[k], result[k], `${name} ${k}`);
@@ -71,6 +73,64 @@ test('WEB-013 scorecard for 10 lines and 100 stations computes in under 50 ms', 
   E.network(lines, {}, E.COLORADO); // warm up
   const runs = 5, t0 = performance.now();
   for (let i = 0; i < runs; i++) E.network(lines, { ski: true }, E.COLORADO);
+  const ms = (performance.now() - t0) / runs;
+  assert.ok(ms < 50, `took ${ms.toFixed(1)} ms`);
+});
+
+// A deterministic synthetic region with many towns, for SIM-020. Coordinates are in a 20° by 15° box.
+function synthetic(n, seed = 12345) {
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const places = Array.from({ length: n }, (_, i) => ({
+    id: 't' + i, n: 'Town ' + i, lon: rnd() * 20, lat: 40 + rnd() * 15,
+    pop: Math.round((3e6 / Math.pow(i + 1, 0.9)) * (0.5 + rnd()) + 500), el: Math.round(rnd() * 800), vis: rnd() < 0.05 ? rnd() * 2 : 0,
+  }));
+  const railways = Array.from({ length: 200 }, (_, i) => {
+    let x = rnd() * 20, y = 40 + rnd() * 15;
+    return { n: 'R' + i, k: 'main', p: Array.from({ length: 6 }, () => [(x += (rnd() - 0.5) * 0.3), (y += (rnd() - 0.5) * 0.3)]) };
+  });
+  return { id: 'synthetic', name: 'Synthetic', places, railways, terrain: (lon, lat) => 0.3 * (1 + Math.sin(lon * 3) * Math.cos(lat * 2)) };
+}
+// The WEB-013 proposal shape: 10 lines of 10 stations, alternating towns and free stops.
+function proposal(region) {
+  const big = region.places.slice(0, 200);
+  return Array.from({ length: 10 }, (_, i) => {
+    const mode = ['hsr', 'reg', 'tram'][i % 3], step = mode === 'hsr' ? 0.6 : mode === 'reg' ? 0.15 : 0.015, o = big[i * 13];
+    return {
+      name: 'L' + i, mode, hw: 15, hours: 18,
+      st: Array.from({ length: 10 }, (_, j) => {
+        const p = big[(i * 13 + j * 7) % big.length];
+        return j % 2 && mode !== 'tram' ? { id: p.id, name: p.n, lon: p.lon, lat: p.lat } : { name: 'stop', lon: o.lon + step * j, lat: o.lat + step * j * 0.5 };
+      }),
+    };
+  });
+}
+
+test('SIM-020 the urban kernel sums exactly the towns within 15 kernel radii', () => {
+  const r = synthetic(3000);
+  for (const p of [{ lon: 3.3, lat: 47.1 }, { lon: 10, lat: 50 }, { lon: 19.99, lat: 40.01 }, { lon: 40, lat: 10 }]) {
+    let s = 0;
+    for (const t of r.places) {
+      const rad = 1.5 + Math.sqrt(t.pop) / 160, d = E.km(p, t);
+      if (d <= 15 * rad) s += t.pop * (1 + t.vis) * Math.exp(-d / rad);
+    }
+    assert.equal(E.urbanPop(p, r), s, `at ${p.lon}, ${p.lat}`);
+  }
+});
+
+test('SIM-020 towns far from every station change no result', () => {
+  const r = synthetic(2000), lines = proposal(r);
+  const far = synthetic(10000, 999);
+  // Shift the extra towns 60° east, more than 500 km from every station.
+  const more = { ...r, places: [...r.places, ...far.places.map((t) => ({ ...t, id: 'far' + t.id, lon: t.lon + 60 }))] };
+  const a = E.network(lines, {}, r), b = E.network(lines, {}, more);
+  assert.deepEqual(b, a);
+});
+
+test('SIM-020 WEB-013 scorecard for 10 lines and 100 stations in a 20,000-town region computes in under 50 ms', () => {
+  const r = synthetic(20000), lines = proposal(r);
+  E.network(lines, {}, r); // warm up and build the region indexes
+  const runs = 5, t0 = performance.now();
+  for (let i = 0; i < runs; i++) E.network(lines, {}, r);
   const ms = (performance.now() - t0) / runs;
   assert.ok(ms < 50, `took ${ms.toFixed(1)} ms`);
 });

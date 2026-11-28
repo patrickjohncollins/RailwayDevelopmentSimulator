@@ -170,15 +170,16 @@ The engine SHOULD accept a regional parameter set (cost index, fares, car speeds
 ### SIM-019 Region data as input
 Status: Implemented · Verification: test
 
-The engine SHALL take region data as an input instead of built-in constants: places (name, position, population, elevation, visitor multiplier), existing railways (geometry, type, status) and a terrain function. Corridor reuse (SIM-003) SHALL weight railways by status as WEB-008 specifies. Passing the prototype's Colorado data SHALL reproduce today's results exactly. Until real elevation data exists (DATA-006), the engine SHALL provide `rangesTerrain(ranges)`, which builds the terrain function from a list of mountain ranges, each a Gaussian bump (centre, spread, height), so region files can carry terrain as data.
+The engine SHALL take region data as an input instead of built-in constants: places (name, position, population, elevation, visitor multiplier), existing railways (geometry, type, status) and a terrain function. Corridor reuse (SIM-003) SHALL weight railways by status as WEB-008 specifies. Passing the prototype's Colorado data SHALL reproduce the original prototype's results, exactly except for the town search cutoffs of SIM-020, which SHALL change no value by more than 0.01%. Until real elevation data exists (DATA-006), the engine SHALL provide `rangesTerrain(ranges)`, which builds the terrain function from a list of mountain ranges, each a Gaussian bump (centre, spread, height), so region files can carry terrain as data.
 
 ### SIM-020 Fast town search
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
 The engine SHALL find the towns near a point through a spatial index instead of checking every town in the region, so the cost of a scorecard grows with the number of stations and not with the number of towns. Real OSM regions have thousands of towns, where today's Colorado demo has 37.
 - The urban kernel of SIM-012 SHALL leave out towns farther than 15 × r from the point, where r is that town's kernel radius. Each left-out term is under e^−15 (about 3 × 10⁻⁷) of the town's own population.
 - The index SHALL be built once per region object and reused across scorecards, as the railway grid of WEB-013 is.
 - Within one scorecard, each station's population (SIM-012) and elevation SHALL be computed once and reused for every segment and station pair that includes it.
+- The elevation of a free stop (used by SIM-004) SHALL be interpolated from the towns within 100 km of it, weighted by 1 / (distance + 0.5 km)², plus 400 m × the terrain index at the stop. If no town is within 100 km, every town SHALL be used. The 100 km reach is a placeholder until DATA-006 replaces this with a DEM.
 - Results SHALL stay deterministic (SIM-016): the index SHALL visit towns in a fixed order that depends only on the region data.
 
 Acceptance:
@@ -194,6 +195,5 @@ Background: a benchmark spike on synthetic regions (November 2026, not committed
 
 ## Open questions
 
-- Free-stop elevation (SIM-004) still interpolates over every town. SIM-020 computes it once per station, which keeps it fast enough for now; DATA-006 replaces it with a DEM. Should it also use the index before then?
 - Should ridership include induced demand for trips not made today, or only trips shifted from cars?
 - How should seasonal demand (ski season versus summer) be represented: one average day or several?
