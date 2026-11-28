@@ -50,7 +50,7 @@ Every decision so far, and the proposed next steps, are logged in [docs/decision
 
 - **Specs come first.** A change in behavior starts as a numbered requirement in [`specs/`](specs/). Tests name the requirement IDs they verify, and CI checks that every implemented requirement has a test. [AGENTS.md](AGENTS.md) holds the rules every agent follows.
 - **Every choice is recorded.** A pull request that chooses between options adds a record to [docs/decisions/](docs/decisions/), including the options turned down or parked, and CI checks that the decision map above is regenerated from those records.
-- **Pull requests open ready for review.** Pull requests that change only specs or documentation merge once CI passes; Patrick reviews and merges code changes ([decision 0012](docs/decisions/0012-how-pull-requests-merge.md)).
+- **Pull requests open ready for review.** Pull requests that change only specs or documentation merge themselves once CI passes; Patrick reviews and merges code changes ([decisions 0012](docs/decisions/0012-how-pull-requests-merge.md) and [0034](docs/decisions/0034-docs-pull-requests-merge-themselves.md)).
 - **Every pull request gets a preview.** Cloudflare Pages builds each pull request at its own address, so changes can be tried before they merge.
 - **Data is built in GitHub Actions.** Region data is built from OpenStreetMap and other open sources by a workflow, published as a release and copied to Cloudflare R2, rather than built on anyone's machine.
 
