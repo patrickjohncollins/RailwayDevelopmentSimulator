@@ -35,3 +35,4 @@ Each task names the requirements it serves. Tests come before the code they cove
 
 - [x] T019 Add a GitHub Pages deploy workflow from main (WEB-015)
 - [ ] T020 Walk through the manual checks, set statuses to Implemented, and update the README (all)
+- [x] T021 Add bend points that shape a line without a station (SIM-021, WEB-016)

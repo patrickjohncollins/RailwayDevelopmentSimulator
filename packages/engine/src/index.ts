@@ -23,7 +23,7 @@ export interface Region {
   terrain(lon: number, lat: number): number;
 }
 
-export interface Station { id?: string; name: string; lon: number; lat: number }
+export interface Station { id?: string; name: string; lon: number; lat: number; via?: LngLat[] } // via: SIM-021 bend points to the next station
 export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[] }
 export interface Comment { who: string; at: string; text: string }
 export interface Proposal { name: string; author: string; scen: string; lines: Line[]; comments: Comment[] }
@@ -226,15 +226,21 @@ export interface Segment {
 }
 
 export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?: StationCache): Segment {
-  const M = MODES[mode], d = km(a, b), N = 14;
+  const M = MODES[mode], N = 14;
+  // SIM-021: the path runs through a's bend points; with none it is the straight segment of SIM-003.
+  const path: Pt[] = [a, ...(a.via ?? []).map(([lon, lat]) => ({ lon, lat })), b];
+  const pieces = path.slice(1).map((q, k) => km(path[k], q)), d = pieces.reduce((s, x) => s + x, 0);
   let m = 0, mmax = 0, ex = 0, urb = 0;
-  for (let i = 0; i <= N; i++) {
-    const f = i / N, p = { lon: a.lon + (b.lon - a.lon) * f, lat: a.lat + (b.lat - a.lat) * f };
-    const t = region.terrain(p.lon, p.lat);
-    m += t / (N + 1);
-    mmax = Math.max(mmax, t);
-    ex += corridorWeight(p, region);
-    if (urbanPop(p, region) > 150000) urb++;
+  for (let k = 0; k < pieces.length; k++) {
+    const p0 = path[k], p1 = path[k + 1], w = pieces.length === 1 ? 1 : d > 0 ? pieces[k] / d : 1 / pieces.length;
+    for (let i = 0; i <= N; i++) {
+      const f = i / N, p = { lon: p0.lon + (p1.lon - p0.lon) * f, lat: p0.lat + (p1.lat - p0.lat) * f };
+      const t = region.terrain(p.lon, p.lat);
+      m += (w * t) / (N + 1);
+      mmax = Math.max(mmax, t);
+      ex += w * corridorWeight(p, region);
+      if (urbanPop(p, region) > 150000) urb += w;
+    }
   }
   ex /= N + 1; urb /= N + 1;
   if (mode === 'tram') ex = 0;
@@ -400,6 +406,13 @@ const fromB64 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s),
 export function encodeProposal(p: unknown): string { return toB64(JSON.stringify(p)); }
 export function decodeProposal(s: string): unknown { return JSON.parse(fromB64(String(s).trim())); }
 
+/** SHR-003, SIM-021: at most 20 bend points, each a finite in-range [lon, lat]. */
+function sanitizeVia(v: unknown): LngLat[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((q) => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90)
+    .slice(0, 20).map((q) => [+q[0], +q[1]] as LngLat);
+}
+
 /** SHR-003: validate and limit a proposal from someone else. Town ids are kept only if the region knows them. */
 export function sanitizeProposal(input: unknown, region?: Region): Proposal {
   const p = input as Record<string, any> | null;
@@ -419,7 +432,12 @@ export function sanitizeProposal(input: unknown, region?: Region): Proposal {
         color: typeof l.color === 'string' && /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '',
         st: l.st.slice(0, 100)
           .filter((s: any) => s && Number.isFinite(+s.lon) && Number.isFinite(+s.lat) && Math.abs(+s.lat) <= 90 && Math.abs(+s.lon) <= 180)
-          .map((s: any) => ({ id: region && place(region, s.id) ? String(s.id) : undefined, name: str(s.name, 'Stop', 60), lon: +s.lon, lat: +s.lat })),
+          .map((s: any) => {
+            const st: Station = { id: region && place(region, s.id) ? String(s.id) : undefined, name: str(s.name, 'Stop', 60), lon: +s.lon, lat: +s.lat };
+            const via = sanitizeVia(s.via);
+            if (via.length) st.via = via;
+            return st;
+          }),
       })),
     comments: (Array.isArray(p.comments) ? p.comments : []).slice(0, 200)
       .map((c: any) => ({ who: str(c && c.who, '', 40), at: str(c && c.at, 'General', 80), text: str(c && c.text, '', 1000) })),

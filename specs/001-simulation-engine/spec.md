@@ -189,6 +189,22 @@ Acceptance:
 
 Background: a benchmark spike on synthetic regions (November 2026, not committed) measured one scorecard for 750 stations and 20,000 towns at 39.7 s with the current engine and 0.21 s with a 0.25° grid index and per-station caching. With 400 towns, the WEB-013 proposal took about 56 ms before the index and 10 ms after. These timings came from a cloud machine and are indicative only.
 
+### SIM-021 Bend points
+Status: Implemented · Verification: test
+
+A station MAY carry `via`, a list of up to 20 bend points `[lon, lat]` that the track passes through on its way to the next station. Trains do not stop at bend points. For a segment with bend points:
+- the path SHALL be the station, its bend points in order, then the next station, and the straight distance of SIM-004 SHALL be replaced by the length of that path;
+- the 15 samples of SIM-003 SHALL be taken on each piece of the path, and each piece's samples SHALL count in proportion to the piece's share of the path length. `mmax` SHALL be the maximum over every sample;
+- climb, tunnels, cost and run time SHALL then follow SIM-004 to SIM-007 unchanged, with elevations taken at the two stations only;
+- bend points SHALL add no station cost, stop penalty or dwell.
+
+A segment without bend points SHALL give exactly the results of SIM-003 to SIM-007. Bend points on a line's last station are ignored.
+
+Acceptance:
+- Every value in `tests/fixtures/prototype-golden.json` is unchanged.
+- A detour through a bend point makes a segment longer, slower and dearer than the straight segment, with the same number of stations.
+- A bend point that pulls a segment onto an existing railway raises its corridor share.
+
 ## Known limitations
 
 - The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). DATA-006 replaces it with elevation sampled along the alignment.

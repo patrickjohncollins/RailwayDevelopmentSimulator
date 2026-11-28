@@ -6,6 +6,7 @@ import { proposalHash, proposalFromHash } from '../apps/web/src/lib/share.ts';
 import { start, push, undo, redo, LIMIT } from '../apps/web/src/lib/history.ts';
 import { townsConnected } from '../apps/web/src/lib/scenarios.ts';
 import { sampleProposal, SAMPLE_NAMES } from '../apps/web/src/lib/samples.ts';
+import * as B from '../apps/web/src/lib/bends.ts';
 import * as E from '../packages/engine/src/index.ts';
 
 const c = (name, x, y, id) => ({ station: { id, name, lon: x / 100, lat: y / 100 }, x, y });
@@ -64,4 +65,39 @@ test('SHR-005 samples resolve by place name and run in the engine', () => {
     assert.ok(p.lines.every((l) => l.st.length >= 2), p.name);
     assert.ok(E.network(p.lines, {}, E.COLORADO).total > 0, p.name);
   }
+});
+
+test('WEB-016 bend points are added on the nearest piece, moved, removed, and kept when a station moves', () => {
+  const line = { name: 'L', mode: 'reg', hw: 30, hours: 18, st: [{ name: 'A', lon: 0, lat: 0 }, { name: 'B', lon: 1, lat: 0 }] };
+  let r = B.addBend(line, 0, { lon: 0.5, lat: 0.2 });
+  assert.equal(r.bi, 0);
+  r = B.addBend(r.line, 0, { lon: 0.8, lat: 0.1 }); // nearer the second piece, from the first bend to B
+  assert.equal(r.bi, 1);
+  assert.deepEqual(r.line.st[0].via, [[0.5, 0.2], [0.8, 0.1]]);
+  assert.equal(line.st[0].via, undefined, 'the original line is not changed');
+  assert.deepEqual(B.linePath(r.line.st), [[0, 0], [0.5, 0.2], [0.8, 0.1], [1, 0]]);
+  const moved = B.moveBend(r.line, 0, 1, { lon: 0.7, lat: -0.1 });
+  assert.deepEqual(moved.st[0].via, [[0.5, 0.2], [0.7, -0.1]]);
+  const gone = B.removeBend(B.removeBend(moved, 0, 0), 0, 0);
+  assert.equal('via' in gone.st[0], false, 'no empty via is left behind');
+  const ms = B.moveStation(r.line, 0, { name: 'A2', lon: 0.01, lat: 0 });
+  assert.equal(ms.st[0].name, 'A2');
+  assert.deepEqual(ms.st[0].via, r.line.st[0].via);
+});
+
+test('WEB-016 inserting a station splits the bend points, and removing the last station drops its bends', () => {
+  const line = { name: 'L', mode: 'reg', hw: 30, hours: 18, st: [{ name: 'A', lon: 0, lat: 0, via: [[0.25, 0.1], [0.5, 0.1], [0.75, 0.1]] }, { name: 'B', lon: 1, lat: 0 }] };
+  const ins = B.insertStation(line, 0, { name: 'M', lon: 0.6, lat: 0.1 });
+  assert.deepEqual(ins.st.map((s) => s.name), ['A', 'M', 'B']);
+  assert.deepEqual(ins.st[0].via, [[0.25, 0.1], [0.5, 0.1]]);
+  assert.deepEqual(ins.st[1].via, [[0.75, 0.1]]);
+  const cut = B.removeLastStation(ins);
+  assert.deepEqual(cut.st.map((s) => s.name), ['A', 'M']);
+  assert.equal(cut.st[1].via, undefined);
+  assert.deepEqual(cut.st[0].via, [[0.25, 0.1], [0.5, 0.1]]);
+});
+
+test('WEB-016 bend points survive a #p= link', () => {
+  const p = { name: 'P', author: '', scen: 'sandbox', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, color: '', st: [{ name: 'A', lon: -105, lat: 39.7, via: [[-105.3, 39.8]] }, { name: 'B', lon: -106, lat: 39.6 }] }] };
+  assert.deepEqual(proposalFromHash(proposalHash(p)).lines[0].st[0].via, [[-105.3, 39.8]]);
 });
