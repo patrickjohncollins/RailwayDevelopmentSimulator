@@ -22,6 +22,7 @@ Behavior is defined in [`specs/`](specs/) as numbered, testable requirements, gu
 | [002](specs/002-map-and-drawing/spec.md) | Map and drawing | Implemented (prototype) |
 | [003](specs/003-proposals-and-discussion/spec.md) | Proposals, sharing and discussion | Partly implemented |
 | [004](specs/004-osm-data-pipeline/spec.md) | OpenStreetMap data pipeline | Draft |
+| [005](specs/005-web-app/spec.md) | Web app, phase 1: Colorado on a real map | Draft |
 
 Background: [docs/design.md](docs/design.md).
 

@@ -23,7 +23,7 @@ Status: Implemented · Verification: test
 The engine SHALL compute ...
 ```
 
-- **ID:** a prefix per spec (`SIM`, `MAP`, `SHR`, `DATA`) and a three-digit number. IDs are never reused or renumbered. A retired requirement keeps its ID with `Status: Retired`.
+- **ID:** a prefix per spec (`SIM`, `MAP`, `SHR`, `DATA`, `WEB`) and a three-digit number. IDs are never reused or renumbered. A retired requirement keeps its ID with `Status: Retired`.
 - **Status:** `Draft` (being discussed), `Accepted` (agreed, not built), `Implemented` (built and verified), or `Retired`.
 - **Verification:** `test` (an automated test names the ID), `manual` (a human check described in the requirement), or `review` (checked in code review, for example a licensing rule).
 - Use SHALL for a requirement and SHOULD for a recommendation. Give numbers and units wherever a number exists.
