@@ -14,10 +14,10 @@ Each task names the requirements it serves. Tests come before the code they cove
 
 ## Data
 
-- [ ] T006 Write the data build script for Colorado: download, filter, export (WEB-010)
+- [x] T006 Write the data build script for Colorado: download, filter, export (WEB-010)
 - [ ] T007 Build `rail.pmtiles` and `region-colorado.json`, and record sources and licences (WEB-010, DATA-008)
 - [ ] T008 Extract the Colorado basemap PMTiles and measure its size against hosting limits (WEB-002, WEB-015)
-- [ ] T009 Write tests for corridor reuse weights on a fixture: active, disused, abandoned, heritage, siding (WEB-008)
+- [x] T009 Write tests for corridor reuse weights on a fixture: active, disused, abandoned, heritage, siding (WEB-008)
 
 ## App
 

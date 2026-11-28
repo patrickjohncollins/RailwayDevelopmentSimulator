@@ -1,0 +1,127 @@
+# Builds the Colorado region data from OpenStreetMap (spec 005 WEB-010, spec 004 DATA-001 to DATA-012).
+# Run it by hand: Actions → "Build Colorado data" → Run workflow.
+name: Build Colorado data
+
+on:
+  workflow_dispatch:
+    inputs:
+      basemap_maxzoom:
+        description: Highest zoom level of the basemap (lower it if the files are too big)
+        default: '15'
+      publish:
+        description: Publish the files as a GitHub release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  REGION: colorado
+  REGION_NAME: Colorado
+  BBOX: -109.06,36.99,-102.04,41.00
+  EXTRACT_URL: https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install osmium, tippecanoe and pmtiles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q osmium-tool build-essential libsqlite3-dev zlib1g-dev
+          git clone -q --depth 1 https://github.com/felt/tippecanoe.git /tmp/tippecanoe
+          make -s -C /tmp/tippecanoe -j"$(nproc)"
+          sudo make -s -C /tmp/tippecanoe install
+          mkdir -p /tmp/pmtiles
+          gh release download --repo protomaps/go-pmtiles --pattern '*Linux_x86_64.tar.gz' --dir /tmp/pmtiles
+          tar -xzf /tmp/pmtiles/*.tar.gz -C /tmp/pmtiles
+          sudo mv /tmp/pmtiles/pmtiles /usr/local/bin/
+          osmium --version | head -1; tippecanoe --version; pmtiles version || true
+
+      - name: Download the OpenStreetMap extract
+        run: |
+          mkdir -p build dist
+          curl -fsSL -o build/region.osm.pbf "$EXTRACT_URL"
+          OSM_DATE=$(osmium fileinfo -g header.option.osmosis_replication_timestamp build/region.osm.pbf)
+          echo "OSM_DATE=$OSM_DATE" >> "$GITHUB_ENV"
+          echo "OSM data as of $OSM_DATE"
+
+      - name: Filter railways, stations and places (DATA-001, DATA-002)
+        run: |
+          osmium tags-filter build/region.osm.pbf \
+            w/railway n/railway=station,halt,tram_stop n/public_transport=station n/place=city,town,village \
+            -o build/filtered.osm.pbf --overwrite
+          osmium export build/filtered.osm.pbf -f geojsonseq -a type,id -o build/features.geojsonseq --overwrite
+
+      - name: Convert to the engine's region file (DATA-009 to DATA-012)
+        run: |
+          node data/scripts/osm-to-region.mjs build/features.geojsonseq build \
+            --id "$REGION" --name "$REGION_NAME" --bbox "$BBOX" \
+            --curated "data/curated/$REGION.json" --osm-date "$OSM_DATE"
+          cp "build/region-$REGION.json" dist/
+
+      - name: Build railway and station tiles (WEB-005, WEB-006)
+        run: |
+          tippecanoe -q -o dist/rail.pmtiles -Z5 -z14 --force \
+            --attribution='© OpenStreetMap contributors' \
+            -L rail:build/rail.geojsonseq -L stations:build/stations.geojsonseq \
+            --drop-densest-as-needed --extend-zooms-if-still-dropping
+
+      - name: Extract the basemap from the latest Protomaps build (WEB-002)
+        run: |
+          for i in $(seq 0 9); do
+            D=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -fsI "https://build.protomaps.com/$D.pmtiles" > /dev/null; then break; fi
+            D=""
+          done
+          if [ -z "$D" ]; then echo "No Protomaps build found in the last 10 days"; exit 1; fi
+          echo "BASEMAP_BUILD=$D" >> "$GITHUB_ENV"
+          pmtiles extract "https://build.protomaps.com/$D.pmtiles" dist/basemap.pmtiles \
+            --bbox="$BBOX" --maxzoom="${{ inputs.basemap_maxzoom }}"
+
+      - name: Record sources and sizes (DATA-008, T008)
+        run: |
+          REGION_GZ=$(gzip -c "dist/region-$REGION.json" | wc -c)
+          {
+            echo "# $REGION_NAME data build"
+            echo
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            for f in dist/*; do echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"; done
+            echo "| region-$REGION.json gzipped | $((REGION_GZ / 1024)) KB (limit 2048 KB) |"
+            echo
+            echo "| Source | Version | Licence |"
+            echo "| --- | --- | --- |"
+            echo "| OpenStreetMap via Geofabrik ($EXTRACT_URL) | $OSM_DATE | ODbL 1.0, © OpenStreetMap contributors |"
+            echo "| Protomaps basemap build | $BASEMAP_BUILD, max zoom ${{ inputs.basemap_maxzoom }} | ODbL 1.0, © OpenStreetMap contributors; Protomaps schema |"
+            echo "| Curated visitor multipliers and terrain ranges | data/curated/$REGION.json at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
+          } | tee dist/SOURCES.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$REGION_GZ" -gt 2097152 ]; then echo "::warning::region-$REGION.json is over 2 MB gzipped (WEB-010)"; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ env.REGION }}
+          path: dist/
+          retention-days: 30
+
+      - name: Publish as a release (WEB-010)
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="data-$REGION-$(echo "$OSM_DATE" | cut -c1-10 | tr -d -)"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --prerelease --title "$REGION_NAME data, OSM $OSM_DATE" --notes-file dist/SOURCES.md
+          fi
+          echo "Published release $TAG" >> "$GITHUB_STEP_SUMMARY"

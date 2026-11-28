@@ -1,0 +1,32 @@
+# Region data
+
+Builds a region's data from OpenStreetMap for the web app (spec 005, WEB-010) and the engine (SIM-019).
+
+| Output | What it is | Used by |
+| --- | --- | --- |
+| `region-<id>.json` | Places, railways (simplified), named stations and terrain ranges, in the engine's region format | Engine, for costs and ridership |
+| `rail.pmtiles` | Vector tiles with layers `rail` (every railway line, with its tags and `kind`) and `stations` | Map (WEB-005, WEB-006) |
+| `basemap.pmtiles` | Basemap extracted from a Protomaps daily build for the region's bounding box | Map (WEB-002) |
+| `SOURCES.md` | Data dates, versions, licences and file sizes | About panel, `docs/data-sources.md` |
+
+Outputs are not committed to git. They are published as a GitHub release named `data-<region>-<osm date>`.
+
+## Run it
+
+On GitHub: **Actions → Build Colorado data → Run workflow**. It takes about 15 to 30 minutes (an estimate).
+
+Locally, with `osmium-tool`, `tippecanoe` and `pmtiles` installed, follow the steps in [`.github/workflows/data-colorado.yml`](../.github/workflows/data-colorado.yml). The converter alone runs with Node:
+
+```sh
+node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
+  --id colorado --name Colorado --bbox -109.06,36.99,-102.04,41.00 --curated data/curated/colorado.json
+```
+
+## Files here
+
+- `scripts/osm-to-region.mjs`: the converter. Rules are in spec 004, DATA-009 to DATA-012.
+- `curated/<region>.json`: inputs OpenStreetMap doesn't have, such as visitor multipliers for resort towns and terrain ranges. All values are placeholders.
+
+## Adding a region
+
+Copy the workflow, change `REGION`, `REGION_NAME`, `BBOX` and `EXTRACT_URL`, and add a `curated/<region>.json`. The curated file can be `{}` to start.

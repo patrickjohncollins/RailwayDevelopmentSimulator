@@ -32,4 +32,5 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 | `prototype/src/app.html` | Prototype user interface; the build strips the engine's types and inlines it at `/*ENGINE*/` |
 | `prototype/index.html` | Built single-file prototype. Do not edit by hand |
 | `tests/` | `node:test` tests, named by requirement ID; `fixtures/prototype-golden.json` holds results from the original JavaScript engine |
+| `data/` | OpenStreetMap converter, curated region inputs, and how the data build runs (GitHub Actions) |
 | `docs/` | Design background and data sources |
