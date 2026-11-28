@@ -35,9 +35,15 @@ Status: Draft · Verification: review
 OSM-derived data SHALL be stored and published separately from user proposals, under ODbL, with "© OpenStreetMap contributors" shown on every map view and in every export that includes it.
 
 ### DATA-006 Elevation
-Status: Draft · Verification: test
+Status: Accepted · Verification: test
 
-The engine SHALL be able to sample elevation along any alignment from a global DEM (Copernicus GLO-30 or SRTM), replacing the prototype's terrain index for grade and tunnel estimates.
+The data build SHALL produce an elevation grid for each region, `elevation-<region>.dem`, that the engine samples for grades and tunnels (SIM-022):
+- the grid SHALL cover the region's bounding box with points every 1/400 of a degree in longitude and latitude (about 280 m north to south; a placeholder spacing chosen to keep Colorado's file to a few MB);
+- each point SHALL hold the ground elevation in whole metres, sampled from the AWS Terrain Tiles terrarium tiles at zoom 12 (USGS 3DEP data in the United States, SRTM and other national sources elsewhere);
+- the file SHALL be a 64-byte header (the ASCII magic `RDSDEM1`, a zero byte, then west, south, east and north as little-endian 64-bit floats, then the column and row counts as little-endian 32-bit unsigned integers, then zero padding) followed by the zlib-compressed points as little-endian 16-bit signed integers, rows from north to south, each row stored as its first value followed by the differences between neighbours;
+- the engine SHALL read the decompressed points through `parseElevationGrid`, and the app SHALL decompress them in the browser. A region without the file SHALL keep the terrain index of SIM-019.
+
+Copernicus GLO-30 is the planned source for regions with no national DEM in the terrain tiles. It is a surface model that includes tree and building heights, so bare-earth national data is preferred where it exists.
 
 ### DATA-007 Population
 Status: Draft · Verification: test
@@ -96,3 +102,13 @@ The converter SHALL match each official place (DATA-013) inside the bounding box
 - an unmatched OSM place SHALL be kept as DATA-010 describes.
 
 The region file SHALL list each source label under `popSources`, keyed by the `popSrc` value. The converter SHALL print how many places were matched, added and kept from OSM alone.
+
+### DATA-015 Terrain tiles
+Status: Accepted · Verification: manual
+
+The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 5 to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (a measured estimate is about 145 MB) so the site stays under the GitHub Pages limit of 1 GB.
+
+### DATA-016 Elevation credits
+Status: Accepted · Verification: review
+
+The data build SHALL list the elevation sources and their required credits in `SOURCES.md`, and the map SHALL show a terrain credit beside the OpenStreetMap credit whenever terrain is drawn. For AWS Terrain Tiles in the United States the credit is "3DEP data courtesy of the U.S. Geological Survey"; the full list is the Joerd attribution document (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
