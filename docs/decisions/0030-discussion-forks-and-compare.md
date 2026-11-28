@@ -4,7 +4,7 @@ date: 2026-11-28
 status: Proposed
 phase: future
 source: repo
-requirements: SHR-008, SHR-009, SHR-010
+requirements: SHR-008, SHR-009, SHR-010, SHR-018, SHR-019, SHR-024
 specs: 
 prs: 
 size: large
@@ -23,6 +23,10 @@ Threaded comments anchored to stations and segments, forks that record their par
 ## Consequences
 
 The 'pull request on the world's rail network' from the original vision.
+
+## Notes
+
+Under 0033, forks are GitHub forks (SHR-018), votes are GitHub stars (SHR-021), merging is a visual three-way merge in the app (SHR-019), and discussion uses each proposal's GitHub issues (SHR-024).
 
 ## Sources
 

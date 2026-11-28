@@ -20,7 +20,7 @@ Game elements: challenge scenarios with budgets and goals, grades, and later pha
 
 ## Sharing and discussion
 
-A proposal works like a pull request on the world's rail network: people fork it, change it and comment on specific stations or segments. Later phases add accounts, published proposals, votes, region boards and a compare view (spec 003).
+A proposal works like a pull request on the world's rail network: people fork it, change it and comment on specific stations or segments. Each published proposal is a GitHub repository its author owns: others star it, remix it by forking, and merge proposals together in the app. Viewing and drafting need no account (spec 003, decision 0033).
 
 ## Data
 
@@ -32,17 +32,16 @@ Existing railways come from OpenStreetMap, the same data OpenRailMap renders. We
 | --- | --- | --- |
 | Map | MapLibre GL JS | Open source vector maps |
 | UI | React + TypeScript, Vite | Familiar to contributors |
-| Simulation | Pure TypeScript package, run in a Web Worker and on the server | One engine, two places |
-| API | Node with Fastify, Postgres via Drizzle | Same language as the client |
-| Database | PostgreSQL + PostGIS | Spatial queries for snapping and catchments |
+| Simulation | Pure TypeScript package, run in the browser and in the proposal indexer | One engine, two places |
+| Proposals | GitHub repositories, one per proposal, with a sign-in Pages Function and a GitHub Actions indexer writing the gallery to R2 | Stars, forks, history and pull requests come free; no database (decision 0033) |
 | Tiles | Planetiler to PMTiles on object storage behind a CDN | Static files, no tile server |
 
-The simulation runs in the browser while drawing. The server re-runs the same engine when a proposal is published, so published scores can be trusted.
+The simulation runs in the browser while drawing. When a proposal is published, an indexer re-runs the same engine on it, so published scores can be trusted (decision 0033).
 
 ## Roadmap
 
 1. **Prototype (done):** single-file Colorado sandbox in `prototype/`.
 2. **Phase 1:** web app with MapLibre and real OSM rail for one or two regions; engine as a package.
-3. **Phase 2:** accounts, published proposals, forks, comments, votes, region boards.
+3. **Phase 2:** sign in with GitHub, proposals published as repositories, remixes, merging, stars and a gallery.
 4. **Phase 3:** global data: planet-wide tiles, elevation, population, regional cost indexes.
 5. **Phase 4:** phased construction, GTFS overlays of real service, live co-editing, mobile wrapper.

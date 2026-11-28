@@ -1,6 +1,6 @@
 # 003 Proposals and discussion
 
-Status: Partly implemented (prototype covers local saving and share codes)
+Status: Partly implemented (prototype covers local saving and share codes; GitHub-first sharing is Draft)
 Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), [`prototype/src/app.html`](../../prototype/src/app.html)
 
 ## Purpose
@@ -48,17 +48,23 @@ Status: Implemented · Verification: manual
 The user SHALL be able to add a comment with their name, anchored to the whole proposal, a line or a station. Comments SHALL travel with the proposal in share codes.
 
 ### SHR-007 Published proposals
-Status: Draft · Verification: test
+Status: Retired · Verification: test
+
+Retired on 28 November 2026 (decision 0033): proposals are published as GitHub repositories (SHR-012, SHR-017), and scores are re-run by the indexer (SHR-020) instead of a publishing server.
 
 A signed-in user SHOULD be able to publish a proposal to a server, giving it a public URL, an author and a version history. The server SHALL re-run the engine on publish so published scores cannot be tampered with.
 
 ### SHR-008 Forks
-Status: Draft · Verification: test
+Status: Retired · Verification: test
+
+Retired on 28 November 2026 (decision 0033): replaced by remixing through GitHub forks (SHR-018).
 
 Any user SHOULD be able to fork a published proposal. A fork SHALL record its parent and version.
 
 ### SHR-009 Votes and region boards
-Status: Draft · Verification: test
+Status: Retired · Verification: test
+
+Retired on 28 November 2026 (decision 0033): replaced by GitHub stars (SHR-021) and the gallery (SHR-020).
 
 Users SHOULD be able to vote on published proposals, and browse a board per region sorted by votes, recency or score.
 
@@ -70,9 +76,87 @@ Users SHOULD be able to compare two proposals side by side with the difference i
 ### SHR-011 Content licence
 Status: Draft · Verification: review
 
-Published proposals SHALL be licensed CC BY-SA 4.0, and the publish screen SHALL say so.
+Published proposals SHALL be licensed CC BY-SA 4.0. The publish screen SHALL say so, and every proposal repository SHALL carry that licence in its `LICENSE` file (SHR-012).
+
+## GitHub-first sharing
+
+Decision 0033 puts each published proposal in a GitHub repository its author owns. The requirements below are Draft: they describe the design analysed on 28 November 2026, and they will change where a spike shows GitHub behaves differently. None of them is built yet. Proposals stay usable without GitHub: viewing, drafting, local saving and share links need no account (SHR-023).
+
+### SHR-012 Proposal repositories
+Status: Draft · Verification: test
+
+A published proposal SHALL be a public GitHub repository owned by its author, holding one proposal laid out as in SHR-013 and tagged with the topic `railsim-proposal`. A new proposal SHALL start from the project's template repository, which provides the folder layout, a CC BY-SA 4.0 `LICENSE`, and a README. The template's own files SHALL be released under CC0 1.0, so that no project code or licence terms other than the proposal's own reach the author's repository.
+
+### SHR-013 Merge-friendly files
+Status: Draft · Verification: test
+
+A proposal in a repository (format version 2, decision 0027) SHALL be a folder of UTF-8 JSON files:
+- `proposal.json`: `format` (`2`), `name`, `region`, `scen`, `parents` (a list of `{repo, sha}`), and `credits` (a list of authors);
+- `lines/<line id>.json`: one file per new line, with the fields of SHR-001 plus `id`, and stations with an `id`;
+- `changes/<baseline line id>.json`: one file per existing service the proposal changes (SHR-015);
+- `comments/<comment id>.json`: one file per anchored comment (SHR-006).
+
+Files SHALL be written in one canonical layout: keys in a fixed order, two-space indent, each station on its own text line, coordinates with exactly 6 decimal places, LF line endings and a final newline. The engine package SHALL provide a formatter for this layout, and formatting a proposal that was read from formatted files SHALL give byte-identical files. Scores, costs, riders and any other figure the engine computes SHALL NOT be stored in the files. The share code (SHR-002) SHALL carry the same data as one JSON document, and a share code made before format 2 SHALL still open, with fresh ids given to its lines and stations.
+
+### SHR-014 Stable ids
+Status: Draft · Verification: test
+
+Every line, station, existing-service change and comment SHALL have an id made when it is created, of a type prefix (`ln-`, `st-`, `cm-`) and 6 or more random lower-case letters and digits, that never changes afterwards. Renaming, moving or reordering an object SHALL keep its id. Importing (SHR-003) SHALL replace a missing, malformed or duplicate id with a fresh one.
+
+### SHR-015 Changes to existing services
+Status: Draft · Verification: test
+
+A proposal SHALL be able to change an existing service (SVC-008), not only add new lines. A change SHALL name the baseline line it changes (`of`, the SVC-005 line id), the data release it was made against (`baseline`), and an `action`: `modify` (new headway or hours), `extend` (stations added at either end), `truncate` (cut back to a named station) or `close`. Values SHALL be absolute (the new headway, not a factor). When the line named in `of` is missing from the current data release, the app SHALL show the change as stale and leave it out of the score, without deleting it. Import SHALL apply the same limits as SHR-003 to changes, and a change SHALL never give the proposal a `base` timetable (SVC-008).
+
+### SHR-016 Sign in with GitHub
+Status: Draft · Verification: test
+
+People SHALL sign in with a GitHub App through the site's sign-in route (WEB-025). The app SHOULD request only the Contents, Pull requests, Issues and Metadata repository permissions and the Starring account permission, and SHALL NOT use an OAuth App or the `repo` or `public_repo` scopes. The user's token SHALL be kept only in an encrypted, HttpOnly, Secure, SameSite cookie set by the route; it SHALL NOT be readable by the page's JavaScript, stored in browser storage, or logged. Signing out SHALL clear the cookie and revoke the token.
+
+### SHR-017 Publish and save
+Status: Draft · Verification: manual
+
+Publishing a proposal SHALL create its repository from the template (SHR-012) and then write the proposal's files to it. Each save SHALL be one commit of all changed files, with a message the user can edit, so the repository's history is the proposal's version history. A save SHALL fail without writing anything if the repository changed since the proposal was opened, and offer to merge (SHR-019). Manual check: publish a sample, save twice, and see three commits on GitHub.
+
+### SHR-018 Remix
+Status: Draft · Verification: manual
+
+Remixing someone else's published proposal SHALL fork its repository on GitHub, so changes can go back as a pull request, and SHALL add the original's repository and commit to `parents` and its authors to `credits`. When the user already owns a repository in that fork network, the app SHALL offer to open it, or to make an unlinked copy from the template that still records `parents` and `credits`. Manual check: remix a sample from a second account and open a pull request back to it.
+
+### SHR-019 Merge two proposals
+Status: Draft · Verification: test
+
+The app SHALL merge two proposals by object id (SHR-014), not by text, using a three-way merge: the base SHALL be their common commit when the repositories share history, and empty otherwise. Changes to different objects, or to different fields of one object, SHALL merge without asking. These SHALL be shown as conflicts for the user to settle, on the map with both versions drawn and the scorecard for each choice: the same field set to different values, an edit to an object the other side deleted, and stations inserted at the same place in a line. New lines that share most of their route with another line SHALL raise a warning, not a conflict. The merged proposal SHALL list both sides in `parents`, carry every author in `credits`, and pass the checks of SHR-003 before it is saved, as a commit when the user owns the target repository, as a pull request when the repositories share history, and otherwise as a new proposal.
+
+### SHR-020 Gallery index and trusted scores
+Status: Draft · Verification: test
+
+A scheduled GitHub Action in this repository SHALL find repositories tagged `railsim-proposal` at least once an hour, read the proposal at its latest commit, apply the checks and limits of SHR-003, re-run the engine against the data release the site serves (WEB-023), and write a gallery file and one validated snapshot per proposal to an R2 bucket kept apart from the OSM-derived data releases (principle 8). The gallery SHALL list each proposal's name, owner, stars, region, grade, headline figures, last update, scored commit and data release. The app SHALL read the gallery and snapshots only from the site, never from GitHub's API in the browser. Every score the app shows for a published proposal SHALL be the indexer's, never a figure read from a repository (principle 6), and the indexer SHALL re-score every listed proposal when the site moves to a new data release. The gallery SHALL be sortable by stars, recency and grade, and filterable by region and by the map area in view.
+
+### SHR-021 Stars
+Status: Draft · Verification: manual
+
+A signed-in user SHALL be able to star and unstar a published proposal from the app; a star is a GitHub star on its repository, and the gallery's count SHALL be GitHub's. Manual check: star a proposal in the app and see it on GitHub, then see the count in the gallery after the next index run.
+
+### SHR-022 Gallery moderation
+Status: Draft · Verification: test
+
+The indexer SHALL list a repository only when its proposal passes SHR-003, GitHub detects its licence as CC BY-SA 4.0, and its owner's account is at least 7 days old (placeholder, to tune). A file `moderation/hidden.json` in this repository, changed only by reviewed pull request, SHALL list repositories and owners to leave out, each with a reason, and the indexer SHALL honour it. Every gallery entry SHALL have a Report link that opens a prefilled issue in this repository.
+
+### SHR-023 No account to look or draft
+Status: Draft · Verification: manual
+
+Browsing the gallery, opening a published proposal, drawing, local saving (SHR-005), share codes and `#p=` links SHALL work without signing in. A GitHub account SHALL be needed only to publish, save to a repository, remix, merge into a repository, star or comment on GitHub. The app SHALL let a signed-out user download a proposal folder as a zip in the SHR-013 layout. Manual check: in a private window, open the gallery, open a proposal, change it and share a link.
+
+### SHR-024 Discussion on GitHub
+Status: Draft · Verification: manual
+
+Comments on a published proposal SHOULD be issues in its repository, created from the app with a first line naming the anchor (`Anchor: proposal`, `Anchor: line ln-…` or `Anchor: station st-…`), and the app SHOULD show them anchored on the map like SHR-006 comments, as escaped text (SHR-004). The proposal's owner moderates them with GitHub's own tools.
 
 ## Open questions
 
-- Should published proposals be public by default, with private drafts as an option?
-- Which sign-in methods: email links, GitHub, Google, OpenStreetMap accounts?
+- Should published proposals be public by default, with private drafts as an option? GitHub-first answers this for now: published repositories are public, drafts stay in the browser.
+- ~~Which sign-in methods: email links, GitHub, Google, OpenStreetMap accounts?~~ GitHub (decision 0033). Guest publishing without GitHub is parked.
+- Should stations and bend points snapped to OpenStreetMap store references to the data release's ids instead of copied coordinates, so CC BY-SA proposal files never hold ODbL geometry?
+- Is the extra step of creating the repository on github.com acceptable, or should the GitHub App also ask for the Administration permission so the app can create and fork repositories itself? To settle in the spike.
+- Confirm in the spike that GitHub allows one repository per account in a fork network, and whether a fork can be named differently from its parent.

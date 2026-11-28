@@ -65,6 +65,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | --- | --- | --- | --- |
 | 0022 | [Cloudflare Pages and R2](0022-cloudflare-pages-and-r2.md) ¹ | Cloudflare Pages with region data in R2, on the free tier | Stay on GitHub Pages (rejected); Supabase for proposals and accounts (deferred); Serve from pjcollins.org (rejected); A new domain of its own (deferred) |
 | 0023 | [Fix the flaky speed test](0023-fix-the-flaky-speed-test.md) | Take the median of several runs and loosen the CI limit | Delete the test (rejected) |
+| 0033 | [GitHub-first proposal sharing](0033-github-first-proposal-sharing.md) ¹ | Each proposal is a GitHub repository its author owns, started from a template; stars are GitHub's own; Remixing forks the original repository, so changes can go back as a pull request; Proposals can change existing services, not only add new lines | Supabase for proposals and accounts (rejected); One shared repository with a folder per proposal (rejected); Every proposal a fork of one seed repository (rejected); Sign in through an OAuth App with the public_repo scope (rejected); Guest publishing without a GitHub account, through a project bot account (deferred) |
 
 ## Proposed next
 
@@ -75,7 +76,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | 0026 | [Validate and explain the model](0026-validate-and-explain-the-model.md) | medium | – |
 | 0027 | [Proposal format v2](0027-proposal-format-v2.md) | medium | Adopt v2 before proposals are stored anywhere |
 | 0028 | [Spec and test sweep](0028-spec-and-test-sweep.md) | small | Freeze the prototype, or keep it alongside the app |
-| 0029 | [Publishing and accounts](0029-publishing-and-accounts.md) | large | Score in a Cloudflare Worker beside the R2 data, keep Supabase for accounts and proposals; Node, Fastify and PostGIS, as docs/design.md still says |
+| 0029 | [Publishing and accounts](0029-publishing-and-accounts.md) | large | Re-score in a scheduled GitHub Actions indexer that writes the gallery to R2; Re-score in a Cloudflare Worker beside the R2 data, which needs the paid plan's CPU time |
 | 0030 | [Discussion, forks and compare](0030-discussion-forks-and-compare.md) | large | – |
 | 0031 | [A second, contrasting region](0031-a-second-contrasting-region.md) | medium | Switzerland or the Netherlands |
 | 0032 | [Global data architecture](0032-global-data-architecture.md) | large, design first | – |

@@ -29,7 +29,7 @@ Live at railsimulator.pages.dev with PR previews; GitHub Pages is retired.
 
 ## Notes
 
-Supabase is planned to hold accounts and proposals. A domain of the simulator's own is deferred; until then the site lives at railsimulator.pages.dev.
+Supabase was planned to hold accounts and proposals; decision 0033 drops it in favour of GitHub. A domain of the simulator's own is deferred; until then the site lives at railsimulator.pages.dev.
 
 ## Sources
 
