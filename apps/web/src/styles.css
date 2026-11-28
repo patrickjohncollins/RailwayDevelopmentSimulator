@@ -94,3 +94,7 @@ th{color:var(--quiet);font-weight:600}
 .cardlines{list-style:none;padding-left:0}
 .linkish{background:none;border:0;padding:2px 0;color:inherit;text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit}
 @media(max-width:600px){.card{top:8px;max-height:calc(100% - 110px)}}
+/* SVC-016: "Add to my proposal" in the projects list and in a project's popup */
+button.link { background: none; border: none; padding: 0 4px; min-height: 44px; color: var(--ink); text-decoration: underline; cursor: pointer; }
+.maplibregl-popup button.popbtn { display: block; margin-top: 8px; min-height: 44px; }
+.maplibregl-popup a { display: block; margin-top: 4px; }

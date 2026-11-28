@@ -1,0 +1,133 @@
+// Tests for spec 006: GTFS rail services (SVC-001 to SVC-006, SVC-015) and existing lines in the engine (SVC-008).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as G from '../data/scripts/gtfs-to-services.mjs';
+import * as E from '../packages/engine/src/index.ts';
+
+// A tiny made-up feed: one light rail route (3 stations, every 15 min, 06:00 to 08:00) and one bus route.
+const csv = (s) => G.parseCsv(s.trim() + '\n');
+const tripsCsv = ['route_id,service_id,trip_id,direction_id', ...Array.from({ length: 9 }, (_, i) => `L,wk,L${i},0`), 'L,wk,R0,1', 'B,wk,B0,0', 'L,sat,S0,0'].join('\n');
+const pad = (n) => String(n).padStart(2, '0');
+const stopTimes = ['trip_id,arrival_time,departure_time,stop_id,stop_sequence'];
+for (let i = 0; i < 9; i++) {
+  const t0 = 6 * 60 + i * 15, at = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}:00`;
+  stopTimes.push(`L${i},${at(t0)},${at(t0)},p1,1`, `L${i},${at(t0 + 6)},${at(t0 + 7)},s2,2`, `L${i},${at(t0 + 14)},${at(t0 + 14)},s3,3`);
+}
+stopTimes.push('R0,07:00:00,07:00:00,s3,1', 'R0,07:14:00,07:14:00,p1,3', 'B0,06:00:00,06:00:00,s2,1', 'B0,06:30:00,06:30:00,s3,2');
+const feed = {
+  agency: csv('agency_id,agency_name\nA,Test Transit'),
+  routes: csv('route_id,agency_id,route_short_name,route_long_name,route_type,route_color\nL,A,X,Line,0,6E2C8C\nB,A,9,Bus,3,'),
+  trips: csv(tripsCsv),
+  stopTimes: csv(stopTimes.join('\n')),
+  stops: csv('stop_id,stop_name,stop_lat,stop_lon,parent_station\nS1,Alpha Station,0.0000,0.0000,\np1,Alpha Station Platform 1,0.0001,0.0000,S1\ns2,Middle,0.0000,0.0500,\ns3,Far Away,0.0000,0.1000,'),
+  calendar: csv('service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nwk,1,1,1,1,1,0,0,20260101,20271231\nsat,0,0,0,0,0,1,0,20260101,20271231'),
+  calendarDates: csv('service_id,date,exception_type\nwk,20261201,2'),
+};
+const osm = [{ id: 'n1', name: 'Alpha', lon: 0.0003, lat: 0, type: 'tram_stop' }, { id: 'n2', name: 'Middle Stop', lon: 0.0502, lat: 0.0001, type: 'tram_stop' }];
+
+test('SVC-002 only rail route types are kept', () => {
+  for (const t of [0, 1, 2, 12, 100, 117, 400, 900, 906]) assert.ok(G.isRailType(t), `type ${t}`);
+  for (const t of [3, 4, 5, 7, 11, 200, 700, 1000]) assert.ok(!G.isRailType(t), `type ${t}`);
+});
+
+test('SVC-003 the representative day is the first Tuesday with service, skipping removed dates', () => {
+  // 2026-11-28 is a Saturday; Tuesday 2026-12-01 is removed by calendar_dates, so the next Tuesday is chosen.
+  assert.equal(G.representativeDay(feed, feed.trips, '2026-11-28'), '20261208');
+  const satOnly = { ...feed, calendar: feed.calendar.filter((c) => c.service_id === 'sat') };
+  assert.equal(G.representativeDay(satOnly, feed.trips, '2026-11-28'), '20261128', 'busiest day when no Tuesday has service');
+});
+
+test('SVC-004 stations match OSM by name within 300 m, otherwise nearest, otherwise not at all', () => {
+  const a = G.matchStation({ name: 'Alpha Station', lon: 0, lat: 0 }, osm);
+  assert.equal(a.method, 'name'); assert.equal(a.osm.id, 'n1'); assert.ok(a.d > 25 && a.d < 40);
+  assert.equal(G.matchStation({ name: 'Something else', lon: 0.0501, lat: 0 }, osm).method, 'nearest');
+  assert.equal(G.matchStation({ name: 'Alpha', lon: 0.0048, lat: 0 }, osm), null, '500 m away');
+  assert.equal(G.normName('Union Station Stop'), 'union');
+});
+
+test('SVC-005 one line per route with headway, hours and median segment times', () => {
+  const { lines, report } = G.deriveLines(feed, { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' });
+  assert.equal(lines.length, 1, 'bus route left out');
+  const l = lines[0];
+  assert.equal(l.mode, 'tram');
+  assert.equal(l.name, 'X Line');
+  assert.equal(l.color, '#6e2c8c');
+  assert.deepEqual(l.st.map((s) => s.name), ['Alpha', 'Middle Stop', 'Far Away']);
+  assert.equal(l.st[0].id, 'n1', 'matched stations take the OSM id');
+  assert.equal(l.trips, 9);
+  assert.equal(l.hw, 15);
+  assert.equal(l.hours, 2, '9 trips × 15 min ≈ 2 h');
+  assert.deepEqual(l.base, { hw: 15, hours: 2, t: [7, 7] });
+  assert.equal(report.find((x) => x.gtfs === 'Far Away').method, 'unmatched');
+});
+
+test('SVC-005 stations outside the region are clipped, and a once-a-day train keeps one trip', () => {
+  const one = { ...feed, trips: feed.trips.filter((t) => t.trip_id === 'L0') };
+  const { lines } = G.deriveLines(one, { feedId: 'test', bbox: [-1, -1, 0.07, 1], osmStations: osm, date: '20261208' });
+  assert.deepEqual(lines[0].st.map((s) => s.name), ['Alpha', 'Middle Stop']);
+  assert.equal(lines[0].hw, 240);
+  assert.equal(lines[0].hours * 60 / lines[0].hw, 1, 'one trip a day');
+});
+
+test('SVC-001 SVC-015 the Colorado curated file lists feeds and projects', () => {
+  const c = JSON.parse(readFileSync(new URL('../data/curated/colorado.json', import.meta.url), 'utf8'));
+  for (const f of c.gtfs) { assert.ok(f.id && f.url && f.terms && f.label); assert.equal(typeof f.publishDerived, 'boolean'); }
+  assert.ok(c.projects.length >= 1);
+});
+
+test('SVC-015 project stops resolve against places, unknown places are dropped and missing headways are placeholders', () => {
+  const places = [{ id: 'a', n: 'Alpha', lon: 0, lat: 0 }, { id: 'b', n: 'Beta', lon: 1, lat: 0 }];
+  const [p, q] = G.resolveProjects([
+    { name: 'Test rail', status: 'funded', mode: 'reg', hw: 240, hours: 12, opens: '2029', source: 'https://example.org', stops: ['Alpha', 'Nowhere', 'Beta'] },
+    { name: 'Idea', status: 'weird', stops: ['Alpha', ['Gamma', 2, 0]] },
+  ], places);
+  assert.deepEqual(p.st.map((s) => s.id), ['a', 'b']);
+  assert.equal(p.placeholder, undefined);
+  assert.equal(q.status, 'proposed');
+  assert.equal(q.placeholder, true);
+  assert.equal(q.st[1].name, 'Gamma');
+});
+
+// A flat made-up region for the engine checks.
+const region = { id: 'f', name: 'F', places: [{ id: 'a', n: 'Alpha', lon: 0, lat: 0, pop: 300000, el: 100, vis: 0 }, { id: 'b', n: 'Beta', lon: 0.5, lat: 0, pop: 300000, el: 100, vis: 0 }], railways: [], terrain: () => 0 };
+const st = [{ id: 'a', name: 'Alpha', lon: 0, lat: 0 }, { id: 'b', name: 'Beta', lon: 0.5, lat: 0 }];
+
+test('SVC-008 an unchanged existing line adds no capital cost and uses scheduled times', () => {
+  const L = { name: 'Today', mode: 'reg', hw: 30, hours: 18, st, base: { hw: 30, hours: 18, t: [42] } };
+  const a = E.analyzeLine(L, region);
+  assert.equal(a.capex, 0);
+  assert.equal(a.segs[0].time, 42);
+  assert.ok(a.opex > 0, 'operating cost still counts');
+  const plain = E.analyzeLine({ ...L, base: undefined }, region);
+  assert.ok(plain.capex > 0);
+  assert.equal(a.opex, plain.opex);
+});
+
+test('SVC-008 halving an existing line\'s headway costs only the extra trains', () => {
+  const base = { hw: 30, hours: 18, t: [42] };
+  const now = E.analyzeLine({ name: 'Today', mode: 'reg', hw: 30, hours: 18, st, base }, region);
+  const more = E.analyzeLine({ name: 'Today', mode: 'reg', hw: 15, hours: 18, st, base }, region);
+  assert.equal(more.civil + more.stations, 0);
+  assert.equal(more.trains, (more.fleet - now.fleet) * E.MODES.reg.train);
+  assert.ok(more.trains > 0);
+});
+
+test('SVC-008 an imported proposal never keeps a base timetable', () => {
+  const p = E.sanitizeProposal({ lines: [{ name: 'x', mode: 'reg', hw: 30, hours: 18, st, base: { hw: 30, hours: 18 } }] }, region);
+  assert.equal(p.lines[0].base, undefined);
+});
+
+test('SVC-009 headline figures are the change against today\'s services', async () => {
+  const { change, projectLine } = await import('../apps/web/src/lib/services.ts');
+  const today = { name: 'Today', mode: 'reg', hw: 30, hours: 18, st, base: { hw: 30, hours: 18, t: [42] } };
+  const base = E.network([today], {}, region);
+  const added = { name: 'New', mode: 'reg', hw: 30, hours: 18, st: [st[1], { name: 'East', lon: 1, lat: 0 }] };
+  const full = E.network([today, added], {}, region);
+  const c = change(full, base);
+  assert.ok(Math.abs(c.capex - E.analyzeLine(added, region).capex) < 1e-9, 'capital cost is the new line only');
+  assert.ok(Math.abs(c.total - (full.total - base.total)) < 1e-9);
+  assert.equal(change(full, null).total, full.total, 'with services off the figures are SIM-015');
+  const p = projectLine({ name: 'P', status: 'proposed', mode: 'reg', hw: 60, hours: 18, source: '', st }, '#123456');
+  assert.equal(p.base, undefined, 'SVC-016 an added project is fully costed');
+});

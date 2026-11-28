@@ -13,6 +13,7 @@ import { TOOLS, lineWarnings, toolForKey, type Tool } from './lib/preview.ts';
 import { lineComments, stationCard } from './lib/cards.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
 import { Profile } from './Profile.tsx';
+import { change, projectLine, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
 
 const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'] };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -29,8 +30,11 @@ const blank = (scen = 'sandbox'): Proposal => ({ name: 'My proposal', author: ''
 
 export function App() {
   const [region, setRegion] = useState<LoadedRegion | null>(null);
+  const [services, setServices] = useState<ServicesFile>(EMPTY_SERVICES);
   const [error, setError] = useState('');
   useEffect(() => {
+    // SVC-006: optional; without it the app runs with no existing services or projects.
+    fetch(asset('data/services-colorado.json')).then((r) => (r.ok ? r.json() : null)).then((f) => setServices(readServices(f))).catch(() => {});
     fetch(asset('data/region-colorado.json'))
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<RegionFile>; })
       .then((f) => setRegion(toRegion(f)))
@@ -53,10 +57,10 @@ export function App() {
   const full = useMemo(() => (region && elevation ? { ...region, elevation } : region), [region, elevation]);
   if (error) return <div className="loading" role="alert">{error}</div>;
   if (!full) return <div className="loading">Loading Colorado…</div>;
-  return <Simulator region={full} hasTerrain={hasTerrain} />;
+  return <Simulator region={full} hasTerrain={hasTerrain} services={services} />;
 }
 
-function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: boolean }) {
+function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; hasTerrain: boolean; services: ServicesFile }) {
   const [terrain3d, setTerrain3d] = useState(false);
   const [hist, setHist] = useState<History<Proposal>>(() => start(proposalFromHash(location.hash, region) ?? sampleProposal(0, region)));
   const proposal = hist.present;
@@ -68,6 +72,8 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
   const [ski, setSki] = useState(true);
   const [seasons, setSeasons] = useState(true); // WEB-022
   const [spikes, setSpikes] = useState(false);
+  const [existingOn, setExistingOn] = useState(true); // SVC-010: on by default
+  const [plannedOn, setPlannedOn] = useState(true); // SVC-016: on by default
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [msg, setMsg] = useState('');
   const [fitKey, setFitKey] = useState(0);
@@ -78,7 +84,16 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
   const load = (p: Proposal) => { setHist(start(p)); setSel(p.lines.length ? 0 : -1); setDrawing(-1); };
 
   const live = useMemo(() => proposal.lines.filter((l) => l.st.length > 1), [proposal]);
-  const R = useMemo(() => network(live, { ski, seasons }, region), [live, ski, seasons, region]);
+  // SVC-008, SVC-009: today's services run underneath the proposal; headline figures are the change they make.
+  const existing = useMemo(() => (existingOn ? services.lines : []), [existingOn, services]);
+  const B = useMemo(() => (existing.length ? network(existing, { ski, seasons }, region) : null), [existing, ski, seasons, region]);
+  const R = useMemo(() => network([...existing, ...live], { ski, seasons }, region), [existing, live, ski, seasons, region]);
+  const C = change(R, B), off = existing.length;
+  const adopt = (pi: number) => {
+    const pr = services.projects[pi], n = proposal.lines.filter((l) => l.mode === pr.mode).length;
+    edit((p) => { p.lines.push(projectLine(pr, PALETTE[pr.mode][n % 3])); return p; });
+    setSel(proposal.lines.length); setMsg(`Added “${pr.name}” to your proposal. It is costed like any new line.`);
+  };
   const scen = SCENARIOS.find((s) => s.id === proposal.scen) ?? SCENARIOS[0];
 
   const finish = useCallback(() => {
@@ -121,11 +136,11 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
 
   const goals = scen.goals.map((g) => {
     if ('link' in g) return { ok: townsConnected(live, region, g.link[0], g.link[1]), text: `Connect ${g.link[0]} to ${g.link[1]}` };
-    if ('riders' in g) return { ok: R.total >= g.riders, text: `At least ${fmt(g.riders)} riders a day` };
+    if ('riders' in g) return { ok: C.total >= g.riders, text: `At least ${fmt(g.riders)} riders a day` };
     return { ok: live.some((l) => l.mode === 'tram'), text: 'Build at least one tram line' };
   });
-  if (scen.goals.length) goals.push({ ok: R.capex <= scen.budget, text: `Stay within ${money(scen.budget)}` });
-  const pct = R.capex / scen.budget;
+  if (scen.goals.length) goals.push({ ok: C.capex <= scen.budget, text: `Stay within ${money(scen.budget)}` });
+  const pct = C.capex / scen.budget;
   const stationNames = [...new Set(proposal.lines.flatMap((l) => l.st.map((s) => s.name)))];
 
   const share = async () => {
@@ -139,6 +154,7 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
     <div className="app">
       <div className="mapwrap">
         <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine} onCard={setCard}
+          existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
@@ -146,11 +162,11 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
         <Toolbar tool={tool} onPick={pickTool} />
         {card?.kind === 'station' && <StationCardView k={card.key} proposal={proposal} R={R} region={region} onClose={() => setCard(null)} onLine={(li) => { setSel(li); setCard({ kind: 'line', li }); }} />}
         {card?.kind === 'line' && proposal.lines[card.li] && <LineCardView line={proposal.lines[card.li]} proposal={proposal} region={region}
-          riders={live.indexOf(proposal.lines[card.li]) >= 0 ? R.lineRiders[live.indexOf(proposal.lines[card.li])] : 0} onClose={() => setCard(null)}
+          riders={live.indexOf(proposal.lines[card.li]) >= 0 ? R.lineRiders[off + live.indexOf(proposal.lines[card.li])] : 0} onClose={() => setCard(null)}
           onStation={(k) => setCard({ kind: 'station', key: k })} />}
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
-        <Legend spikes={spikes} onSpikes={setSpikes} />
+        <Legend spikes={spikes} onSpikes={setSpikes} existing={existing.length > 0} planned={plannedOn} />
       </div>
       <aside className="panel">
         <section className="sec">
@@ -164,15 +180,16 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
 
         <section className="sec" aria-live="polite">
           <div className="score">
-            <div className="grade" title="Grade from lifetime cost per trip">{live.length ? grade(R.perTrip) : '–'}</div>
-            <div><div className="small">{seasons ? 'Average daily riders' : 'Daily riders'}</div><div className="big">{fmt(R.total)}</div>
-              <div className="small">{live.length ? `Lifetime cost ${R.perTrip < 0 ? 'covered by fares' : '$' + R.perTrip.toFixed(2) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div></div>
+            <div className="grade" title="Grade from lifetime cost per trip">{live.length ? grade(C.perTrip) : '–'}</div>
+            <div><div className="small">{B ? (seasons ? 'Extra average daily riders' : 'Extra daily riders') : seasons ? 'Average daily riders' : 'Daily riders'}</div><div className="big">{B && C.total > 0 ? '+' : ''}{fmt(C.total)}</div>
+              <div className="small">{live.length ? `Lifetime cost ${C.perTrip < 0 ? 'covered by fares' : '$' + C.perTrip.toFixed(2) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div>
+              {B && <div className="small">{fmt(R.total)} a day on the whole network, {fmt(B.total)} on today's services</div>}</div>
           </div>
-          <div className="row spread"><span>Capital cost <b>{money(R.capex)}</b></span><span className="small">budget {money(scen.budget)}</span></div>
+          <div className="row spread"><span>Capital cost <b>{money(C.capex)}</b></span><span className="small">budget {money(scen.budget)}</span></div>
           <div className={'meter' + (pct > 1 ? ' over' : '')}><i style={{ width: `${Math.min(100, pct * 100)}%` }} /></div>
           <div className="kpis">
-            <div>Operating cost<b>{money(R.opex)} / yr</b></div><div>Fare revenue<b>{money(R.revY)} / yr</b></div>
-            <div>Farebox recovery<b>{Math.round(R.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(R.co2)} t / yr</b></div>
+            <div>{B ? 'Extra operating cost' : 'Operating cost'}<b>{money(C.opex)} / yr</b></div><div>{B ? 'Extra fare revenue' : 'Fare revenue'}<b>{money(C.revY)} / yr</b></div>
+            <div>Farebox recovery<b>{Math.round(C.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(C.co2)} t / yr</b></div>
           </div>
           {seasons && live.length > 0 && <details className="small"><summary>Busiest: {R.peak.n.toLowerCase()}, {fmt(R.peak.riders)} riders</summary>
             <ul>{R.days.map((d) => <li key={d.id}>{d.n}: {fmt(d.riders)} riders a day, {d.days} days a year</li>)}</ul></details>}
@@ -202,7 +219,7 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
         <section className="sec">
           <h2>Your lines</h2>
           {!proposal.lines.length && <p className="small">No lines yet. Pick a mode above, then click on the map.</p>}
-          {proposal.lines.map((l, i) => <LineCard key={i} line={l} i={i} sel={sel === i} riders={live.indexOf(l) >= 0 ? R.lineRiders[live.indexOf(l)] : 0}
+          {proposal.lines.map((l, i) => <LineCard key={i} line={l} i={i} sel={sel === i} riders={live.indexOf(l) >= 0 ? R.lineRiders[off + live.indexOf(l)] : 0}
             region={region} onSelect={() => setSel(sel === i ? -1 : i)}
             onChange={(f) => edit((p) => { p.lines[i] = f(p.lines[i]); return p; })}
             onDelete={() => { edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); setCard(null); }}
@@ -250,6 +267,16 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
           onAdd={(c) => edit((p) => ({ ...p, comments: [...p.comments, c] }))} />
 
         <section className="sec">
+          <h2>Today's services and what's coming</h2>
+          {/* SVC-010, SVC-016 */}
+          <label className="row check"><input type="checkbox" checked={existingOn} onChange={(e) => setExistingOn(e.target.checked)} disabled={!services.lines.length} /> Include today's rail services ({services.lines.length} lines)</label>
+          <label className="row check"><input type="checkbox" checked={plannedOn} onChange={(e) => setPlannedOn(e.target.checked)} /> Show lines under construction and planned</label>
+          {!services.lines.length && <p className="small">Today's services are not in this data build yet.</p>}
+          {existing.length > 0 && <p className="small">Your lines connect to today's services, which run underneath them at no capital cost. Riders, costs and the grade above are what your proposal adds.</p>}
+          {plannedOn && services.projects.length > 0 && <ul className="goals">{services.projects.map((p, i) => <li key={i}>{p.name}: {STATUS_LABEL[p.status].toLowerCase()}{p.opens ? `, ${p.opens}` : ''} <button className="link" onClick={() => adopt(i)}>Add to my proposal</button></li>)}</ul>}
+        </section>
+
+        <section className="sec">
           <h2>Map and assumptions</h2>
           <label className="row check"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasonal demand: five typical days, with ski traffic on winter weekends</label>
           {!seasons && <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>}
@@ -261,6 +288,8 @@ function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: b
             : 'Terrain is approximated from mountain ranges because the elevation data is not loaded.'}</p>
           <h2>About the data</h2>
           <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}, public domain, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. <a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
+          {/* SVC-007, SVC-010: each agency's data under its own terms, never the project's licences */}
+          {services.feeds.map((f) => <p className="small" key={f.id}>{f.name} services: {f.label} (<a href={f.terms} target="_blank" rel="noopener">terms</a>), timetable for {f.day ? `${f.day.slice(0, 4)}-${f.day.slice(4, 6)}-${f.day.slice(6)}` : 'an unknown day'}.</p>)}
         </section>
       </aside>
     </div>
@@ -315,10 +344,14 @@ function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors:
   );
 }
 
-function Legend({ spikes, onSpikes }: { spikes: boolean; onSpikes(on: boolean): void }) {
+function Legend({ spikes, onSpikes, existing, planned }: { spikes: boolean; onSpikes(on: boolean): void; existing: boolean; planned: boolean }) {
   const items: [string, string][] = [['Mainline', `linear-gradient(${RAIL_COLORS.main},${RAIL_COLORS.main})`], ['Branch', `linear-gradient(${RAIL_COLORS.branch},${RAIL_COLORS.branch})`],
     ['Light rail', `linear-gradient(${RAIL_COLORS.light_rail},${RAIL_COLORS.light_rail})`], ['Disused', `repeating-linear-gradient(90deg,${RAIL_COLORS.disused} 0 6px,transparent 6px 9px)`],
     ['Abandoned (zoom in)', `repeating-linear-gradient(90deg,${RAIL_COLORS.abandoned} 0 2px,transparent 2px 6px)`], ['Heritage', `repeating-linear-gradient(90deg,${RAIL_COLORS.heritage} 0 3px,transparent 3px 5px)`]];
+  if (existing) items.unshift(["Today's service", `linear-gradient(${MODES.reg.col},${MODES.reg.col})`]); // SVC-010
+  if (planned) items.push(['Under construction', `repeating-linear-gradient(90deg,${RAIL_COLORS.construction} 0 6px,transparent 6px 9px)`],
+    ['Proposed', `repeating-linear-gradient(90deg,${RAIL_COLORS.proposed} 0 2px,transparent 2px 5px)`],
+    ['Planned project', `repeating-linear-gradient(90deg,${MODES.reg.col} 0 6px,#fff 6px 9px)`]); // SVC-014, SVC-016
   return <div className="legend" aria-label="Map legend">{items.map(([n, bg]) => <span key={n}><i className="sw" style={{ background: bg }} />{n}</span>)}
     {/* WEB-017 */}
     <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>

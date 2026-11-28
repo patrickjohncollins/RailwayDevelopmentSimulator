@@ -28,7 +28,9 @@ export interface Region {
 }
 
 export interface Station { id?: string; name: string; lon: number; lat: number; via?: LngLat[] } // via: SIM-021 bend points to the next station
-export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[] }
+/** SVC-008: today's timetable for an existing-service line: headway (min), hours, scheduled segment times (min). */
+export interface BaseTimetable { hw: number; hours: number; t?: number[] }
+export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[]; base?: BaseTimetable }
 export interface Comment { who: string; at: string; text: string }
 export interface Proposal { name: string; author: string; scen: string; lines: Line[]; comments: Comment[] }
 /** ski: SIM-010 ski traffic on the average day. seasons: CAL-004 representative day types instead of one average day. */
@@ -415,11 +417,19 @@ export interface LineResult {
 
 export function analyzeLine(L: Line, region: Region, cache?: StationCache): LineResult {
   const M = MODES[L.mode], segs: Segment[] = [];
-  for (let i = 0; i < L.st.length - 1; i++) segs.push(seg(L.st[i], L.st[i + 1], L.mode, region, cache));
+  for (let i = 0; i < L.st.length - 1; i++) {
+    const g = seg(L.st[i], L.st[i + 1], L.mode, region, cache), t = L.base?.t?.[i];
+    if (L.base) g.cost = 0; // SVC-008: existing track costs nothing
+    if (t !== undefined && Number.isFinite(t) && t > 0) g.time = t; // SVC-008: scheduled time replaces SIM-007
+    segs.push(g);
+  }
   const len = segs.reduce((s, x) => s + x.len, 0), time = segs.reduce((s, x) => s + x.time, 0);
   const tunnel = segs.reduce((s, x) => s + x.tunnel, 0);
   const rt = 2 * time + 12, fleet = L.st.length > 1 ? Math.ceil((rt / L.hw) * 1.1) : 0;
-  const civil = segs.reduce((s, x) => s + x.cost, 0), stations = L.st.length * M.st, trains = fleet * M.train;
+  const civil = segs.reduce((s, x) => s + x.cost, 0), stations = L.base ? 0 : L.st.length * M.st;
+  // SVC-008: an existing line pays only for trains beyond those its current timetable needs.
+  const baseFleet = L.base && L.st.length > 1 ? Math.ceil((rt / L.base.hw) * 1.1) : 0;
+  const trains = Math.max(0, fleet - baseFleet) * M.train;
   const tkm = 2 * len * ((L.hours * 60) / L.hw) * 365, opex = (tkm * M.tkm) / 1e6;
   return { segs, len, time, tunnel, rt, fleet, civil, stations, trains, capex: civil + stations + trains, opex, tkm };
 }
@@ -635,7 +645,7 @@ export function sanitizeProposal(input: unknown, region?: Region): Proposal {
         name: str(l.name, 'Line', 60),
         mode: l.mode as ModeId,
         hw: Math.min(240, Math.max(2, +l.hw || 30)),
-        hours: Math.min(24, Math.max(1, +l.hours || 18)),
+        hours: Math.min(24, Math.max(1, +l.hours || 18)), // SVC-008: no `base` survives import
         color: typeof l.color === 'string' && /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '',
         st: l.st.slice(0, 100)
           .filter((s: any) => s && Number.isFinite(+s.lon) && Number.isFinite(+s.lat) && Math.abs(+s.lat) <= 90 && Math.abs(+s.lon) <= 180)

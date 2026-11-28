@@ -1,6 +1,6 @@
 # 006 Existing services from GTFS
 
-Status: Accepted in part (SVC-001 to SVC-010, SVC-014 to SVC-016)
+Status: Implemented in part (SVC-010 and SVC-014 await a manual check on a real data build)
 Owner: Patrick
 Related: constitution principles 3, 4, 5, 7 and 8; specs 001 (SIM-008, SIM-009, SIM-017), 003 (SHR-001), 004 (DATA-002, DATA-003, DATA-008), 005 (WEB-010)
 
@@ -32,22 +32,22 @@ The 300 m matching radius, the 160 km/h high speed threshold and the 500 KB size
 ## Requirements
 
 ### SVC-001 Feed list per region
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 A region's curated file (`data/curated/<region>.json`) SHALL be able to list GTFS feeds, each with an `id`, a download `url`, an optional Mobility Database id `mdbId`, a `terms` URL and a `publishDerived` flag. The build SHALL skip a feed whose `publishDerived` is not `true`.
 
 ### SVC-002 Rail filter
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The build SHALL keep only routes whose `route_type` is 0, 1, 2 or 12, or an extended type from 100 to 117 or 400 to 405 or 900 to 906, with their trips, stop times and stops.
 
 ### SVC-003 Representative day
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The build SHALL derive services from one representative day: the first Tuesday on or after the build date, within the next 28 days, on which the feed has at least one trip, counting services from `calendar.txt` (weekday flag and date range) and the additions and removals in `calendar_dates.txt`. When no Tuesday in that window has a trip, it SHALL use the day in the window with the most trips, the earliest such day on a tie. The chosen date SHALL be recorded in the output.
 
 ### SVC-004 Station matching
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 GTFS stops SHALL be grouped by `parent_station` where one is given. Each group SHALL be matched to a named OSM station or stop in the region file (DATA-002) within 300 m, preferring an exact match of normalised names (lower case, accents and punctuation removed, the words "station" and "stop" dropped), otherwise the nearest. Each match SHALL record the OSM id, the distance in metres and the method (`name` or `nearest`). A matched station SHALL take the OSM station's id, name and position, so lines a user snaps to that station share it (SIM-009). An unmatched group SHALL keep its GTFS name and position and be listed in a match report.
 
@@ -56,7 +56,7 @@ Acceptance:
 - A GTFS station 500 m from every OSM station is unmatched and appears in the report.
 
 ### SVC-005 Line derivation
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 For each route on the representative day, the build SHALL produce one existing-service line in the proposal line format (SHR-001):
 - stations: the most frequent stop sequence in direction 0 (or the only direction given), ties broken by the earliest first departure, keeping only the longest run of consecutive stations inside the region's bounding box. A route with fewer than two stations inside the box SHALL be left out;
@@ -69,12 +69,12 @@ For each route on the representative day, the build SHALL produce one existing-s
 The line SHALL also carry its route's `route_short_name` or `route_long_name`, its colour from `route_color` when given, the agency name and the source feed id.
 
 ### SVC-006 Services file
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The build SHALL write `services-<region>.json` with the derived lines, their segment times, the source feed id, the representative date, the feed's download date and the curated projects (SVC-015). It SHALL be published in the same release as the other WEB-010 files and SHALL be under 500 KB gzipped; the build SHALL warn when it is not. The app SHALL keep working, without existing services or projects, when the file is missing.
 
 ### SVC-007 Licence handling
-Status: Accepted · Verification: review
+Status: Implemented · Verification: review
 
 Raw GTFS feeds SHALL NOT be committed to git or published as release assets. Only the derived services file and the match report SHALL be published, stored apart from OSM-derived data and from user proposals (principle 8). Every feed SHALL be listed under DATA-008 with its source URL, terms, attribution text and download date, and the release's `SOURCES.md` SHALL include it.
 
@@ -85,7 +85,7 @@ Derived data SHALL NOT be labelled with the project's own licences (CC BY 4.0, C
 When an agency objects or its terms stop allowing redistribution, that feed's `publishDerived` flag SHALL be set to `false` (SVC-001), and the next build SHALL leave its lines out.
 
 ### SVC-008 Existing lines in the engine
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The engine SHALL accept existing-service lines as part of its input: a line with a `base` timetable (headway, hours and optional scheduled segment times). An existing line SHALL carry no capital cost for track or stations, and its train cost SHALL count only the trains beyond those its `base` timetable needs. Its operating cost SHALL be counted in full, as part of the baseline (SVC-009). Segment times SHALL be the scheduled times where given, in place of SIM-007 estimates, both for the line's own run time and in routing (SIM-009). Importing a proposal (SHR-003) SHALL drop any `base`, so a shared proposal cannot claim free infrastructure.
 
@@ -95,7 +95,7 @@ Acceptance:
 - An imported proposal never contains a line with a `base`.
 
 ### SVC-009 Change against the baseline
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 When existing services are on, the scorecard's headline figures (grade, daily riders, capital cost, operating cost, fare revenue, farebox recovery, CO2 avoided) SHALL be the change the proposal makes: the network of existing services plus the proposal, minus existing services alone. The grade SHALL use the lifetime cost per trip of that change (SIM-015). The scorecard SHALL also show daily riders for the whole network. Scenario goals on riders and budget (MAP-009) SHALL use the change. When existing services are off, every figure SHALL be as in SIM-015.
 
@@ -125,12 +125,12 @@ Status: Accepted · Verification: manual
 The map SHALL draw OSM railways tagged `railway=construction` as "Under construction" and `railway=proposed` as "Proposed", from zoom 6, each in its own style distinct from existing railways (WEB-005) and from the user's lines, with both in the legend. They SHALL stay out of the engine's corridor reuse (DATA-009).
 
 ### SVC-015 Curated projects
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`construction`, `funded` or `proposed`), a mode, an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file. Numbers such as headways that the source does not state SHALL be flagged as placeholders.
 
 ### SVC-016 Projects on the map
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 Curated projects SHALL be shown on the map by default, as dashed lines in their mode colour with a casing that marks their status, and SHALL be listed in the legend. They SHALL NOT count in the scorecard. Clicking one SHALL show its name, status, expected opening, stops and source link, and SHALL offer "Add to my proposal", which copies it into the proposal as an ordinary line, fully costed. One control SHALL hide and show them with the OSM lines of SVC-014.
 
