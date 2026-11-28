@@ -34,6 +34,12 @@ Behavior is defined in [`specs/`](specs/) as numbered, testable requirements, gu
 
 Background: [docs/design.md](docs/design.md).
 
+### How it got here
+
+Every decision so far, and the proposed next steps, are logged in [docs/decisions/](docs/decisions/) and drawn as a railway: the solid line is what was chosen, buffer stops are options turned down, dashed spurs were parked, and the branches after "today" are proposals still to decide.
+
+[![Decision map of the Railway Development Simulator](docs/decisions/map.svg)](docs/decisions/)
+
 ## Develop
 
 Requires Node 22.18 or later. The engine has no runtime dependencies; the web app uses React, MapLibre GL and PMTiles.
@@ -43,6 +49,7 @@ npm ci            # install TypeScript
 npm test          # engine tests and spec traceability
 npm run build     # rebuild prototype/index.html from prototype/src/
 npm run build:web # build the web app into apps/web/dist
+npm run decisions # regenerate the decision log index and map
 npm run check     # what CI runs
 ```
 

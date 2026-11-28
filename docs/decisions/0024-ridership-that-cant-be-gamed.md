@@ -6,7 +6,7 @@ phase: demand
 source: chat
 requirements: SIM-011, SIM-012, SIM-013, SIM-034, CAL-004, UI-006
 specs: 001, 007, 008
-prs: 
+prs: 39
 ---
 
 # 0024 Ridership that can't be gamed
@@ -30,3 +30,4 @@ Patrick chose splitting by travel time in the project chat on 28 November 2026. 
 ## Sources
 
 - Design review of 28 November 2026, findings 1 and 2 and roadmap item 1
+- [PR 39](https://github.com/patrickjohncollins/railwaydevelopmentsimulator/pull/39)

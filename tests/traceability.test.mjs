@@ -47,6 +47,6 @@ test('every implemented, test-verified requirement is named in a test', () => {
 
 test('every requirement ID named in a test exists in a spec', () => {
   const known = new Set(reqs.map((r) => r.id));
-  const named = new Set(testText.match(/\b(?:SIM|MAP|SHR|DATA|WEB|SVC|CAL|UI)-\d{3}\b/g) ?? []);
+  const named = new Set(testText.match(/\b(?:SIM|MAP|SHR|DATA|WEB|SVC|CAL|UI|DEC)-\d{3}\b/g) ?? []);
   assert.deepEqual([...named].filter((id) => !known.has(id)), []);
 });
