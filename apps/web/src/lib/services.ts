@@ -13,11 +13,42 @@ export const EMPTY_SERVICES: ServicesFile = { region: '', built: '', feeds: [], 
 
 export const STATUS_LABEL: Record<ProjectStatus, string> = { construction: 'Under construction', funded: 'Funded, in development', proposed: 'Proposed' };
 
-/** SVC-006: the file is optional; anything malformed is treated as no services. */
-export function readServices(x: unknown): ServicesFile {
+/** Where readServices looks up station and place ids (SVC-017): the region file of the same release. */
+export interface ServiceLookup { stations: { id?: string; name: string; lon: number; lat: number }[]; places: { id: string; n: string; lon: number; lat: number }[] }
+
+type Ref = Partial<Station> & { id?: string };
+const located = (s: Ref): s is Station => typeof s.name === 'string' && Number.isFinite(s.lon) && Number.isFinite(s.lat);
+
+/**
+ * SVC-006: the file is optional; anything malformed is treated as no services.
+ * SVC-017: a station or stop given by id alone takes its name and position from the region file. A line with a station
+ * that can't be found is left out, since its segment times would no longer line up; a project just loses that stop (SVC-015).
+ * Older files that still carry names and positions are read as they are.
+ */
+export function readServices(x: unknown, region: ServiceLookup): ServicesFile {
   const f = x as Partial<ServicesFile> | null;
   if (!f || !Array.isArray(f.lines)) return EMPTY_SERVICES;
-  return { region: String(f.region ?? ''), built: String(f.built ?? ''), feeds: Array.isArray(f.feeds) ? f.feeds : [], lines: f.lines.filter((l) => l && Array.isArray(l.st) && l.st.length > 1 && l.base), projects: Array.isArray(f.projects) ? f.projects : [] };
+  const stations = new Map(region.stations.filter((s) => s.id).map((s) => [s.id!, { id: s.id, name: s.name, lon: s.lon, lat: s.lat }]));
+  const places = new Map(region.places.map((p) => [p.id, { id: p.id, name: p.n, lon: p.lon, lat: p.lat }]));
+  const join = (s: Ref, from: Map<string, Station>): Station | null => (located(s) ? s : (s && s.id && from.get(s.id)) || null);
+  const lines = f.lines.filter((l) => l && Array.isArray(l.st) && l.st.length > 1 && l.base).flatMap((l) => {
+    const st = (l.st as Ref[]).map((s) => join(s, stations));
+    return st.every(Boolean) ? [{ ...l, st: st as Station[] }] : [];
+  });
+  const projects = (Array.isArray(f.projects) ? f.projects : []).flatMap((p) => {
+    const st = (Array.isArray(p.st) ? (p.st as Ref[]) : []).map((s) => join(s, places)).filter((s): s is Station => !!s);
+    return st.length > 1 ? [{ ...p, st }] : [];
+  });
+  return { region: String(f.region ?? ''), built: String(f.built ?? ''), feeds: Array.isArray(f.feeds) ? f.feeds : [], lines, projects };
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** SVC-007: the map's attribution for today's services: each agency's label, linked to its terms, and that it is unofficial. */
+export function servicesAttribution(feeds: ServiceFeed[]): string {
+  if (!feeds.length) return '';
+  const one = (f: ServiceFeed) => (/^https:\/\//.test(f.terms) ? `<a href="${esc(f.terms)}" target="_blank" rel="noopener">${esc(f.label)}</a>` : esc(f.label));
+  return `Today's services: ${feeds.map(one).join('; ')}. Unofficial, not endorsed by ${esc(feeds.map((f) => f.name).join(' or '))}`;
 }
 
 /** SVC-016: a project copied into the proposal as an ordinary, fully costed line (no `base`). */

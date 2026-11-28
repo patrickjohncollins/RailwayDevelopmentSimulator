@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as G from '../data/scripts/gtfs-to-services.mjs';
 import * as E from '../packages/engine/src/index.ts';
+import { readServices, servicesAttribution } from '../apps/web/src/lib/services.ts';
 
 // A tiny made-up feed: one light rail route (3 stations, every 15 min, 06:00 to 08:00) and one bus route.
 const csv = (s) => G.parseCsv(s.trim() + '\n');
@@ -53,8 +54,7 @@ test('SVC-005 one line per route with headway, hours and median segment times', 
   assert.equal(l.mode, 'tram');
   assert.equal(l.name, 'X Line');
   assert.equal(l.color, '#6e2c8c');
-  assert.deepEqual(l.st.map((s) => s.name), ['Alpha', 'Middle Stop', 'Far Away']);
-  assert.equal(l.st[0].id, 'n1', 'matched stations take the OSM id');
+  assert.deepEqual(l.st, [{ id: 'n1' }, { id: 'n2' }, { name: 'Far Away', lon: 0.1, lat: 0 }], 'matched stations are written by OSM id alone (SVC-017)');
   assert.equal(l.trips, 9);
   assert.equal(l.hw, 15);
   assert.equal(l.hours, 2, '9 trips × 15 min ≈ 2 h');
@@ -65,7 +65,7 @@ test('SVC-005 one line per route with headway, hours and median segment times', 
 test('SVC-005 stations outside the region are clipped, and a once-a-day train keeps one trip', () => {
   const one = { ...feed, trips: feed.trips.filter((t) => t.trip_id === 'L0') };
   const { lines } = G.deriveLines(one, { feedId: 'test', bbox: [-1, -1, 0.07, 1], osmStations: osm, date: '20261208' });
-  assert.deepEqual(lines[0].st.map((s) => s.name), ['Alpha', 'Middle Stop']);
+  assert.deepEqual(lines[0].st.map((s) => s.id), ['n1', 'n2']);
   assert.equal(lines[0].hw, 240);
   assert.equal(lines[0].hours * 60 / lines[0].hw, 1, 'one trip a day');
 });
@@ -82,11 +82,38 @@ test('SVC-015 project stops resolve against places, unknown places are dropped a
     { name: 'Test rail', status: 'funded', mode: 'reg', hw: 240, hours: 12, opens: '2029', source: 'https://example.org', stops: ['Alpha', 'Nowhere', 'Beta'] },
     { name: 'Idea', status: 'weird', stops: ['Alpha', ['Gamma', 2, 0]] },
   ], places);
-  assert.deepEqual(p.st.map((s) => s.id), ['a', 'b']);
+  assert.deepEqual(p.st, [{ id: 'a' }, { id: 'b' }], 'resolved stops are written by place id alone (SVC-017)');
   assert.equal(p.placeholder, undefined);
   assert.equal(q.status, 'proposed');
   assert.equal(q.placeholder, true);
   assert.equal(q.st[1].name, 'Gamma');
+});
+
+test('SVC-017 the services file holds no OSM names or positions, and the app joins them from the region file', () => {
+  const { lines } = G.deriveLines(feed, { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' });
+  const projects = G.resolveProjects([{ name: 'P', status: 'funded', mode: 'reg', stops: ['Alpha', 'Beta', 'Nowhere'] }], [{ id: 'a', n: 'Alpha', lon: 0, lat: 0 }, { id: 'b', n: 'Beta', lon: 1, lat: 0 }]);
+  const file = JSON.parse(JSON.stringify({ region: 't', built: '2026-11-28', notice: G.SERVICES_NOTICE, feeds: [], lines, projects }));
+  for (const s of [...file.lines.flatMap((l) => l.st), ...file.projects.flatMap((p) => p.st)]) {
+    if (s.id) assert.deepEqual(Object.keys(s), ['id'], 'an OSM or place reference carries nothing else');
+  }
+  assert.match(file.notice, /no OpenStreetMap data/);
+  const region = { stations: osm, places: [{ id: 'a', n: 'Alpha', lon: 0, lat: 0 }, { id: 'b', n: 'Beta', lon: 1, lat: 0 }] };
+  const got = readServices(file, region);
+  assert.deepEqual(got.lines[0].st.map((s) => s.name), ['Alpha', 'Middle Stop', 'Far Away']);
+  assert.deepEqual(got.lines[0].st[1], { id: 'n2', name: 'Middle Stop', lon: 0.0502, lat: 0.0001 });
+  assert.deepEqual(got.projects[0].st.map((s) => s.name), ['Alpha', 'Beta']);
+  assert.equal(readServices(file, { ...region, stations: osm.slice(0, 1) }).lines.length, 0, 'a line with a station missing from the region is left out');
+  const old = { lines: [{ ...lines[0], st: [{ id: 'n1', name: 'Alpha', lon: 0, lat: 0 }, { name: 'Far Away', lon: 0.1, lat: 0 }] }] };
+  assert.equal(readServices(old, { stations: [], places: [] }).lines.length, 1, 'older files with names and positions still load');
+  assert.match(G.REPORT_NOTICE, /ODbL/);
+});
+
+test('SVC-007 the map attribution names each agency\'s terms, says it is unofficial and escapes text', () => {
+  assert.equal(servicesAttribution([]), '');
+  const a = servicesAttribution([{ id: 'x', name: 'X <Rail>', label: 'Derived from X data', terms: 'https://example.org/t', url: '', day: null, downloaded: '', lines: 1 }]);
+  assert.match(a, /<a href="https:\/\/example.org\/t"[^>]*>Derived from X data<\/a>/);
+  assert.match(a, /not endorsed by X &#60;Rail&#62;/);
+  assert.doesNotMatch(servicesAttribution([{ id: 'y', name: 'Y', label: 'L', terms: 'javascript:alert(1)', url: '', day: null, downloaded: '', lines: 1 }]), /href/);
 });
 
 // A flat made-up region for the engine checks.

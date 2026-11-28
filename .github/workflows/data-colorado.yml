@@ -198,6 +198,20 @@ jobs:
             node -e "for (const f of require('./build/services-$REGION.json').feeds) console.log('| ' + f.name + ' GTFS (' + f.url + '), rail only, in services-$REGION.json | timetable for ' + f.day + ', downloaded ' + f.downloaded + ' | ' + f.label + ' (' + f.terms + '). Not under the project licences (SVC-007) |')"
             if [ -n "$PROFILES_ARG" ]; then echo "| FHWA TMAS continuous count stations, state $TMAS_STATE, monthly volume files (https://highways.dot.gov/policy/policy-information/data-programs/tmas) | $TMAS_YEAR | US government work (17 U.S.C. 105); FHWA states no licence |"; fi
             echo "| Curated visitor multipliers, terrain ranges and rail projects | data/curated/$REGION.json at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
+            # DATA-008, SVC-007, SVC-017: the licence of each published file, so nobody has to work it out from the sources.
+            echo
+            echo "## Licence of each file"
+            echo
+            echo "| File | Licence and attribution |"
+            echo "| --- | --- |"
+            echo "| region-$REGION.json, rail.pmtiles | ODbL 1.0 (https://opendatacommons.org/licenses/odbl/), © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). Census populations in the region file are public domain; curated values are CC BY 4.0 |"
+            echo "| basemap.pmtiles | ODbL 1.0, © OpenStreetMap contributors; Protomaps (https://protomaps.com) |"
+            echo "| terrain.pmtiles, elevation-$REGION.dem | 3DEP data courtesy of the U.S. Geological Survey; other sources per the Joerd attribution (DATA-016) |"
+            echo "| services-$REGION.json | Derived from each agency's GTFS under that agency's terms, listed above and in the file's feeds. Not under the project's licences. Holds no OpenStreetMap data: stations are given by OSM id and joined from region-$REGION.json. Unofficial, not endorsed by any agency |"
+            echo "| gtfs-match-report.md | GTFS station names under each agency's terms; OSM station names ODbL 1.0, © OpenStreetMap contributors |"
+            echo "| SOURCES.md | CC BY 4.0 (this project) |"
+            echo
+            echo "No raw GTFS feed is published (SVC-007). The project's code is AGPL-3.0; user proposals are CC BY-SA 4.0 and are not part of this release."
           } | tee dist/SOURCES.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$REGION_GZ" -gt 2097152 ]; then echo "::warning::region-$REGION.json is over 2 MB gzipped (WEB-010)"; fi
 

@@ -49,7 +49,7 @@ The build SHALL derive services from one representative day: the first Tuesday o
 ### SVC-004 Station matching
 Status: Implemented · Verification: test
 
-GTFS stops SHALL be grouped by `parent_station` where one is given. Each group SHALL be matched to a named OSM station or stop in the region file (DATA-002) within 300 m, preferring an exact match of normalised names (lower case, accents and punctuation removed, the words "station" and "stop" dropped), otherwise the nearest. Each match SHALL record the OSM id, the distance in metres and the method (`name` or `nearest`). A matched station SHALL take the OSM station's id, name and position, so lines a user snaps to that station share it (SIM-009). An unmatched group SHALL keep its GTFS name and position and be listed in a match report.
+GTFS stops SHALL be grouped by `parent_station` where one is given. Each group SHALL be matched to a named OSM station or stop in the region file (DATA-002) within 300 m, preferring an exact match of normalised names (lower case, accents and punctuation removed, the words "station" and "stop" dropped), otherwise the nearest. Each match SHALL record the OSM id, the distance in metres and the method (`name` or `nearest`). A matched station SHALL take the OSM station's id, name and position, so lines a user snaps to that station share it (SIM-009); the services file records only the id, and the app joins the name and position from the region file (SVC-017). An unmatched group SHALL keep its GTFS name and position and be listed in a match report.
 
 Acceptance:
 - A GTFS station 40 m from an OSM station with the same name matches it by `name`.
@@ -82,7 +82,19 @@ Derived data SHALL NOT be labelled with the project's own licences (CC BY 4.0, C
 - "Derived from RTD data under RTD's licence agreement" (RTD rail and Bustang);
 - "Derived from Amtrak data under Amtrak's terms of use" (Amtrak), linking to the source of those terms.
 
+The services file SHALL carry a `notice` saying the same and that the timetables are unofficial and not endorsed by any agency, and the About panel SHALL say so too, since RTD's agreement forbids giving the impression that a site is sponsored by or affiliated with RTD. The match report SHALL say that its GTFS column is under each agency's terms and its OSM column is ODbL. The release's `SOURCES.md` SHALL list the licence of each published file. While existing services are drawn, the map's attribution SHALL show each shown agency's label, linked to its terms.
+
 When an agency objects or its terms stop allowing redistribution, that feed's `publishDerived` flag SHALL be set to `false` (SVC-001), and the next build SHALL leave its lines out.
+
+### SVC-017 No OpenStreetMap data in the services file
+Status: Implemented · Verification: test
+
+The services file SHALL hold no names or positions taken from OpenStreetMap, so it stays a work derived from the agencies' data alone and is not an ODbL derivative database. A GTFS station matched to an OSM station (SVC-004) SHALL be written as `{ id }`, and a project stop resolved against a region place (SVC-015) SHALL be written as `{ id }`. An unmatched station keeps its GTFS name and position, and a curated stop given with a position keeps it. The app SHALL join each id with the station or place of that id in the region file of the same release. It SHALL leave out an existing line with any station it cannot find, since its segment times would no longer line up, and SHALL drop a project stop it cannot find, keeping projects with at least two stops. A file that still gives names and positions SHALL be read as it is.
+
+Acceptance:
+- A derived line's matched stations carry an `id` and no `name`, `lon` or `lat`.
+- The app shows a matched station with the OSM station's name and position.
+- A line whose station id is missing from the region file is left out.
 
 ### SVC-008 Existing lines in the engine
 Status: Implemented · Verification: test
@@ -127,7 +139,7 @@ The map SHALL draw OSM railways tagged `railway=construction` as "Under construc
 ### SVC-015 Curated projects
 Status: Implemented · Verification: test
 
-A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`construction`, `funded` or `proposed`), a mode, an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file. Numbers such as headways that the source does not state SHALL be flagged as placeholders.
+A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`construction`, `funded` or `proposed`), a mode, an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
 
 ### SVC-016 Projects on the map
 Status: Implemented · Verification: manual
@@ -137,6 +149,8 @@ Curated projects SHALL be shown on the map by default, as dashed lines in their 
 ## Open questions
 
 - Decided 2026-11-28: RTD and Amtrak derived data are both published, each labelled with its own agency's terms (SVC-007). RTD's grant covers redistribution. Amtrak's 2026 FOIA reply says "no restrictions currently", but ties commercial use to an "intent to benefit Amtrak", so its terms may need revisiting.
+- Parked 2026-11-28 (decision 0025): Amtrak has no written licence. Patrick chose to leave its feed published for now.
+- RTD's agreement, linked from its GTFS page, is titled "GTFS Realtime License Agreement" and grants rights to "use, reproduce, and redistribute" but says nothing of modifying or sublicensing, and asks for no attribution. Derived timetables are published under RTD's terms only, never relicensed (SVC-017). Written confirmation from RTD that it covers the schedule feed and derived timetables would remove the doubt.
 - Should Bustang and other intercity coaches appear as a comparison for rail proposals, even though they are not rail?
 - One representative weekday hides seasonal service such as ski trains, and the Winter Park Express in particular. See spec 001's open question on seasonal demand.
 - Decided 2026-11-28: existing services are on by default (SVC-010). They lower the ridership of new lines that duplicate them, which is the honest result.
