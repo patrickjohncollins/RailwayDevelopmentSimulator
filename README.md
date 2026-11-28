@@ -2,7 +2,19 @@
 
 An open source, spec-driven sandbox for proposing, costing and discussing how the world's railways could grow. It encourages high speed rail between cities, regional rail between towns, and trams in urban areas, building on the existing network as mapped in OpenStreetMap.
 
-**Status:** early prototype. The first demo region is the Colorado Front Range and the I-70 mountain towns.
+**Status:** early. The first demo region is Colorado, on a real map built from OpenStreetMap.
+
+## Try the web app
+
+The web app shows all of Colorado on a real map with every railway, station and town from OpenStreetMap. Draw high speed, regional and tram lines, drag stations, and share a proposal as a link. Once GitHub Pages is enabled it is published from `main` by [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
+To run it locally:
+
+```sh
+npm ci
+npm run data      # downloads the latest Colorado data release (about 500 MB)
+npm run dev       # http://localhost:5173
+```
 
 ## Try the prototype
 
@@ -28,12 +40,13 @@ Background: [docs/design.md](docs/design.md).
 
 ## Develop
 
-Requires Node 22.18 or later. The only dependency is TypeScript, for type checking.
+Requires Node 22.18 or later. The engine has no runtime dependencies; the web app uses React, MapLibre GL and PMTiles.
 
 ```sh
 npm ci            # install TypeScript
 npm test          # engine tests and spec traceability
 npm run build     # rebuild prototype/index.html from prototype/src/
+npm run build:web # build the web app into apps/web/dist
 npm run check     # what CI runs
 ```
 
@@ -44,4 +57,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 - Code: [AGPL-3.0](LICENSE)
 - Model parameters and documentation: CC BY 4.0
 - User proposals: CC BY-SA 4.0
-- OpenStreetMap-derived data (when added): ODbL, © OpenStreetMap contributors
+- OpenStreetMap-derived data: ODbL, © OpenStreetMap contributors
+- Map fonts (Noto Sans): SIL Open Font License, see `apps/web/public/fonts/OFL.txt`

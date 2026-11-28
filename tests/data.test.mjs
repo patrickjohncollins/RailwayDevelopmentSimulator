@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyRailway, parsePopulation, parseEle, fillElevations, simplify, convert } from '../data/scripts/osm-to-region.mjs';
+import { isRailStation, classifyRailway, parsePopulation, parseEle, fillElevations, simplify, convert } from '../data/scripts/osm-to-region.mjs';
 import * as E from '../packages/engine/src/index.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -89,6 +89,18 @@ test('DATA-012 railway geometry is simplified at 50 m, keeps its ends, and leave
     assert.equal(x, Math.round(x * 1e5) / 1e5);
     assert.equal(y, Math.round(y * 1e5) / 1e5);
   }
+});
+
+test('DATA-002 ski lifts, gondolas and buses are not rail stations', () => {
+  assert.equal(isRailStation({ railway: 'station' }), true);
+  assert.equal(isRailStation({ railway: 'halt' }), true);
+  assert.equal(isRailStation({ railway: 'tram_stop' }), true);
+  assert.equal(isRailStation({ public_transport: 'station', train: 'yes' }), true);
+  assert.equal(isRailStation({ public_transport: 'station', light_rail: 'yes' }), true);
+  assert.equal(isRailStation({ aerialway: 'station', public_transport: 'station' }), false);
+  assert.equal(isRailStation({ railway: 'station', station: 'aerialway' }), false);
+  assert.equal(isRailStation({ public_transport: 'station', bus: 'yes' }), false);
+  assert.equal(isRailStation({ public_transport: 'station', name: 'Peak 8 Station' }), false);
 });
 
 test('DATA-002 named stations go to the region file; all stations go to tiles', () => {

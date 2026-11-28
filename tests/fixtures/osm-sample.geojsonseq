@@ -1,15 +1,32 @@
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-104.99, 39.74]}, "properties": {"@type": "node", "@id": 1, "place": "city", "name": "Denver", "population": "715,522", "ele": "1609"}}
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-106.04, 39.48]}, "properties": {"@type": "node", "@id": 2, "place": "town", "name": "Breckenridge", "population": "5 078", "ele": "9600 ft"}}
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-106.1, 39.57]}, "properties": {"@type": "node", "@id": 3, "place": "town", "name": "Frisco"}}
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-105.27, 40.01]}, "properties": {"@type": "node", "@id": 4, "place": "city", "name": "Boulder", "population": "108250", "ele": "1655 m"}}
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-104.7, 40.4]}, "properties": {"@type": "node", "@id": 5, "place": "village", "name": "Nowhere", "population": "unknown", "ele": "1500"}}
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-100.0, 40.0]}, "properties": {"@type": "node", "@id": 6, "place": "city", "name": "Outside Box", "population": "1000"}}
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-104.99, 39.75]}, "properties": {"@type": "node", "@id": 7, "railway": "station", "name": "Union Station"}}
-{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-105.0, 39.7]}, "properties": {"@type": "node", "@id": 8, "railway": "tram_stop"}}
-{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.99, 39.74], [-105.1, 39.85], [-105.2, 39.95], [-105.27, 40.01]]}, "properties": {"@type": "way", "@id": 100, "railway": "rail", "usage": "main", "name": "Main line", "maxspeed": "79 mph"}}
-{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.99, 39.74], [-104.95, 39.7]]}, "properties": {"@type": "way", "@id": 101, "railway": "rail", "usage": "main", "service": "siding"}}
-{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-105.0, 39.7], [-105.0, 39.75]]}, "properties": {"@type": "way", "@id": 102, "railway": "light_rail", "name": "W Line"}}
-{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-106.3, 39.3], [-106.4, 39.6]]}, "properties": {"@type": "way", "@id": 103, "railway": "abandoned", "name": "Old grade"}}
-{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-105.7, 39.71], [-105.73, 39.7]]}, "properties": {"@type": "way", "@id": 104, "railway": "narrow_gauge", "usage": "tourism", "name": "Loop"}}
-{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.8, 39.8], [-104.7, 39.9]]}, "properties": {"@type": "way", "@id": 105, "railway": "construction"}}
-{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.9, 40.0], [-104.8, 40.1]]}, "properties": {"@type": "way", "@id": 106, "railway": "rail", "usage": "industrial"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-104.99, 39.74]}, "properties": {"@type": "node", "@id": 1, "place": "city", "name": "Denver", "population": "715,522", "ele": "1609"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-106.04, 39.48]}, "properties": {"@type": "node", "@id": 2, "place": "town", "name": "Breckenridge", "population": "5 078", "ele": "9600 ft"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-106.1, 39.57]}, "properties": {"@type": "node", "@id": 3, "place": "town", "name": "Frisco"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-105.27, 40.01]}, "properties": {"@type": "node", "@id": 4, "place": "city", "name": "Boulder", "population": "108250", "ele": "1655 m"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-104.7, 40.4]}, "properties": {"@type": "node", "@id": 5, "place": "village", "name": "Nowhere", "population": "unknown", "ele": "1500"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-100.0, 40.0]}, "properties": {"@type": "node", "@id": 6, "place": "city", "name": "Outside Box", "population": "1000"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-104.99, 39.75]}, "properties": {"@type": "node", "@id": 7, "railway": "station", "name": "Union Station"}}
+
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-105.0, 39.7]}, "properties": {"@type": "node", "@id": 8, "railway": "tram_stop"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.99, 39.74], [-105.1, 39.85], [-105.2, 39.95], [-105.27, 40.01]]}, "properties": {"@type": "way", "@id": 100, "railway": "rail", "usage": "main", "name": "Main line", "maxspeed": "79 mph"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.99, 39.74], [-104.95, 39.7]]}, "properties": {"@type": "way", "@id": 101, "railway": "rail", "usage": "main", "service": "siding"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-105.0, 39.7], [-105.0, 39.75]]}, "properties": {"@type": "way", "@id": 102, "railway": "light_rail", "name": "W Line"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-106.3, 39.3], [-106.4, 39.6]]}, "properties": {"@type": "way", "@id": 103, "railway": "abandoned", "name": "Old grade"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-105.7, 39.71], [-105.73, 39.7]]}, "properties": {"@type": "way", "@id": 104, "railway": "narrow_gauge", "usage": "tourism", "name": "Loop"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.8, 39.8], [-104.7, 39.9]]}, "properties": {"@type": "way", "@id": 105, "railway": "construction"}}
+
+{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-104.9, 40.0], [-104.8, 40.1]]}, "properties": {"@type": "way", "@id": 106, "railway": "rail", "usage": "industrial"}}
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-106.07, 39.49]}, "properties": {"@type": "node", "@id": 9, "public_transport": "station", "aerialway": "station", "name": "Peak 8 Station"}}
+{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-106.05, 39.48]}, "properties": {"@type": "node", "@id": 10, "public_transport": "station", "name": "Breckenridge Station"}}

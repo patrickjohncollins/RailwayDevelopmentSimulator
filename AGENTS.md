@@ -17,11 +17,14 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 
 | Command | What it does |
 | --- | --- |
-| `npm ci` | Installs the only dev dependency, TypeScript (Node 22.18 or later) |
+| `npm ci` | Installs dependencies (Node 22.18 or later) |
 | `npm test` | Runs engine tests and the spec traceability check. Node runs the TypeScript directly |
 | `npm run typecheck` | Type-checks the packages with `tsc` |
 | `npm run build` | Rebuilds `prototype/index.html` from `prototype/src/` |
-| `npm run check` | Type-checks, verifies the built prototype is up to date, then runs the tests (what CI runs) |
+| `npm run data` | Downloads the latest published Colorado data release into `apps/web/public/data` |
+| `npm run dev` | Runs the web app with Vite at http://localhost:5173 (needs `npm run data` first) |
+| `npm run build:web` | Builds the web app into `apps/web/dist` |
+| `npm run check` | Type-checks, verifies the built prototype is up to date, builds the web app, then runs the tests (what CI runs) |
 
 ## Layout
 
@@ -29,6 +32,7 @@ This project is **spec-driven**. Read [specs/README.md](specs/README.md) and [sp
 | --- | --- |
 | `specs/` | Constitution, feature specs, plans, tasks, templates |
 | `packages/engine/` | Simulation engine package in TypeScript (pure, deterministic, no DOM). Region data is an input; Colorado lives in `src/regions/colorado.ts` |
+| `apps/web/` | Web app: Vite, React and MapLibre. `src/lib/` holds DOM-free helpers that the tests import; `public/fonts/` holds self-hosted map fonts |
 | `prototype/src/app.html` | Prototype user interface; the build strips the engine's types and inlines it at `/*ENGINE*/` |
 | `prototype/index.html` | Built single-file prototype. Do not edit by hand |
 | `tests/` | `node:test` tests, named by requirement ID; `fixtures/prototype-golden.json` holds results from the original JavaScript engine |

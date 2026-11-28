@@ -97,6 +97,14 @@ const r5 = (n) => Math.round(n * 1e5) / 1e5;
 // ---------- conversion ----------
 
 const STATION_RAILWAY = new Set(['station', 'halt', 'tram_stop']);
+const RAIL_MODES = ['train', 'light_rail', 'tram', 'subway'];
+
+/** DATA-002: true for rail stations and stops, false for aerial lifts, gondolas, buses and the like. */
+export function isRailStation(t) {
+  if (t.aerialway != null || t.station === 'aerialway') return false;
+  if (STATION_RAILWAY.has(t.railway)) return true;
+  return t.public_transport === 'station' && RAIL_MODES.some((m) => t[m] === 'yes');
+}
 const PLACE_KINDS = new Set(['city', 'town', 'village']);
 const RAIL_PROPS = ['railway', 'usage', 'service', 'name', 'operator', 'gauge', 'electrified', 'maxspeed', 'ref'];
 
@@ -126,7 +134,7 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
         pop: pop ?? POPULATION_PLACEHOLDER[t.place], el: parseEle(t.ele), vis: visitors[t.name] ?? 0,
         kind: t.place, ...(pop == null ? { est: true } : {}),
       });
-    } else if (STATION_RAILWAY.has(t.railway) || t.public_transport === 'station') {
+    } else if (isRailStation(t)) {
       const c = pointOf(g);
       if (!c || !inBox(c, bbox)) continue;
       const s = { id: osmId, name: t.name || '', lon: r5(c[0]), lat: r5(c[1]), type: t.railway || 'station' };

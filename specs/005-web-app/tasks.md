@@ -15,23 +15,23 @@ Each task names the requirements it serves. Tests come before the code they cove
 ## Data
 
 - [x] T006 Write the data build script for Colorado: download, filter, export (WEB-010)
-- [ ] T007 Build `rail.pmtiles` and `region-colorado.json`, and record sources and licences (WEB-010, DATA-008)
-- [ ] T008 Extract the Colorado basemap PMTiles and measure its size against hosting limits (WEB-002, WEB-015)
+- [x] T007 Build `rail.pmtiles` and `region-colorado.json`, and record sources and licences (WEB-010, DATA-008)
+- [x] T008 Extract the Colorado basemap PMTiles and measure its size against hosting limits (WEB-002, WEB-015)
 - [x] T009 Write tests for corridor reuse weights on a fixture: active, disused, abandoned, heritage, siding (WEB-008)
 
 ## App
 
-- [ ] T010 Scaffold `apps/web` with Vite, React and MapLibre, and show the basemap with attribution (WEB-001, WEB-002, WEB-004)
-- [ ] T011 Add the hostname-scan and bundle-size tests to CI (WEB-003, WEB-013)
-- [ ] T012 Add the railway layers, legend and click details (WEB-005)
-- [ ] T013 Add the stations and towns layers with population placeholders (WEB-006)
-- [ ] T014 Draw lines with snapping order and OSM station ids (WEB-007)
-- [ ] T015 Add the scorecard, busiest trips and scenarios (WEB-011)
-- [ ] T016 Add saving, samples, share codes, `#p=` links and comments (WEB-011)
-- [ ] T017 Add dragging and inserting stations, plus undo and redo (WEB-012)
+- [x] T010 Scaffold `apps/web` with Vite, React and MapLibre, and show the basemap with attribution (WEB-001, WEB-002, WEB-004)
+- [x] T011 Add the hostname-scan and bundle-size tests to CI (WEB-003, WEB-013)
+- [x] T012 Add the railway layers, legend and click details (WEB-005)
+- [x] T013 Add the stations and towns layers with population placeholders (WEB-006)
+- [x] T014 Draw lines with snapping order and OSM station ids (WEB-007)
+- [x] T015 Add the scorecard, busiest trips and scenarios (WEB-011)
+- [x] T016 Add saving, samples, share codes, `#p=` links and comments (WEB-011)
+- [x] T017 Add dragging and inserting stations, plus undo and redo (WEB-012)
 - [ ] T018 Do an accessibility pass in both themes (WEB-014)
 
 ## Ship
 
-- [ ] T019 Add a GitHub Pages deploy workflow from main (WEB-015)
+- [x] T019 Add a GitHub Pages deploy workflow from main (WEB-015)
 - [ ] T020 Walk through the manual checks, set statuses to Implemented, and update the README (all)

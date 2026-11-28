@@ -17,7 +17,7 @@ The pipeline SHALL extract OSM ways tagged `railway=rail|light_rail|tram|subway|
 ### DATA-002 Stations and stops
 Status: Draft · Verification: test
 
-The pipeline SHALL extract `railway=station|halt|tram_stop` and `public_transport=station|stop_position` nodes with names.
+The pipeline SHALL extract `railway=station|halt|tram_stop` and `public_transport=station` nodes. It SHALL leave out stations of aerial lifts and other non-rail transport: any node tagged `aerialway=*`, `station=aerialway`, or `public_transport=station` without a `railway` tag and without `train`, `light_rail`, `tram` or `subway` set to `yes`. Only named stations go into the region file; all rail stations go into the tiles.
 
 ### DATA-003 Weekly refresh
 Status: Draft · Verification: manual
