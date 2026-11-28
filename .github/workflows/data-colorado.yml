@@ -203,3 +203,15 @@ jobs:
             gh release create "$TAG" dist/* --prerelease --title "$REGION_NAME data, OSM $OSM_DATE" --notes-file dist/SOURCES.md
           fi
           echo "Published release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Upload to R2 (WEB-023)
+        if: ${{ inputs.publish }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ]; then echo "::warning::R2 secrets are not set, so the data was not uploaded to R2"; exit 0; fi
+          PREFIX=$(bash data/scripts/upload-r2.sh dist "$TAG")
+          echo "Uploaded to R2 under \`$PREFIX/\`. To serve it, set \`prefix\` in apps/web/data-release.json to \`$PREFIX\`." >> "$GITHUB_STEP_SUMMARY"

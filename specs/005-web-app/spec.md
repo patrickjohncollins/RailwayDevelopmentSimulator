@@ -124,9 +124,9 @@ The app SHALL be deployed from the main branch to Cloudflare Pages, at a free `*
 Status: Accepted · Verification: manual
 
 Region data files (WEB-010: PMTiles, region JSON, elevation grid) SHALL be stored in a Cloudflare R2 bucket, so the 1 GB static site limit no longer caps the number of regions:
-- the data workflow SHALL upload each release under its own prefix, `<release tag>/<file name>`, and SHALL NOT overwrite a file under an existing prefix;
+- the data workflow SHALL upload each release under its own prefix, `<release tag>/<file name>`, or `<release tag>-r<run number>/<file name>` when a rebuild reuses a tag, and SHALL NOT overwrite a file under an existing prefix. A separate workflow SHALL copy an existing GitHub release to R2 the same way;
 - the site SHALL serve the files of one chosen release at the same paths as today, `data/<file name>`, through a Pages Function bound to the bucket, so the app's requests stay on its own site (WEB-003) and its code does not change;
-- the release served SHALL be set in one place in the repository, so moving to a new data release is a reviewed change;
+- the prefix served SHALL be set in one place, `apps/web/data-release.json`, so moving to a new data release is a reviewed change, and the R2 binding SHALL be declared in `wrangler.toml` rather than only in the dashboard;
 - the data route SHALL support HTTP range requests (status 206 with `Content-Range`), `HEAD`, and `ETag` with `If-None-Match`, and SHALL answer 404 for any file not in the chosen release;
 - the GitHub release assets SHALL stay as the public, citable copy of each data release.
 
