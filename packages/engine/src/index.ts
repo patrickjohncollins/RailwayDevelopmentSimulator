@@ -23,6 +23,8 @@ export interface Region {
   terrain(lon: number, lat: number): number;
   /** CAL-003: the region's own seasonal profiles, by id. They override the built-in PROFILES of the same id. */
   profiles?: Record<string, SeasonalProfile>;
+  /** Ground elevation grid (DATA-006). When present, SIM-022 replaces the terrain index for grades and tunnels. */
+  elevation?: ElevationGrid;
 }
 
 export interface Station { id?: string; name: string; lon: number; lat: number; via?: LngLat[] } // via: SIM-021 bend points to the next station
@@ -94,6 +96,53 @@ export function rangesTerrain(ranges: TerrainRange[]): (lon: number, lat: number
     }
     return Math.min(1, s);
   };
+}
+
+// ---------- DATA-006 Elevation grid ----------
+
+/** Ground elevation in whole metres at grid points, rows from north to south. Point (col, row) lies at
+ * lon = west + col × (east − west) / (w − 1), lat = north − row × (north − south) / (h − 1). */
+export interface ElevationGrid { west: number; south: number; east: number; north: number; w: number; h: number; data: Int16Array }
+export interface ElevationHeader { west: number; south: number; east: number; north: number; w: number; h: number }
+
+export const DEM_MAGIC = 'RDSDEM1';
+export const DEM_HEADER_BYTES = 64;
+
+/** DATA-006: reads the 64-byte header of an `elevation-<region>.dem` file. */
+export function readElevationHeader(file: Uint8Array): ElevationHeader {
+  if (file.length < DEM_HEADER_BYTES) throw new Error('Elevation file is too short');
+  let magic = '';
+  for (let i = 0; i < 7; i++) magic += String.fromCharCode(file[i]);
+  if (magic !== DEM_MAGIC || file[7] !== 0) throw new Error('Not an elevation file');
+  const v = new DataView(file.buffer, file.byteOffset, DEM_HEADER_BYTES);
+  const h = { west: v.getFloat64(8, true), south: v.getFloat64(16, true), east: v.getFloat64(24, true), north: v.getFloat64(32, true), w: v.getUint32(40, true), h: v.getUint32(44, true) };
+  if (!(h.w >= 2 && h.h >= 2 && h.east > h.west && h.north > h.south)) throw new Error('Bad elevation grid header');
+  return h;
+}
+
+/** DATA-006: builds the grid from its header and the decompressed points (row deltas, 16-bit little-endian). */
+export function parseElevationGrid(header: ElevationHeader, points: Uint8Array): ElevationGrid {
+  const n = header.w * header.h;
+  if (points.length !== n * 2) throw new Error(`Elevation grid has ${points.length} bytes, expected ${n * 2}`);
+  const v = new DataView(points.buffer, points.byteOffset, points.length), data = new Int16Array(n);
+  for (let r = 0; r < header.h; r++) {
+    let acc = 0;
+    for (let c = 0; c < header.w; c++) {
+      const i = r * header.w + c;
+      acc = c === 0 ? v.getInt16(i * 2, true) : (acc + v.getInt16(i * 2, true)) << 16 >> 16;
+      data[i] = acc;
+    }
+  }
+  return { ...header, data };
+}
+
+/** SIM-022: bilinear ground height in metres; points outside the grid take its nearest edge. */
+export function elevationAt(g: ElevationGrid, lon: number, lat: number): number {
+  const fx = Math.max(0, Math.min(g.w - 1, ((lon - g.west) / (g.east - g.west)) * (g.w - 1)));
+  const fy = Math.max(0, Math.min(g.h - 1, ((g.north - lat) / (g.north - g.south)) * (g.h - 1)));
+  const x0 = Math.min(g.w - 2, Math.floor(fx)), y0 = Math.min(g.h - 2, Math.floor(fy)), tx = fx - x0, ty = fy - y0, d = g.data, i = y0 * g.w + x0;
+  const a = d[i] + (d[i + 1] - d[i]) * tx, b = d[i + g.w] + (d[i + g.w + 1] - d[i + g.w]) * tx;
+  return a + (b - a) * ty;
 }
 
 // ---------- SIM-001 Distance ----------
@@ -236,6 +285,13 @@ export function stationPop(s: Station, region: Region, cache?: StationCache): nu
 }
 
 function elev(p: Station, region: Region, cache?: StationCache): number {
+  if (region.elevation) { // SIM-022: station elevation is the ground height at the station
+    const key = 'dem:' + posKey(p), hit = cache?.el.get(key);
+    if (hit !== undefined) return hit;
+    const v = elevationAt(region.elevation, p.lon, p.lat);
+    cache?.el.set(key, v);
+    return v;
+  }
   const t = place(region, p.id);
   if (t) return t.el;
   const key = posKey(p), hit = cache?.el.get(key);
@@ -257,9 +313,62 @@ function elevAt(p: Station, region: Region): number {
 
 // ---------- SIM-003 to SIM-007 Segments ----------
 
+export type RunKind = 'surface' | 'tunnel' | 'viaduct';
+/** SIM-022: a stretch of one kind, as fractions of the path length, with its largest grade. */
+export interface Run { kind: RunKind; from: number; to: number; grade: number }
+/** SIM-022: track distance (km), ground and track height (m) at each sample. */
+export interface Profile { s: number[]; ground: number[]; track: number[] }
+
 export interface Segment {
   d: number; len: number; m: number; ex: number; urb: number; climb: number; grade: number;
   tunnel: number; cost: number; time: number; v: number;
+  /** SIM-022 only: viaduct km, runs and profile. */
+  viaduct?: number; runs?: Run[]; profile?: Profile;
+}
+
+const DEM_STEP_KM = 0.1, DEM_MAX_STEPS = 1000, DEM_SMOOTH = 5, TUNNEL_COVER_M = 30, VIADUCT_HEIGHT_M = 15, VIADUCT_FACTOR = 1.5; // SIM-022, placeholders
+
+/** SIM-022: samples the ground along a path and fits a grade-limited track to it. */
+function demTrack(path: Pt[], pieces: number[], d: number, ea: number, eb: number, M: Mode, g: ElevationGrid) {
+  const n = Math.min(DEM_MAX_STEPS, Math.max(1, Math.ceil(d / DEM_STEP_KM))), L = d * M.curv, ds = L / n, G = M.grade;
+  const ground: number[] = [], s: number[] = [];
+  let k = 0, acc = 0;
+  for (let i = 0; i <= n; i++) {
+    const t = (d * i) / n;
+    while (k < pieces.length - 1 && acc + pieces[k] < t) acc += pieces[k++];
+    const f = pieces[k] > 0 ? Math.min(1, (t - acc) / pieces[k]) : 0, p0 = path[k], p1 = path[k + 1];
+    ground.push(elevationAt(g, p0.lon + (p1.lon - p0.lon) * f, p0.lat + (p1.lat - p0.lat) * f));
+    s.push(ds * i);
+  }
+  const track: number[] = [];
+  if (Math.abs(ea - eb) > G * L) {
+    for (let i = 0; i <= n; i++) track.push(ea + ((eb - ea) * i) / n);
+  } else {
+    let sum = 0, lo0 = 0, hi0 = -1; // running sum over the window [i − 5, i + 5], clipped at the ends
+    for (let i = 0; i <= n; i++) {
+      const a = Math.max(0, i - DEM_SMOOTH), b = Math.min(n, i + DEM_SMOOTH);
+      while (hi0 < b) sum += ground[++hi0];
+      while (lo0 < a) sum -= ground[lo0++];
+      const cnt = b - a + 1;
+      const up = Math.min(ea + G * s[i], eb + G * (L - s[i])), lo = Math.max(ea - G * s[i], eb - G * (L - s[i]));
+      track.push(Math.max(lo, Math.min(up, sum / cnt)));
+    }
+    const lim = G * ds;
+    for (let i = 1; i <= n; i++) track[i] = Math.max(track[i - 1] - lim, Math.min(track[i - 1] + lim, track[i]));
+    for (let i = n - 1; i >= 0; i--) track[i] = Math.max(track[i + 1] - lim, Math.min(track[i + 1] + lim, track[i]));
+  }
+  let tunnel = 0, viaduct = 0, climb = 0, grade = 0;
+  const runs: Run[] = [];
+  for (let i = 1; i <= n; i++) {
+    const rise = Math.abs(track[i] - track[i - 1]), gr = ds > 0 ? rise / (ds * 1000) : 0;
+    const kind: RunKind = ground[i] - track[i] > TUNNEL_COVER_M ? 'tunnel' : track[i] - ground[i] > VIADUCT_HEIGHT_M ? 'viaduct' : 'surface';
+    if (kind === 'tunnel') tunnel += ds; else if (kind === 'viaduct') viaduct += ds;
+    climb += rise; grade = Math.max(grade, gr);
+    const last = runs[runs.length - 1];
+    if (last && last.kind === kind) { last.to = i / n; last.grade = Math.max(last.grade, gr); }
+    else runs.push({ kind, from: (i - 1) / n, to: i / n, grade: gr });
+  }
+  return { climb, grade, tunnel, viaduct, runs, profile: { s, ground, track } };
 }
 
 export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?: StationCache): Segment {
@@ -281,13 +390,19 @@ export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?
   }
   ex /= N + 1; urb /= N + 1;
   if (mode === 'tram') ex = 0;
-  const ea = elev(a, region, cache), eb = elev(b, region, cache), ridge = Math.max(0, mmax - 0.35) * 900;
-  const climb = Math.abs(ea - eb) + ridge, len = d * M.curv, grade = climb / (len * 1000 || 1);
-  const tunnel = grade > M.grade ? Math.min(len * 0.9, len * (1 - M.grade / grade) * 0.7) : 0;
+  const ea = elev(a, region, cache), eb = elev(b, region, cache), len = d * M.curv;
   const base = len * ((1 - ex) * M.newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
-  const cost = base + tunnel * M.newC * 3;
   const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vmax;
   const time = (len / v) * 60 + M.stop + M.dwell;
+  if (region.elevation) { // SIM-022: grades, tunnels and viaducts from the elevation grid
+    const t = demTrack(path, pieces, d, ea, eb, M, region.elevation);
+    const cost = base + t.tunnel * M.newC * 3 + t.viaduct * M.newC * VIADUCT_FACTOR;
+    return { d, len, m, ex, urb, climb: t.climb, grade: t.grade, tunnel: t.tunnel, cost, time, v, viaduct: t.viaduct, runs: t.runs, profile: t.profile };
+  }
+  const ridge = Math.max(0, mmax - 0.35) * 900;
+  const climb = Math.abs(ea - eb) + ridge, grade = climb / (len * 1000 || 1);
+  const tunnel = grade > M.grade ? Math.min(len * 0.9, len * (1 - M.grade / grade) * 0.7) : 0;
+  const cost = base + tunnel * M.newC * 3;
   return { d, len, m, ex, urb, climb, grade, tunnel, cost, time, v };
 }
 
@@ -392,6 +507,30 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
     return f;
   };
   let total = 0, rev = 0, carKm = 0;
+  // CAL-004: SIM-011 ridership for each day type, × √(fa × fb), with ski traffic on ski days.
+  // Kept out of the pair loop so the average-day path stays as fast as before (WEB-013).
+  const seasonal = (sa: Station, sb: Station, b: string, d: number, dCar: number, tRail: number, tCarN: number, tCarS: number, base: number, prev: Map<string, string>) => {
+    const fa = fac(sa), fb = fac(sb);
+    let used: number[] | null = null, hsr = false, Tavg = 0;
+    for (let k = 0; k < types.length; k++) {
+      const share = 0.5 / (1 + Math.exp((tRail - (types[k].ski ? tCarS : tCarN)) / 25));
+      const T = base * share * Math.sqrt(fa[k] * fb[k]);
+      if (T < 1) continue;
+      if (!used) {
+        used = pathLines(prev, b);
+        if (d < 15 && used.every((i) => lines[i].mode === 'tram')) break;
+        hsr = used.some((i) => lines[i].mode === 'hsr');
+      }
+      const R = w[k] * 2 * T;
+      for (const i of used) lineRiders[i] += R;
+      total += R;
+      dayRiders[k] += 2 * T;
+      rev += R * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
+      carKm += R * dCar * 0.6;
+      Tavg += R;
+    }
+    if (Tavg > 0) pairs.push({ a: sa, b: sb, T: Tavg, tRail, tCar: tCarN, share: 0.5 / (1 + Math.exp((tRail - tCarN) / 25)) });
+  };
   for (const a of keys) {
     const dist = new Map<string, number>([['in:' + a, 0]]), prev = new Map<string, string>(), done = new Set<string>();
     const q = new Heap(); q.push('in:' + a, 0);
@@ -433,27 +572,7 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
         pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
         continue;
       }
-      // CAL-004: SIM-011 ridership for each day type, × √(fa × fb), with ski traffic on ski days
-      const fa = fac(sa), fb = fac(sb);
-      let used: number[] | null = null, hsr = false, Tavg = 0;
-      for (let k = 0; k < types.length; k++) {
-        const share = 0.5 / (1 + Math.exp((tRail - (types[k].ski ? tCarS : tCarN)) / 25));
-        const T = base * share * Math.sqrt(fa[k] * fb[k]);
-        if (T < 1) continue;
-        if (!used) {
-          used = pathLines(prev, b);
-          if (d < 15 && used.every((i) => lines[i].mode === 'tram')) break;
-          hsr = used.some((i) => lines[i].mode === 'hsr');
-        }
-        const R = w[k] * 2 * T;
-        for (const i of used) lineRiders[i] += R;
-        total += R;
-        dayRiders[k] += 2 * T;
-        rev += R * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
-        carKm += R * dCar * 0.6;
-        Tavg += R;
-      }
-      if (Tavg > 0) pairs.push({ a: sa, b: sb, T: Tavg, tRail, tCar: tCarN, share: 0.5 / (1 + Math.exp((tRail - tCarN) / 25)) });
+      seasonal(sa, sb, b, d, dCar, tRail, tCarN, tCarS, base, prev);
     }
   }
   // SIM-013 tram local riders (the same on every day type)

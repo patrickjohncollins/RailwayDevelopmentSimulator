@@ -1,4 +1,4 @@
-# Builds the Colorado region data from OpenStreetMap and the 2020 US Census (spec 005 WEB-010, spec 004 DATA-001 to DATA-014).
+# Builds the Colorado region data from OpenStreetMap, the 2020 US Census and AWS Terrain Tiles (spec 005 WEB-010, spec 004 DATA-001 to DATA-016).
 # Run it by hand: Actions → "Build Colorado data" → Run workflow.
 name: Build Colorado data
 
@@ -8,6 +8,9 @@ on:
       basemap_maxzoom:
         description: Highest zoom level of the basemap (lower it if the files are too big)
         default: '15'
+      terrain_maxzoom:
+        description: Highest zoom level of the terrain tiles (DATA-015; 12 keeps the site under 1 GB)
+        default: '12'
       publish:
         description: Publish the files as a GitHub release
         type: boolean
@@ -107,6 +110,15 @@ jobs:
           pmtiles extract "https://build.protomaps.com/$D.pmtiles" dist/basemap.pmtiles \
             --bbox="$BBOX" --maxzoom="${{ inputs.basemap_maxzoom }}"
 
+      - name: Build terrain tiles and the elevation grid (DATA-006, DATA-015)
+        run: |
+          python3 -m pip install --quiet numpy pillow
+          python3 data/scripts/build-terrain.py build/terrain --region "$REGION" --bbox="$BBOX" --maxzoom="${{ inputs.terrain_maxzoom }}"
+          pmtiles convert build/terrain/terrain.mbtiles dist/terrain.pmtiles
+          cp "build/terrain/elevation-$REGION.dem" dist/
+          TERRAIN_MB=$(( $(stat -c %s dist/terrain.pmtiles) / 1000000 ))
+          if [ "$TERRAIN_MB" -gt 200 ]; then echo "::warning::terrain.pmtiles is $TERRAIN_MB MB, over the 200 MB of DATA-015; lower terrain_maxzoom"; fi
+
       - name: Record sources and sizes (DATA-008, T008)
         run: |
           REGION_GZ=$(gzip -c "dist/region-$REGION.json" | wc -c)
@@ -123,6 +135,7 @@ jobs:
             echo "| OpenStreetMap via Geofabrik ($EXTRACT_URL) | $OSM_DATE | ODbL 1.0, © OpenStreetMap contributors |"
             echo "| Protomaps basemap build | $BASEMAP_BUILD, max zoom ${{ inputs.basemap_maxzoom }} | ODbL 1.0, © OpenStreetMap contributors; Protomaps schema |"
             if [ -n "$CENSUS_STATES" ]; then echo "| US Census 2020 redistricting data (PL 94-171) places and POP100, $CENSUS_STATES | 2020 | Public domain |"; fi
+            echo "| AWS Terrain Tiles, terrarium, zoom 5 to ${{ inputs.terrain_maxzoom }} (https://registry.opendata.aws/terrain-tiles) | retrieved $(date -u +%Y-%m-%d) | 3DEP data courtesy of the U.S. Geological Survey; other sources per https://github.com/tilezen/joerd/blob/master/docs/attribution.md (DATA-014) |"
             echo "| Curated visitor multipliers and terrain ranges | data/curated/$REGION.json at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
           } | tee dist/SOURCES.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$REGION_GZ" -gt 2097152 ]; then echo "::warning::region-$REGION.json is over 2 MB gzipped (WEB-010)"; fi

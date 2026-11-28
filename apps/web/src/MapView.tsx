@@ -1,4 +1,5 @@
-// The map: basemap, OSM railways, towns, population spikes and the user's proposal, plus drawing and editing (WEB-002 to WEB-007, WEB-012, WEB-017).
+// The map: basemap, OSM railways, towns, population spikes and the user's proposal, plus drawing and editing (WEB-002 to WEB-007,
+// WEB-012, WEB-017), hillshade and 3D terrain (WEB-018, WEB-019) and tunnels and viaducts (WEB-020).
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, MapGeoJSONFeature } from 'maplibre-gl';
@@ -6,9 +7,10 @@ import type { Feature } from 'geojson';
 import { Protocol } from 'pmtiles';
 // MapLibre 6 loads its worker from a separate file; Vite copies it into the build next to the app.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { MODES, km, seg, type Line, type Proposal, type Station } from '@rds/engine';
+import { MODES, analyzeLine, km, seg, type Line, type Proposal, type Region, type Station } from '@rds/engine';
 import { addBend, linePath, moveBend, moveStation, removeBend, segmentPath, insertStation } from './lib/bends.ts';
-import { buildStyle } from './mapStyle.ts';
+import { buildStyle, hillshadeLayer, RAIL_LAYERS, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
+import { lineSlices } from './lib/terrain.ts';
 import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
@@ -26,6 +28,9 @@ interface Props {
   drawing: number;
   fitKey: number;
   spikes: boolean;
+  /** WEB-018: the region has terrain tiles, and whether the 3D view is on. */
+  hasTerrain: boolean;
+  terrain3d: boolean;
   onAddStation(s: Station): void;
   onFinish(): void;
   onSelect(i: number): void;
@@ -34,6 +39,8 @@ interface Props {
   onHover(h: HoverInfo | null): void;
 }
 
+const TILT_3D = 45, MAX_DRAW_PITCH = 50; // WEB-018, WEB-019: 3D starts at 45°; drawing works up to the spikes view's 50°
+const TILT_HINT = { title: 'Tilt the map down to draw', lines: [`Drawing works up to ${MAX_DRAW_PITCH}° of tilt`] };
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(1) + 'B' : '$' + Math.round(m) + 'M');
 
 export function MapView(props: Props) {
@@ -53,15 +60,18 @@ export function MapView(props: Props) {
     const { region } = live.current;
     const map = new maplibregl.Map({
       container: el.current!, style: buildStyle(), bounds: region.bbox as [number, number, number, number],
-      minZoom: 6, maxZoom: 16, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: false },
+      minZoom: 6, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018: right-drag tilts once 3D enables it
+      attributionControl: { compact: false },
     });
     map.touchZoomRotate.disableRotation();
+    map.touchPitch.disable();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     mapRef.current = map;
 
     map.on('load', () => {
       ready.current = true;
+      applyTerrain();
       (map.getSource('towns') as GeoJSONSource).setData({
         type: 'FeatureCollection',
         features: region.places.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id, name: p.n, pop: p.pop } })),
@@ -97,7 +107,7 @@ export function MapView(props: Props) {
       const D = drag.current;
       if (D?.kind === 'station') {
         const s = candidates(e.point).station;
-        setFeatures(map, P.proposal, P.sel, { li: D.li, line: moveStation(P.proposal.lines[D.li], D.si, s) });
+        setFeatures(map, P.proposal, P.sel, P.region, { li: D.li, line: moveStation(P.proposal.lines[D.li], D.si, s) });
         return;
       }
       if (D?.kind === 'press') {
@@ -105,15 +115,16 @@ export function MapView(props: Props) {
         const L = P.proposal.lines[D.li], si = nearestSegment(map, L, new maplibregl.Point(D.x, D.y));
         const r = addBend(L, si, { lon: e.lngLat.lng, lat: e.lngLat.lat });
         drag.current = { kind: 'bend', li: D.li, si, bi: r.bi, line: r.line, moved: true };
-        setFeatures(map, P.proposal, P.sel, { li: D.li, line: r.line });
+        setFeatures(map, P.proposal, P.sel, P.region, { li: D.li, line: r.line });
         return;
       }
       if (D?.kind === 'bend') {
         D.line = moveBend(D.line, D.si, D.bi, { lon: e.lngLat.lng, lat: e.lngLat.lat });
         D.moved = true;
-        setFeatures(map, P.proposal, P.sel, { li: D.li, line: D.line });
+        setFeatures(map, P.proposal, P.sel, P.region, { li: D.li, line: D.line });
         return;
       }
+      if (P.drawing >= 0 && map.getPitch() > MAX_DRAW_PITCH) { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
       if (P.drawing >= 0) {
         const L = P.proposal.lines[P.drawing], s = candidates(e.point).station, last = L?.st.at(-1);
         (map.getSource('preview') as GeoJSONSource)?.setData(last ? { type: 'Feature', geometry: { type: 'LineString', coordinates: [[last.lon, last.lat], [s.lon, s.lat]] }, properties: { color: L.color || MODES[L.mode].col } } : { type: 'FeatureCollection', features: [] });
@@ -124,7 +135,7 @@ export function MapView(props: Props) {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: s.name, lines } });
         return;
       }
-      const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations'];
+      const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations'];
       const f = map.queryRenderedFeatures(e.point, { layers })[0];
       map.getCanvas().style.cursor = f ? 'pointer' : '';
       if (f?.layer.id === 'proposal-bends') {
@@ -140,8 +151,9 @@ export function MapView(props: Props) {
     map.on('mousedown', (e) => {
       const P = live.current;
       if (P.drawing >= 0 || P.sel < 0) return;
-      const f = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines'] }).find((x) => x.properties.li === P.sel);
+      const f = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'] }).find((x) => x.properties.li === P.sel);
       if (!f) return;
+      if (map.getPitch() > MAX_DRAW_PITCH) { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
       e.preventDefault(); // keep the map still while editing the selected line
       const li = P.sel;
       if (f.layer.id === 'proposal-bends') drag.current = { kind: 'bend', li, si: f.properties.si, bi: f.properties.bi, line: P.proposal.lines[li], moved: false };
@@ -166,17 +178,19 @@ export function MapView(props: Props) {
     map.on('click', (e) => {
       const P = live.current;
       if (P.drawing >= 0) {
+        if (map.getPitch() > MAX_DRAW_PITCH) return; // WEB-019: the hover tip already asks to tilt down
         const s = candidates(e.point).station, L = P.proposal.lines[P.drawing], last = L.st.at(-1);
         if (last && last.name === s.name && Math.abs(last.lon - s.lon) < 1e-6) P.onFinish();
         else P.onAddStation(s);
         return;
       }
-      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'rail-main', 'rail-branch', 'rail-urban', 'rail-disused', 'rail-heritage', 'rail-abandoned', 'rail-siding', 'rail-other'] });
+      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', ...RAIL_LAYERS] });
       const f = hits[0];
       if (!f || f.layer.id === 'proposal-bends') return;
-      if (f.layer.id === 'proposal-lines') {
+      if (f.layer.id === 'proposal-lines' || f.layer.id === 'proposal-tunnels') {
         const li = f.properties.li as number;
         if (li === P.sel) {
+          if (map.getPitch() > MAX_DRAW_PITCH) { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
           // WEB-012: click on the selected line inserts a station into the nearest segment (WEB-016 splits its bends).
           const L = P.proposal.lines[li];
           P.onEditLine(li, insertStation(L, nearestSegment(map, L, e.point), candidates(e.point).station));
@@ -193,14 +207,46 @@ export function MapView(props: Props) {
     return () => map.remove();
   }, []);
 
+  /** WEB-018: hillshade once the region's terrain tiles are known to exist. */
+  function applyTerrain() {
+    const map = mapRef.current;
+    if (!map || !ready.current || !live.current.hasTerrain || map.getSource('terrain')) return;
+    map.addSource('terrain', terrainSource());
+    map.addSource('terrain-hillshade', terrainSource());
+    const before = map.getStyle().layers.find((l) => l.id.startsWith('roads') || l.id.startsWith('rail-'))?.id;
+    map.addLayer(hillshadeLayer, before);
+    apply3d();
+  }
+  /** WEB-018: 3D terrain and tilt on or off. Drag rotation stays locked; the mouse and two fingers only tilt. */
+  function apply3d() {
+    const map = mapRef.current;
+    if (!map || !map.getSource('terrain')) return;
+    const on = live.current.terrain3d;
+    const dr = map.dragRotate as unknown as { _mouseRotate?: { disable(): void }; _mouseRoll?: { disable(): void } };
+    if (on) {
+      map.setTerrain({ source: 'terrain', exaggeration: TERRAIN_EXAGGERATION });
+      map.dragRotate.enable();
+      dr._mouseRotate?.disable(); dr._mouseRoll?.disable(); // keep north up: right-drag tilts only
+      map.touchPitch.enable();
+      map.easeTo({ pitch: Math.max(TILT_3D, map.getPitch()), bearing: 0 });
+    } else {
+      map.setTerrain(null);
+      map.dragRotate.disable();
+      map.touchPitch.disable();
+      map.easeTo({ pitch: live.current.spikes ? SPIKE_PITCH : 0, bearing: 0 }); // WEB-017 keeps its own tilt
+    }
+  }
+  useEffect(applyTerrain, [props.hasTerrain]);
+  useEffect(apply3d, [props.terrain3d]);
+
   function drawProposal() {
     const map = mapRef.current;
     if (!map || !ready.current) return; // isStyleLoaded() is false while GeoJSON sources update
-    setFeatures(map, live.current.proposal, live.current.sel);
+    setFeatures(map, live.current.proposal, live.current.sel, live.current.region);
     if (live.current.drawing < 0) (map.getSource('preview') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: [] });
     map.getCanvas().style.cursor = live.current.drawing >= 0 ? 'crosshair' : '';
   }
-  useEffect(drawProposal, [props.proposal, props.sel, props.drawing]);
+  useEffect(drawProposal, [props.proposal, props.sel, props.drawing, props.region]);
 
   // WEB-017: columns are rebuilt at the current zoom so they keep their screen size.
   function buildSpikes() {
@@ -214,7 +260,7 @@ export function MapView(props: Props) {
     const on = live.current.spikes;
     if (on) buildSpikes();
     map.setLayoutProperty('spikes', 'visibility', on ? 'visible' : 'none');
-    map.easeTo({ pitch: on ? SPIKE_PITCH : 0, duration: 600 });
+    map.easeTo({ pitch: on ? SPIKE_PITCH : live.current.terrain3d ? TILT_3D : 0, duration: 600 }); // WEB-018: 3D keeps its tilt
   }
   useEffect(showSpikes, [props.spikes]);
   useEffect(() => { if (props.fitKey) mapRef.current?.fitBounds(props.region.bbox as [number, number, number, number], { padding: 20 }); }, [props.fitKey]);
@@ -241,14 +287,17 @@ function distToSeg(p: { x: number; y: number }, a: { x: number; y: number }, b: 
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 
-function setFeatures(map: maplibregl.Map, proposal: Proposal, sel: number, override?: { li: number; line: Line }) {
+function setFeatures(map: maplibregl.Map, proposal: Proposal, sel: number, region: Region, override?: { li: number; line: Line }) {
   const src = map.getSource('proposal') as GeoJSONSource | undefined;
   if (!src) return;
   const features: Feature[] = [];
   proposal.lines.forEach((l0, li) => {
     const l = override && override.li === li ? override.line : l0, st = l.st;
     const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' ? 3.5 : l.mode === 'hsr' ? 6 : 5;
-    if (st.length > 1) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(st) }, properties: { li, color, width, dim: sel >= 0 && sel !== li } });
+    const dim = sel >= 0 && sel !== li;
+    if (st.length > 1 && region.elevation) { // WEB-020: draw each segment as its surface, tunnel and viaduct runs
+      for (const r of lineSlices(st, analyzeLine(l, region).segs)) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords }, properties: { li, color, width, dim, run: r.kind } });
+    } else if (st.length > 1) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(st) }, properties: { li, color, width, dim } });
     st.forEach((s, si) => {
       features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { kind: 'station', li, si, color, mode: l.mode, name: s.name } });
       if (li === sel && si < st.length - 1) (s.via ?? []).forEach((q, bi) => features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: q }, properties: { kind: 'bend', li, si, bi, color } }));

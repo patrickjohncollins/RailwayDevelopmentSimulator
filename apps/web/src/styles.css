@@ -69,3 +69,10 @@ th{color:var(--quiet);font-weight:600}
 .maplibregl-popup-content h3{font-size:14px;margin:0 0 4px}
 .maplibregl-ctrl-attrib{font-size:12px}
 @media(max-width:900px){.loading{height:auto}}
+
+/* WEB-018: 3D toggle under the zoom buttons */
+.toggle3d { position: absolute; top: 110px; right: 10px; z-index: 2; min-width: 44px; min-height: 44px; font-weight: 600; border-radius: 4px; }
+.toggle3d[aria-pressed='true'] { background: #13242e; color: #fff; }
+/* WEB-021: elevation profile */
+.profile { margin: 8px 0; }
+.profile svg { width: 100%; height: auto; display: block; }

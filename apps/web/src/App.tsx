@@ -9,6 +9,8 @@ import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
 import { asset, RAIL_COLORS, SPIKE_COLORS } from './mapStyle.ts';
 import { removeLastStation } from './lib/bends.ts';
+import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
+import { Profile } from './Profile.tsx';
 
 const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'] };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -16,6 +18,11 @@ const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(m >= 10000 ? 
 const STORE = 'rds-web-proposals';
 const readStore = (): Proposal[] => { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; } };
 const writeStore = (a: Proposal[]) => { try { localStorage.setItem(STORE, JSON.stringify(a)); return true; } catch { return false; } };
+/** DATA-006: zlib inflate in the browser. */
+async function inflate(b: Uint8Array): Promise<Uint8Array> {
+  const s = new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
 const blank = (scen = 'sandbox'): Proposal => ({ name: 'My proposal', author: '', scen, lines: [], comments: [] });
 
 export function App() {
@@ -27,12 +34,28 @@ export function App() {
       .then((f) => setRegion(toRegion(f)))
       .catch((e) => setError(`The Colorado data could not be loaded (${e.message}). Run "npm run data" to download it.`));
   }, []);
+  // DATA-006, WEB-018: the elevation grid and terrain tiles are optional; without them the app keeps the terrain index.
+  const [elevation, setElevation] = useState<LoadedRegion['elevation']>(undefined);
+  const [hasTerrain, setHasTerrain] = useState(false);
+  useEffect(() => {
+    fetch(asset('data/elevation-colorado.dem'))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((b) => decodeElevationFile(new Uint8Array(b), inflate))
+      .then(setElevation)
+      .catch((e) => console.info('No elevation grid, using the terrain index:', e.message));
+    fetch(asset('data/terrain.pmtiles'), { headers: { Range: 'bytes=0-6' } })
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((b) => setHasTerrain(!!b && new TextDecoder().decode(b).startsWith('PMTiles')))
+      .catch(() => setHasTerrain(false));
+  }, []);
+  const full = useMemo(() => (region && elevation ? { ...region, elevation } : region), [region, elevation]);
   if (error) return <div className="loading" role="alert">{error}</div>;
-  if (!region) return <div className="loading">Loading Colorado…</div>;
-  return <Simulator region={region} />;
+  if (!full) return <div className="loading">Loading Colorado…</div>;
+  return <Simulator region={full} hasTerrain={hasTerrain} />;
 }
 
-function Simulator({ region }: { region: LoadedRegion }) {
+function Simulator({ region, hasTerrain }: { region: LoadedRegion; hasTerrain: boolean }) {
+  const [terrain3d, setTerrain3d] = useState(false);
   const [hist, setHist] = useState<History<Proposal>>(() => start(proposalFromHash(location.hash, region) ?? sampleProposal(0, region)));
   const proposal = hist.present;
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
@@ -99,11 +122,13 @@ function Simulator({ region }: { region: LoadedRegion }) {
   return (
     <div className="app">
       <div className="mapwrap">
-        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes}
+        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
         {hover && <div className="tip" style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i}>{l}</div>)}</div>}
+        {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
+          title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
         <Legend spikes={spikes} onSpikes={setSpikes} />
       </div>
       <aside className="panel">
@@ -207,7 +232,9 @@ function Simulator({ region }: { region: LoadedRegion }) {
           <label className="row check"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasonal demand: five typical days, with ski traffic on winter weekends</label>
           {!seasons && <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>}
           <label className="row check"><input type="checkbox" checked={spikes} onChange={(e) => setSpikes(e.target.checked)} /> Show population as spikes on a tilted map</label>
-          <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate, including the seasonal profiles. Terrain is approximated from mountain ranges until real elevation data is added.</p>
+          <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate, including the seasonal profiles. {region.elevation
+            ? 'Grades, tunnels and viaducts come from real elevation sampled every 100 m along each line, with a simple track model that cannot move sideways: use bend points to follow valleys.'
+            : 'Terrain is approximated from mountain ranges because the elevation data is not loaded.'}</p>
           <h2>About the data</h2>
           <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}, public domain, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. <a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
         </section>
@@ -220,7 +247,8 @@ function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelet
   line: Line; i: number; sel: boolean; riders: number; region: LoadedRegion;
   onSelect(): void; onChange(f: (l: Line) => Line): void; onDelete(): void; onExtend(): void;
 }) {
-  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col;
+  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, dem = !!region.elevation;
+  const profile = sel && dem ? lineProfile(l.st, a.segs) : null; // WEB-021
   return (
     <div className={'line' + (sel ? ' sel' : '')} style={{ ['--lc' as string]: color }}>
       <button className="linehead" onClick={onSelect} aria-expanded={sel}>
@@ -236,8 +264,9 @@ function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelet
           <div><label htmlFor={`hr${i}`}>Service hours</label>
             <select id={`hr${i}`} value={l.hours} onChange={(e) => onChange((x) => ({ ...x, hours: +e.target.value }))}>{[12, 16, 18, 20, 24].map((v) => <option key={v} value={v}>{v} h / day</option>)}</select></div>
         </div>
-        <div className="scroll"><table><thead><tr><th>Segment</th><th>km</th><th>min</th><th>grade</th><th>tunnel</th><th>cost</th></tr></thead><tbody>
-          {a.segs.map((s, j) => <tr key={j}><td>{l.st[j].name} to {l.st[j + 1].name}{s.ex > 0.4 && <span className="small"> (existing corridor)</span>}</td><td>{s.len.toFixed(0)}</td><td>{s.time.toFixed(0)}</td><td>{(s.grade * 100).toFixed(1)}%</td><td>{s.tunnel ? s.tunnel.toFixed(1) + ' km' : '–'}</td><td>{money(s.cost)}</td></tr>)}
+        {profile && <Profile p={profile} color={color} maxGrade={MODES[l.mode].grade} />}
+        <div className="scroll"><table><thead><tr><th>Segment</th><th>km</th><th>min</th><th>grade</th><th>tunnel</th>{dem && <th>viaduct</th>}<th>cost</th></tr></thead><tbody>
+          {a.segs.map((s, j) => <tr key={j}><td>{l.st[j].name} to {l.st[j + 1].name}{s.ex > 0.4 && <span className="small"> (existing corridor)</span>}</td><td>{s.len.toFixed(0)}</td><td>{s.time.toFixed(0)}</td><td>{(s.grade * 100).toFixed(1)}%</td><td>{s.tunnel ? s.tunnel.toFixed(1) + ' km' : '–'}</td>{dem && <td>{s.viaduct ? s.viaduct.toFixed(1) + ' km' : '–'}</td>}<td>{money(s.cost)}</td></tr>)}
         </tbody></table></div>
         <p className="small">Round trip {Math.round(a.rt)} min, needs {a.fleet} trains ({money(a.trains)}). Stations {money(a.stations)}, track and structures {money(a.civil)}.</p>
         <div className="row"><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>

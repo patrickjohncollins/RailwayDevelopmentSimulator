@@ -12,7 +12,9 @@ export const RAIL_COLORS = {
 
 export const SPIKE_COLORS = { counted: '#c2410c', est: '#9aa0a6' };
 
-const kind = (...k: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', k]];
+// WEB-020: OSM railways in tunnels are drawn by their own dashed, faded layer, so the others leave them out.
+const tunnel: ExpressionSpecification = ['all', ['has', 'tunnel'], ['!=', ['get', 'tunnel'], 'no']];
+const kind = (...k: string[]): ExpressionSpecification => ['all', ['!', tunnel], ['in', ['get', 'kind'], ['literal', k]]];
 const width = (z6: number, z14: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 6, z6, 14, z14];
 
 function railLayers(): LayerSpecification[] {
@@ -20,12 +22,16 @@ function railLayers(): LayerSpecification[] {
     ({ id, type: 'line', source: 'rail', 'source-layer': 'rail', minzoom, filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint } as LayerSpecification);
   return [
     line('rail-abandoned', kind('abandoned'), { 'line-color': RAIL_COLORS.abandoned, 'line-width': width(0.8, 1.6), 'line-opacity': 0.55, 'line-dasharray': [0.5, 2.5] }, 9),
-    line('rail-other', ['!', kind('main', 'branch', 'siding', 'urban', 'disused', 'abandoned', 'heritage')], { 'line-color': RAIL_COLORS.other, 'line-width': width(0.8, 2), 'line-dasharray': [3, 2] }, 10),
+    line('rail-other', ['all', ['!', tunnel], ['!', ['in', ['get', 'kind'], ['literal', ['main', 'branch', 'siding', 'urban', 'disused', 'abandoned', 'heritage']]]]], { 'line-color': RAIL_COLORS.other, 'line-width': width(0.8, 2), 'line-dasharray': [3, 2] }, 10),
     line('rail-siding', kind('siding'), { 'line-color': RAIL_COLORS.branch, 'line-width': width(0.5, 1.2), 'line-opacity': 0.7 }, 12),
     line('rail-disused', kind('disused'), { 'line-color': RAIL_COLORS.disused, 'line-width': width(1, 2.5), 'line-dasharray': [3, 2] }),
     line('rail-heritage', kind('heritage'), { 'line-color': RAIL_COLORS.heritage, 'line-width': width(1, 2.5), 'line-dasharray': [1, 1.5] }),
     line('rail-branch', kind('branch'), { 'line-color': RAIL_COLORS.branch, 'line-width': width(1, 2.5) }),
     line('rail-main', kind('main'), { 'line-color': RAIL_COLORS.main, 'line-width': width(1.6, 4) }),
+    line('rail-tunnel', ['all', tunnel, ['!=', ['get', 'kind'], 'siding']], {
+      'line-color': ['match', ['get', 'kind'], 'urban', RAIL_COLORS.light_rail, 'disused', RAIL_COLORS.disused, 'abandoned', RAIL_COLORS.abandoned, 'heritage', RAIL_COLORS.heritage, RAIL_COLORS.main],
+      'line-width': width(1.2, 3), 'line-opacity': 0.45, 'line-dasharray': [2, 1.5],
+    }),
     line('rail-urban', kind('urban'), {
       'line-color': ['match', ['get', 'railway'], 'tram', RAIL_COLORS.tram, 'subway', RAIL_COLORS.subway, RAIL_COLORS.light_rail],
       'line-width': width(1.2, 3.5),
@@ -41,6 +47,19 @@ function railLayers(): LayerSpecification[] {
     },
   ];
 }
+
+/** Every OSM railway layer, for hit testing. */
+export const RAIL_LAYERS = ['rail-main', 'rail-branch', 'rail-urban', 'rail-tunnel', 'rail-disused', 'rail-heritage', 'rail-abandoned', 'rail-siding', 'rail-other'];
+
+// WEB-018, DATA-016: terrain from the region's terrain.pmtiles, credited while it is drawn.
+export const TERRAIN_ATTRIBUTION = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey';
+export const TERRAIN_EXAGGERATION = 1.5; // WEB-018: placeholder
+export const terrainSource = () => ({ type: 'raster-dem' as const, url: 'pmtiles://' + asset('data/terrain.pmtiles'), encoding: 'terrarium' as const, tileSize: 256, attribution: TERRAIN_ATTRIBUTION });
+// MapLibre draws better when hillshade and 3D terrain read separate sources; both point at the same file.
+export const hillshadeLayer: LayerSpecification = {
+  id: 'hillshade', type: 'hillshade', source: 'terrain-hillshade',
+  paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#4d4a40', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#6b665a' },
+};
 
 /** Absolute URL for a file served next to the app, so it works from any GitHub Pages path. */
 export const asset = (path: string) => new URL(path, document.baseURI).href;
@@ -65,8 +84,10 @@ export function buildStyle(): StyleSpecification {
       { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': '#13242e', 'text-halo-color': '#fbfbf2', 'text-halo-width': 1.8 } },
       // WEB-017: heights from the ground (base 0), so columns stand on terrain if it is added later.
       { id: 'spikes', type: 'fill-extrusion', source: 'spikes', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['case', ['get', 'est'], SPIKE_COLORS.est, SPIKE_COLORS.counted], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.85 } },
-      { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['+', ['get', 'width'], 3] } },
-      { id: 'proposal-lines', type: 'line', source: 'proposal', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.5, 1] } },
+      // WEB-020: a segment is drawn as its runs; viaducts get a dark casing, tunnels a dashed, faded line of their own.
+      { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'run'], 'viaduct'], '#13242e', '#ffffff'], 'line-width': ['+', ['get', 'width'], ['case', ['==', ['get', 'run'], 'viaduct'], 5, 3]] } },
+      { id: 'proposal-tunnels', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'run'], 'tunnel']], paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.25, 0.5], 'line-dasharray': [1.2, 0.8] } },
+      { id: 'proposal-lines', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.5, 1] } },
       { id: 'preview', type: 'line', source: 'preview', paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.5, 1.2], 'line-opacity': 0.85 } },
       // WEB-016: bend points, shown on the selected line only.
       { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 4, 'circle-color': 'rgba(255,255,255,0.6)', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
