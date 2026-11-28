@@ -63,7 +63,7 @@ Clicking a railway SHALL show its name, operator, usage, gauge, electrification 
 ### WEB-006 Stations and towns
 Status: Accepted · Verification: manual
 
-The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file. In the United States the towns also include every census-designated place, with 2020 Census populations (DATA-013, DATA-014), and the tooltip SHALL name the population's source.
+The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. A station's tooltip SHALL show its name and a plain description of its kind (railway station, halt or tram stop), not the data source's tag names; the source is credited in the map attribution (WEB-004). Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file. In the United States the towns also include every census-designated place, with 2020 Census populations (DATA-013, DATA-014), and a town's tooltip SHALL name the population's source.
 
 ### WEB-007 Drawing on the real map
 Status: Accepted · Verification: manual
@@ -118,7 +118,18 @@ Status: Accepted · Verification: review
 
 The app SHALL be deployed from the main branch to GitHub Pages by a GitHub Actions workflow, at no cost. Any paid hosting or storage SHALL need the owner's approval first.
 
-### WEB-016 Population spikes
+### WEB-016 Bend points
+Status: Implemented · Verification: manual
+
+A user SHALL be able to shape a line's path without adding a station, using the bend points of SIM-021:
+- on the selected line, pressing on a segment and dragging SHALL add a bend point there and move it with the pointer. A click without dragging still inserts a station (WEB-012);
+- dragging a bend point SHALL move it, and double-clicking it SHALL remove it;
+- bend points SHALL show as small hollow dots on the selected line only, and SHALL NOT snap to stations or towns;
+- inserting a station into a segment SHALL keep the bend points on the path before the new station on the first half and move those after it to the second half, keeping their order. Removing the last station SHALL drop the bend points that led to it;
+- bend points SHALL be kept in saved proposals, share codes and `#p=` links, and links without them SHALL keep working;
+- every bend point edit SHALL be covered by undo and redo.
+
+### WEB-017 Population spikes
 Status: Implemented · Verification: test
 
 A "Population spikes" switch, in the map legend and in the panel's map section (the legend is hidden on narrow screens), SHALL draw every place as a vertical column (a six-sided extrusion) at its position, and tilt the map to a 50° pitch; switching it off SHALL remove the columns and return the map to a flat view. Town circles and labels stay in both views.

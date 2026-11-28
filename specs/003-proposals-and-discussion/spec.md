@@ -12,7 +12,7 @@ A proposal is the unit people share and discuss, like a pull request on the worl
 ### SHR-001 Proposal format
 Status: Implemented · Verification: test
 
-A proposal SHALL be a JSON object with `name`, `author`, `scen` (scenario id), `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat` and an optional town `id`.
+A proposal SHALL be a JSON object with `name`, `author`, `scen` (scenario id), `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat`, an optional town `id` and optional `via` bend points to the next station (SIM-021).
 
 ### SHR-002 Share codes
 Status: Implemented · Verification: test
@@ -28,6 +28,7 @@ Importing a proposal from someone else SHALL validate and limit it:
 - clamp headway to 2 to 240 minutes and service hours to 1 to 24;
 - accept only `#rrggbb` colors;
 - keep a station's town `id` only if the current region has a place with that id;
+- keep at most 20 bend points per station, dropping any with non-numeric or out-of-range coordinates;
 - cut names to 80 characters (proposal), 60 (line, station), 40 (author, commenter) and comment text to 1,000;
 - keep at most 50 lines, 100 stations per line and 200 comments.
 

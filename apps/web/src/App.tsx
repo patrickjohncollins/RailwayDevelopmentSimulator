@@ -8,6 +8,7 @@ import { SAMPLE_NAMES, sampleProposal } from './lib/samples.ts';
 import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
 import { asset, RAIL_COLORS, SPIKE_COLORS } from './mapStyle.ts';
+import { removeLastStation } from './lib/bends.ts';
 
 const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'] };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -100,8 +101,7 @@ function Simulator({ region }: { region: LoadedRegion }) {
         <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
-          onMoveStation={(li, si, s) => edit((p) => { p.lines[li].st[si] = s; return p; })}
-          onInsertStation={(li, after, s) => edit((p) => { p.lines[li].st.splice(after + 1, 0, s); return p; })} />
+          onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
         {hover && <div className="tip" style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i}>{l}</div>)}</div>}
         <Legend spikes={spikes} onSpikes={setSpikes} />
       </div>
@@ -236,7 +236,7 @@ function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelet
           {a.segs.map((s, j) => <tr key={j}><td>{l.st[j].name} to {l.st[j + 1].name}{s.ex > 0.4 && <span className="small"> (existing corridor)</span>}</td><td>{s.len.toFixed(0)}</td><td>{s.time.toFixed(0)}</td><td>{(s.grade * 100).toFixed(1)}%</td><td>{s.tunnel ? s.tunnel.toFixed(1) + ' km' : '–'}</td><td>{money(s.cost)}</td></tr>)}
         </tbody></table></div>
         <p className="small">Round trip {Math.round(a.rt)} min, needs {a.fleet} trains ({money(a.trains)}). Stations {money(a.stations)}, track and structures {money(a.civil)}.</p>
-        <div className="row"><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange((x) => ({ ...x, st: x.st.slice(0, -1) }))}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>
+        <div className="row"><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>
       </div>}
     </div>
   );
@@ -262,7 +262,7 @@ function Legend({ spikes, onSpikes }: { spikes: boolean; onSpikes(on: boolean): 
     ['Light rail', `linear-gradient(${RAIL_COLORS.light_rail},${RAIL_COLORS.light_rail})`], ['Disused', `repeating-linear-gradient(90deg,${RAIL_COLORS.disused} 0 6px,transparent 6px 9px)`],
     ['Abandoned (zoom in)', `repeating-linear-gradient(90deg,${RAIL_COLORS.abandoned} 0 2px,transparent 2px 6px)`], ['Heritage', `repeating-linear-gradient(90deg,${RAIL_COLORS.heritage} 0 3px,transparent 3px 5px)`]];
   return <div className="legend" aria-label="Map legend">{items.map(([n, bg]) => <span key={n}><i className="sw" style={{ background: bg }} />{n}</span>)}
-    {/* WEB-016 */}
+    {/* WEB-017 */}
     <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
     {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span></>}
   </div>;

@@ -27,7 +27,7 @@ export function placeByName(region: Region, name: string): Place | undefined {
   return region.places.find((p) => p.n === name);
 }
 
-/** Tooltip lines for a place: population with its source or an estimate flag (WEB-006, WEB-016), elevation, visitors. */
+/** Tooltip lines for a place: population with its source or an estimate flag (WEB-006, WEB-017), elevation, visitors. */
 export function placeLines(p: RegionPlace, popSources: Record<string, string>): string[] {
   const src = p.est ? ' (estimated)' : p.popSrc && popSources[p.popSrc] ? ` (${popSources[p.popSrc]})` : ' (OpenStreetMap)';
   return [

@@ -1,4 +1,4 @@
-// The map: basemap, OSM railways, towns, population spikes and the user's proposal, plus drawing and editing (WEB-002 to WEB-007, WEB-012, WEB-016).
+// The map: basemap, OSM railways, towns, population spikes and the user's proposal, plus drawing and editing (WEB-002 to WEB-007, WEB-012, WEB-017).
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, MapGeoJSONFeature } from 'maplibre-gl';
@@ -6,9 +6,11 @@ import type { Feature } from 'geojson';
 import { Protocol } from 'pmtiles';
 // MapLibre 6 loads its worker from a separate file; Vite copies it into the build next to the app.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { MODES, km, seg, type Proposal, type Station } from '@rds/engine';
+import { MODES, km, seg, type Line, type Proposal, type Station } from '@rds/engine';
+import { addBend, linePath, moveBend, moveStation, removeBend, segmentPath, insertStation } from './lib/bends.ts';
 import { buildStyle } from './mapStyle.ts';
 import { snap, type Candidate } from './lib/snap.ts';
+import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
 import { spikeFeatures, SPIKE_PITCH } from './lib/spikes.ts';
 
@@ -27,8 +29,8 @@ interface Props {
   onAddStation(s: Station): void;
   onFinish(): void;
   onSelect(i: number): void;
-  onMoveStation(li: number, si: number, s: Station): void;
-  onInsertStation(li: number, after: number, s: Station): void;
+  /** One undoable edit to line li: moving or inserting a station, or a bend point change (WEB-012, WEB-016). */
+  onEditLine(li: number, line: Line): void;
   onHover(h: HoverInfo | null): void;
 }
 
@@ -40,7 +42,10 @@ export function MapView(props: Props) {
   const live = useRef(props);
   live.current = props;
   const ready = useRef(false);
-  const drag = useRef<{ li: number; si: number } | null>(null);
+  // A press on the selected line becomes a bend point once the pointer moves (WEB-016); a click inserts a station.
+  type Drag = { kind: 'station'; li: number; si: number } | { kind: 'press'; li: number; x: number; y: number }
+    | { kind: 'bend'; li: number; si: number; bi: number; line: Line; moved: boolean };
+  const drag = useRef<Drag | null>(null);
 
   // Create the map once.
   useEffect(() => {
@@ -64,7 +69,7 @@ export function MapView(props: Props) {
       drawProposal();
       showSpikes();
     });
-    map.on('zoomend', () => { if (live.current.spikes) buildSpikes(); }); // WEB-016
+    map.on('zoomend', () => { if (live.current.spikes) buildSpikes(); }); // WEB-017
 
     const candidates = (pt: maplibregl.Point) => {
       const b = map.getBounds(), near = (s: { lon: number; lat: number }) => b.contains([s.lon, s.lat]);
@@ -84,15 +89,29 @@ export function MapView(props: Props) {
       const p = f.properties || {};
       const rows = [['Operator', p.operator], ['Usage', p.usage || p.service], ['Type', p.railway], ['Gauge', p.gauge && `${p.gauge} mm`], ['Electrified', p.electrified], ['Max speed', p.maxspeed]]
         .filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
-      return { title: p.name || 'Unnamed railway', lines: rows.length ? rows : ['No further details in OpenStreetMap'] };
+      return { title: p.name || 'Unnamed railway', lines: rows.length ? rows : ['No further details'] };
     };
 
     map.on('mousemove', (e) => {
       const P = live.current;
-      if (drag.current) {
-        const { li, si } = drag.current, s = candidates(e.point).station, L = P.proposal.lines[li];
-        const st = L.st.map((x, i) => (i === si ? s : x));
-        setFeatures(map, P.proposal, P.sel, { li, st });
+      const D = drag.current;
+      if (D?.kind === 'station') {
+        const s = candidates(e.point).station;
+        setFeatures(map, P.proposal, P.sel, { li: D.li, line: moveStation(P.proposal.lines[D.li], D.si, s) });
+        return;
+      }
+      if (D?.kind === 'press') {
+        if (Math.hypot(e.point.x - D.x, e.point.y - D.y) < 4) return;
+        const L = P.proposal.lines[D.li], si = nearestSegment(map, L, new maplibregl.Point(D.x, D.y));
+        const r = addBend(L, si, { lon: e.lngLat.lng, lat: e.lngLat.lat });
+        drag.current = { kind: 'bend', li: D.li, si, bi: r.bi, line: r.line, moved: true };
+        setFeatures(map, P.proposal, P.sel, { li: D.li, line: r.line });
+        return;
+      }
+      if (D?.kind === 'bend') {
+        D.line = moveBend(D.line, D.si, D.bi, { lon: e.lngLat.lng, lat: e.lngLat.lat });
+        D.moved = true;
+        setFeatures(map, P.proposal, P.sel, { li: D.li, line: D.line });
         return;
       }
       if (P.drawing >= 0) {
@@ -105,29 +124,43 @@ export function MapView(props: Props) {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: s.name, lines } });
         return;
       }
-      const layers = ['proposal-stations', 'proposal-lines', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations'];
+      const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations'];
       const f = map.queryRenderedFeatures(e.point, { layers })[0];
       map.getCanvas().style.cursor = f ? 'pointer' : '';
-      if (f?.layer.id === 'towns' || f?.layer.id === 'spikes') {
+      if (f?.layer.id === 'proposal-bends') {
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: 'Bend point', lines: ['Trains pass without stopping', 'Drag to move, double-click to remove'] } });
+      } else if (f?.layer.id === 'towns' || f?.layer.id === 'spikes') {
         const p = P.region.places.find((x) => x.id === f.properties.id);
         if (p) P.onHover({ x: e.point.x, y: e.point.y, html: { title: p.n, lines: placeLines(p, P.region.popSources) } });
       } else if (f?.layer.id === 'stations') {
-        P.onHover({ x: e.point.x, y: e.point.y, html: { title: f.properties.name || 'Unnamed station', lines: [`OpenStreetMap ${f.properties.railway || 'station'}`] } });
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: stationTitle(f.properties.name), lines: [stationKind(f.properties.railway)] } });
       } else P.onHover(null);
     });
 
-    map.on('mousedown', 'proposal-stations', (e) => {
-      const P = live.current, f = e.features?.[0];
-      if (P.drawing >= 0 || !f || f.properties.li !== P.sel) return;
-      e.preventDefault();
-      drag.current = { li: f.properties.li, si: f.properties.si };
-      map.getCanvas().style.cursor = 'grabbing';
+    map.on('mousedown', (e) => {
+      const P = live.current;
+      if (P.drawing >= 0 || P.sel < 0) return;
+      const f = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines'] }).find((x) => x.properties.li === P.sel);
+      if (!f) return;
+      e.preventDefault(); // keep the map still while editing the selected line
+      const li = P.sel;
+      if (f.layer.id === 'proposal-bends') drag.current = { kind: 'bend', li, si: f.properties.si, bi: f.properties.bi, line: P.proposal.lines[li], moved: false };
+      else if (f.layer.id === 'proposal-stations') drag.current = { kind: 'station', li, si: f.properties.si };
+      else drag.current = { kind: 'press', li, x: e.point.x, y: e.point.y };
+      if (drag.current.kind !== 'press') map.getCanvas().style.cursor = 'grabbing';
     });
     map.on('mouseup', (e) => {
-      if (!drag.current) return;
-      const { li, si } = drag.current;
+      const D = drag.current, P = live.current;
       drag.current = null;
-      live.current.onMoveStation(li, si, candidates(e.point).station);
+      if (!D || D.kind === 'press') return;
+      if (D.kind === 'station') P.onEditLine(D.li, moveStation(P.proposal.lines[D.li], D.si, candidates(e.point).station));
+      else if (D.moved) P.onEditLine(D.li, D.line);
+    });
+    map.on('dblclick', 'proposal-bends', (e) => {
+      const P = live.current, f = e.features?.find((x) => x.properties.li === P.sel);
+      if (!f) return;
+      e.preventDefault(); // no double-click zoom
+      P.onEditLine(P.sel, removeBend(P.proposal.lines[P.sel], f.properties.si, f.properties.bi));
     });
 
     map.on('click', (e) => {
@@ -138,21 +171,15 @@ export function MapView(props: Props) {
         else P.onAddStation(s);
         return;
       }
-      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-stations', 'proposal-lines', 'rail-main', 'rail-branch', 'rail-urban', 'rail-disused', 'rail-heritage', 'rail-abandoned', 'rail-siding', 'rail-other'] });
+      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'rail-main', 'rail-branch', 'rail-urban', 'rail-disused', 'rail-heritage', 'rail-abandoned', 'rail-siding', 'rail-other'] });
       const f = hits[0];
-      if (!f) return;
+      if (!f || f.layer.id === 'proposal-bends') return;
       if (f.layer.id === 'proposal-lines') {
         const li = f.properties.li as number;
         if (li === P.sel) {
-          // WEB-012: click on the selected line inserts a station into the nearest segment.
-          const L = P.proposal.lines[li], s = candidates(e.point).station;
-          let best = 0, bd = Infinity;
-          for (let i = 0; i < L.st.length - 1; i++) {
-            const a = map.project([L.st[i].lon, L.st[i].lat]), b = map.project([L.st[i + 1].lon, L.st[i + 1].lat]);
-            const d = distToSeg(e.point, a, b);
-            if (d < bd) { bd = d; best = i; }
-          }
-          P.onInsertStation(li, best, s);
+          // WEB-012: click on the selected line inserts a station into the nearest segment (WEB-016 splits its bends).
+          const L = P.proposal.lines[li];
+          P.onEditLine(li, insertStation(L, nearestSegment(map, L, e.point), candidates(e.point).station));
         } else P.onSelect(li);
         return;
       }
@@ -175,7 +202,7 @@ export function MapView(props: Props) {
   }
   useEffect(drawProposal, [props.proposal, props.sel, props.drawing]);
 
-  // WEB-016: columns are rebuilt at the current zoom so they keep their screen size.
+  // WEB-017: columns are rebuilt at the current zoom so they keep their screen size.
   function buildSpikes() {
     const map = mapRef.current;
     if (!map) return;
@@ -195,21 +222,37 @@ export function MapView(props: Props) {
   return <div ref={el} className="map" role="application" aria-label="Map of Colorado with railways, towns and your proposed lines" />;
 }
 
+/** The segment of line L whose path, bends included, passes nearest the screen point. */
+function nearestSegment(map: maplibregl.Map, L: Line, pt: { x: number; y: number }): number {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < L.st.length - 1; i++) {
+    const path = segmentPath(L.st[i], L.st[i + 1]).map((q) => map.project([q.lon, q.lat]));
+    for (let k = 0; k < path.length - 1; k++) {
+      const d = distToSeg(pt, path[k], path[k + 1]);
+      if (d < bd) { bd = d; best = i; }
+    }
+  }
+  return best;
+}
+
 function distToSeg(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) {
   const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
   const t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 
-function setFeatures(map: maplibregl.Map, proposal: Proposal, sel: number, override?: { li: number; st: Station[] }) {
+function setFeatures(map: maplibregl.Map, proposal: Proposal, sel: number, override?: { li: number; line: Line }) {
   const src = map.getSource('proposal') as GeoJSONSource | undefined;
   if (!src) return;
   const features: Feature[] = [];
-  proposal.lines.forEach((l, li) => {
-    const st = override && override.li === li ? override.st : l.st;
+  proposal.lines.forEach((l0, li) => {
+    const l = override && override.li === li ? override.line : l0, st = l.st;
     const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' ? 3.5 : l.mode === 'hsr' ? 6 : 5;
-    if (st.length > 1) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: st.map((s) => [s.lon, s.lat]) }, properties: { li, color, width, dim: sel >= 0 && sel !== li } });
-    st.forEach((s, si) => features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { li, si, color, mode: l.mode, name: s.name } }));
+    if (st.length > 1) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(st) }, properties: { li, color, width, dim: sel >= 0 && sel !== li } });
+    st.forEach((s, si) => {
+      features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { kind: 'station', li, si, color, mode: l.mode, name: s.name } });
+      if (li === sel && si < st.length - 1) (s.via ?? []).forEach((q, bi) => features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: q }, properties: { kind: 'bend', li, si, bi, color } }));
+    });
   });
   src.setData({ type: 'FeatureCollection', features });
 }
