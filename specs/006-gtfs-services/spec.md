@@ -74,6 +74,12 @@ Status: Draft · Verification: review
 
 Raw GTFS feeds SHALL NOT be committed to git or published as release assets. Only the derived services file and the match report SHALL be published, stored apart from OSM-derived data and from user proposals (principle 8). Every feed SHALL be listed under DATA-008 with its source URL, terms, attribution text and download date, and the release's `SOURCES.md` SHALL include it.
 
+Derived data SHALL NOT be labelled with the project's own licences (CC BY 4.0, CC BY-SA 4.0 or ODbL). Each line in the services file SHALL name its source feed, and the file, the release's `SOURCES.md` and the map's attribution SHALL say the data is derived from that agency's data under that agency's terms, for example:
+- "Derived from RTD data under RTD's licence agreement" (RTD rail and Bustang);
+- "Derived from Amtrak data under Amtrak's terms of use" (Amtrak), linking to the source of those terms.
+
+When an agency objects or its terms stop allowing redistribution, that feed's `publishDerived` flag SHALL be set to `false` (SVC-001), and the next build SHALL leave its lines out.
+
 ### SVC-008 Existing lines in the engine
 Status: Draft · Verification: test
 
@@ -110,8 +116,7 @@ GTFS-Realtime (trip updates, vehicle positions, alerts) is out of scope for now.
 
 ## Open questions
 
-- Do RTD's terms ("use, reproduce, and redistribute") cover publishing derived summaries? A short confirmation from RTD would settle it.
-- Amtrak's 2026 FOIA reply says "no restrictions" but ties commercial use to an "intent to benefit Amtrak". Can we publish derived Amtrak services?
+- Decided 2026-11-28: RTD and Amtrak derived data are both published, each labelled with its own agency's terms (SVC-007). RTD's grant covers redistribution. Amtrak's 2026 FOIA reply says "no restrictions currently", but ties commercial use to an "intent to benefit Amtrak", so its terms may need revisiting.
 - Should Bustang and other intercity coaches appear as a comparison for rail proposals, even though they are not rail?
 - One representative weekday hides seasonal service such as ski trains. See spec 001's open question on seasonal demand.
 - Should existing services be on by default? They lower the ridership of new lines that duplicate them, which is honest but changes sample scores and test fixtures.
