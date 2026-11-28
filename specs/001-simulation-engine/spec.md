@@ -212,4 +212,4 @@ Acceptance:
 ## Open questions
 
 - Should ridership include induced demand for trips not made today, or only trips shifted from cars?
-- How should seasonal demand (ski season versus summer) be represented: one average day or several?
+- How should seasonal demand (ski season versus summer) be represented: one average day or several? Spec 007 proposes representative day types (CAL-003, CAL-004).
