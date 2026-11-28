@@ -65,7 +65,7 @@ export const hillshadeLayer: LayerSpecification = {
   paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#4d4a40', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#6b665a' },
 };
 
-/** Absolute URL for a file served next to the app, so it works from any GitHub Pages path. */
+/** Absolute URL for a file served next to the app, so it works from any path the site is served at. */
 export const asset = (path: string) => new URL(path, document.baseURI).href;
 
 export function buildStyle(): StyleSpecification {
