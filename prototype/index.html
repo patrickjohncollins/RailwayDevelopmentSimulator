@@ -281,8 +281,11 @@ function segDist(p    , a        , b        )         {
 const CORRIDOR_WEIGHT                           = { main: 1, branch: 1, urban: 1, disused: 1, abandoned: 0.5, heritage: 0, siding: 0 };
 const CORRIDOR_KM = 3;
 const CELL = 0.05; // degrees
+const TOWN_CELL = 0.25; // degrees (SIM-020)
+const KERNEL_REACH = 15; // SIM-020: towns farther than 15 kernel radii are left out of the urban kernel
+const ELEV_REACH_KM = 100; // SIM-020: free-stop elevation uses towns within this distance
 
-                                                                                                 
+                                                                                                                                                          
 const cache = new WeakMap                     ();
 
 function index(region        )              {
@@ -307,7 +310,31 @@ function index(region        )              {
       }
     }
   }
-  ix = { byId: new Map(region.places.map((p) => [p.id, p])), grid };
+  // SIM-020: grid of towns for the urban kernel. Each town goes into every cell within its kernel reach
+  // (KERNEL_REACH × r), so a lookup only checks its own cell. Cells list towns in region order, so sums
+  // run in a fixed order (SIM-016).
+  const towns = new Map                  ();
+  region.places.forEach((t, i) => {
+    const reach = KERNEL_REACH * kernelRadius(t), dy = reach / KY;
+    const dx = reach / Math.max(1, kx(Math.min(89, Math.abs(t.lat) + dy)));
+    const x0 = Math.floor((t.lon - dx) / TOWN_CELL), x1 = Math.floor((t.lon + dx) / TOWN_CELL);
+    const y0 = Math.floor((t.lat - dy) / TOWN_CELL), y1 = Math.floor((t.lat + dy) / TOWN_CELL);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const k = x + ',' + y;
+      let cell = towns.get(k);
+      if (!cell) towns.set(k, (cell = []));
+      cell.push(i);
+    }
+  });
+  // SIM-020: each town once, in the cell that holds it, for "towns within a distance" lookups.
+  const at = new Map                  ();
+  region.places.forEach((t, i) => {
+    const k = Math.floor(t.lon / TOWN_CELL) + ',' + Math.floor(t.lat / TOWN_CELL);
+    let cell = at.get(k);
+    if (!cell) at.set(k, (cell = []));
+    cell.push(i);
+  });
+  ix = { byId: new Map(region.places.map((p) => [p.id, p])), grid, towns, at };
   cache.set(region, ix);
   return ix;
 }
@@ -326,26 +353,62 @@ function place(region        , id                    )                    {
 
 // ---------- SIM-012 Population ----------
 
+function kernelRadius(t       )         { return 1.5 + Math.sqrt(t.pop) / 160; }
+
+/** SIM-012 urban kernel, over the towns within reach found through the town grid (SIM-020). */
 function urbanPop(p    , region        )         {
+  const cell = index(region).towns.get(Math.floor(p.lon / TOWN_CELL) + ',' + Math.floor(p.lat / TOWN_CELL));
   let s = 0;
-  for (const t of region.places) {
-    const r = 1.5 + Math.sqrt(t.pop) / 160;
-    s += t.pop * (1 + t.vis) * Math.exp(-km(p, t) / r);
+  if (cell) for (const i of cell) {
+    const t = region.places[i], r = kernelRadius(t), d = km(p, t);
+    if (d > KERNEL_REACH * r) continue; // SIM-020
+    s += t.pop * (1 + t.vis) * Math.exp(-d / r);
   }
   return s;
 }
 
-function stationPop(s         , region        )         {
-  const t = place(region, s.id);
-  if (t) return t.pop * (1 + t.vis);
-  return Math.min(urbanPop(s, region), 60000);
+/** SIM-020: the towns within `reach` km of a point, in region order. */
+function townsNear(p    , reach        , region        )          {
+  const at = index(region).at, dy = reach / KY, dx = reach / Math.max(1, kx(Math.min(89, Math.abs(p.lat) + dy)));
+  const x0 = Math.floor((p.lon - dx) / TOWN_CELL), x1 = Math.floor((p.lon + dx) / TOWN_CELL);
+  const y0 = Math.floor((p.lat - dy) / TOWN_CELL), y1 = Math.floor((p.lat + dy) / TOWN_CELL);
+  const hits           = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const cell = at.get(x + ',' + y);
+    if (cell) for (const i of cell) if (km(p, region.places[i]) <= reach) hits.push(i);
+  }
+  return hits.sort((a, b) => a - b).map((i) => region.places[i]);
 }
 
-function elev(p         , region        )         {
+/** SIM-020: per-scorecard cache of free-stop population and elevation, keyed by exact position. */
+                                                                                   
+const stationCache = ()               => ({ pop: new Map(), el: new Map() });
+const posKey = (s    ) => s.lon + ',' + s.lat;
+
+function stationPop(s         , region        , cache               )         {
+  const t = place(region, s.id);
+  if (t) return t.pop * (1 + t.vis);
+  const k = posKey(s), hit = cache?.pop.get(k);
+  if (hit !== undefined) return hit;
+  const v = Math.min(urbanPop(s, region), 60000);
+  cache?.pop.set(k, v);
+  return v;
+}
+
+function elev(p         , region        , cache               )         {
   const t = place(region, p.id);
   if (t) return t.el;
+  const key = posKey(p), hit = cache?.el.get(key);
+  if (hit !== undefined) return hit;
+  const v = elevAt(p, region);
+  cache?.el.set(key, v);
+  return v;
+}
+
+function elevAt(p         , region        )         {
   let w = 0, s = 0;
-  for (const q of region.places) {
+  const near = townsNear(p, ELEV_REACH_KM, region);
+  for (const q of near.length ? near : region.places) { // SIM-020: towns within 100 km, or every town if none
     const d = km(p, q) + 0.5, k = 1 / (d * d);
     w += k; s += k * q.el;
   }
@@ -359,7 +422,7 @@ function elev(p         , region        )         {
                                                         
  
 
-function seg(a         , b         , mode        , region        )          {
+function seg(a         , b         , mode        , region        , cache               )          {
   const M = MODES[mode], d = km(a, b), N = 14;
   let m = 0, mmax = 0, ex = 0, urb = 0;
   for (let i = 0; i <= N; i++) {
@@ -372,7 +435,7 @@ function seg(a         , b         , mode        , region        )          {
   }
   ex /= N + 1; urb /= N + 1;
   if (mode === 'tram') ex = 0;
-  const ea = elev(a, region), eb = elev(b, region), ridge = Math.max(0, mmax - 0.35) * 900;
+  const ea = elev(a, region, cache), eb = elev(b, region, cache), ridge = Math.max(0, mmax - 0.35) * 900;
   const climb = Math.abs(ea - eb) + ridge, len = d * M.curv, grade = climb / (len * 1000 || 1);
   const tunnel = grade > M.grade ? Math.min(len * 0.9, len * (1 - M.grade / grade) * 0.7) : 0;
   const base = len * ((1 - ex) * M.newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
@@ -389,9 +452,9 @@ function seg(a         , b         , mode        , region        )          {
                                                                                             
  
 
-function analyzeLine(L      , region        )             {
+function analyzeLine(L      , region        , cache               )             {
   const M = MODES[L.mode], segs            = [];
-  for (let i = 0; i < L.st.length - 1; i++) segs.push(seg(L.st[i], L.st[i + 1], L.mode, region));
+  for (let i = 0; i < L.st.length - 1; i++) segs.push(seg(L.st[i], L.st[i + 1], L.mode, region, cache));
   const len = segs.reduce((s, x) => s + x.len, 0), time = segs.reduce((s, x) => s + x.time, 0);
   const tunnel = segs.reduce((s, x) => s + x.tunnel, 0);
   const rt = 2 * time + 12, fleet = L.st.length > 1 ? Math.ceil((rt / L.hw) * 1.1) : 0;
@@ -440,7 +503,8 @@ class Heap {
 const less = (a                          , b                          ) => a[1] < b[1] || (a[1] === b[1] && a[2] < b[2]);
 
 function network(lines        , opt                , region        )                {
-  const A = lines.map((l) => analyzeLine(l, region));
+  const cache = stationCache(); // SIM-020
+  const A = lines.map((l) => analyzeLine(l, region, cache));
   // SIM-009: expanded graph. "in:k" is the platform before boarding, "k|li" is on line li, "out:k" after alighting.
   const nodes = new Set        (), adj = new Map                            (), info = new Map                 ();
   const add = (u        , v        , w        ) => { let a = adj.get(u); if (!a) adj.set(u, (a = [])); a.push([v, w]); };
@@ -487,7 +551,7 @@ function network(lines        , opt                , region        )            
       if (opt.ski && m > 0.15) tCar *= 1.35;
       // SIM-011 ridership
       const tRail = tr + 8, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
-      const T = (0.012 * Math.pow(stationPop(sa, region), 0.75) * Math.pow(stationPop(sb, region), 0.75)) / Math.pow(Math.max(d, 5), 1.4) * share;
+      const T = (0.012 * Math.pow(stationPop(sa, region, cache), 0.75) * Math.pow(stationPop(sb, region, cache), 0.75)) / Math.pow(Math.max(d, 5), 1.4) * share;
       if (T < 1) continue;
       const used = new Set        ();
       let u = 'out:' + b;
