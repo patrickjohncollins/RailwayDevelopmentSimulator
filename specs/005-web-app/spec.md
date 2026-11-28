@@ -22,7 +22,7 @@ In scope:
 Out of scope for phase 1:
 - accounts, a server, published proposals, votes (phase 2);
 - regions other than Colorado (the data build supports them, but we ship one);
-- real elevation and population grids (DATA-006, DATA-007). Phase 1 keeps the prototype's terrain index for Colorado and uses OSM town populations;
+- a real population grid (DATA-007). Phase 1 uses OSM town populations. Elevation (DATA-006) is in scope through WEB-018 to WEB-021;
 - mobile app wrappers.
 
 ## Requirements
@@ -63,7 +63,7 @@ Clicking a railway SHALL show its name, operator, usage, gauge, electrification 
 ### WEB-006 Stations and towns
 Status: Accepted · Verification: manual
 
-The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. A station's tooltip SHALL show its name and a plain description of its kind (railway station, halt or tram stop), not the data source's tag names; the source is credited in the map attribution (WEB-004). Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file.
+The map SHALL show OSM stations and stops (DATA-002) from zoom 9, and towns from OSM `place=city|town|village` with their `population` tag. A place without a population tag SHALL use a placeholder of 50,000 for a city, 5,000 for a town and 500 for a village, flagged as estimated in its tooltip. A station's tooltip SHALL show its name and a plain description of its kind (railway station, halt or tram stop), not the data source's tag names; the source is credited in the map attribution (WEB-004). Resort towns SHALL keep the visitor multipliers from the prototype, stored in a region data file. In the United States the towns also include every census-designated place, with 2020 Census populations (DATA-013, DATA-014), and a town's tooltip SHALL name the population's source.
 
 ### WEB-007 Drawing on the real map
 Status: Accepted · Verification: manual
@@ -129,15 +129,49 @@ A user SHALL be able to shape a line's path without adding a station, using the 
 - bend points SHALL be kept in saved proposals, share codes and `#p=` links, and links without them SHALL keep working;
 - every bend point edit SHALL be covered by undo and redo.
 
-## Decisions
+### WEB-017 Population spikes
+Status: Implemented · Verification: test
 
-- 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
-- 2026-11-28: the app uses React with TypeScript (owner's choice).
-- 2026-11-28: the app is hosted on GitHub Pages (owner's choice). WEB-015 becomes a SHALL.
+A "Population spikes" switch, in the map legend and in the panel's map section (the legend is hidden on narrow screens), SHALL draw every place as a vertical column (a six-sided extrusion) at its position, and tilt the map to a 50° pitch; switching it off SHALL remove the columns and return the map to a flat view. Town circles and labels stay in both views.
+- Height SHALL be proportional to population: 1,000,000 people stand 240 screen pixels tall at the zoom and latitude where the columns were built. Base radius SHALL be 2.5 screen pixels.
+- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre.
+- Places with a placeholder population (`est`) SHALL be drawn in grey, and their tooltip SHALL say the figure is estimated.
+- Hovering a column SHALL show the same tooltip as the town.
+- Heights SHALL be measured from the ground, so the columns stand on a terrain surface if one is added later.
 
-### WEB-021 Seasonal demand control
+The 240 pixel scale and the 2.5 pixel radius are display choices, not model parameters.
+
+### WEB-018 Hillshade and 3D terrain
+Status: Accepted · Verification: manual
+
+When the region has terrain tiles (DATA-015), the map SHALL show hillshade from them under the railways at every zoom, and a "3D" control SHALL turn on MapLibre terrain from the same tiles with an exaggeration of 1.5 (placeholder), tilt the map to 45°, and allow tilting up to 60°. Turning 3D off SHALL return the map to north-up and flat, or to the spikes view's tilt while population spikes (WEB-017) are on; turning spikes off while 3D is on SHALL keep a 45° tilt. Drag rotation SHALL stay locked in both modes; on touch screens two-finger drag SHALL tilt only while 3D is on. The terrain credit of DATA-016 SHALL be shown while terrain is drawn. A region without terrain tiles SHALL show no hillshade and no 3D control.
+
+### WEB-019 Drawing while tilted
+Status: Accepted · Verification: manual
+
+Drawing and editing (WEB-007, WEB-012, WEB-016) SHALL work up to 50° of tilt, the tilt of the population spikes view (WEB-017), snapping by screen distance as on a flat map. Above 50° a click SHALL NOT add a station or bend point, and the app SHALL show a hint to tilt the map down to draw.
+
+### WEB-020 Tunnels, viaducts and grades on the map
+Status: Accepted · Verification: manual
+
+When SIM-022 applies, each proposal segment SHALL be drawn as its runs: tunnels dashed and faded, viaducts with a dark casing, and surface track in the line's colour. OSM railways tagged `tunnel=yes` (or any `tunnel` value other than `no`) SHALL be drawn dashed and faded in the same way, which requires the `tunnel` and `bridge` tags in the railway tiles.
+
+### WEB-021 Elevation profile
+Status: Accepted · Verification: manual
+
+When SIM-022 applies, the panel of the selected line SHALL show its elevation profile from the first station to the last: ground and track height against track distance, tunnels and viaducts marked, stations labelled, and the line's largest grade compared with the mode's maximum.
+
+### WEB-022 Seasonal demand control
 Status: Implemented · Verification: manual
 
 The assumptions panel SHALL have a "Seasonal demand" checkbox, on by default, that runs the engine with CAL-004 day types. While it is on, the scorecard SHALL label riders as average daily riders and SHALL show the busiest day type, with riders and days per year for every day type in an expandable list, and the separate ski traffic checkbox SHALL be hidden because winter weekends already carry ski traffic. While it is off, the ski traffic checkbox SHALL work as before.
 
 Manual check: with a Denver to Breckenridge line, the busiest day is a winter weekend; turning seasons off brings back the ski checkbox.
+
+## Decisions
+
+- 2026-11-28: phase 1 covers the whole of Colorado (owner's choice). If tiles exceed hosting limits, cap the basemap zoom before shrinking the area.
+- 2026-11-28: the app uses React with TypeScript (owner's choice).
+- 2026-11-28: the app is hosted on GitHub Pages (owner's choice). WEB-015 becomes a SHALL.
+- 2026-11-28: towns include all US Census places and CDPs with 2020 populations, and population can be shown as spikes (owner's request). Other countries keep OSM populations, or a global source such as GHSL later.
+- 2026-11-28: terrain tiles and the elevation grid are built by the data workflow and hosted on GitHub Pages with the rest of the data, capped at zoom 12 to fit the 1 GB limit (owner's choice, from the 3D terrain analysis). External terrain tile hosts are not used, so WEB-003 is unchanged.

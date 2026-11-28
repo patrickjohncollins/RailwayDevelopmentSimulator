@@ -1,4 +1,4 @@
-// The map: basemap, OSM railways, towns and the user's proposal, plus drawing and editing (WEB-002 to WEB-007, WEB-012).
+// The map: basemap, OSM railways, towns, population spikes and the user's proposal, plus drawing and editing (WEB-002 to WEB-007, WEB-012, WEB-017).
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, MapGeoJSONFeature } from 'maplibre-gl';
@@ -11,7 +11,8 @@ import { addBend, linePath, moveBend, moveStation, removeBend, segmentPath, inse
 import { buildStyle } from './mapStyle.ts';
 import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
-import type { LoadedRegion } from './lib/region.ts';
+import { placeLines, type LoadedRegion } from './lib/region.ts';
+import { spikeFeatures, SPIKE_PITCH } from './lib/spikes.ts';
 
 let protocolAdded = false;
 maplibregl.setWorkerUrl(workerUrl);
@@ -24,6 +25,7 @@ interface Props {
   sel: number;
   drawing: number;
   fitKey: number;
+  spikes: boolean;
   onAddStation(s: Station): void;
   onFinish(): void;
   onSelect(i: number): void;
@@ -65,7 +67,9 @@ export function MapView(props: Props) {
         features: region.places.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id, name: p.n, pop: p.pop } })),
       });
       drawProposal();
+      showSpikes();
     });
+    map.on('zoomend', () => { if (live.current.spikes) buildSpikes(); }); // WEB-017
 
     const candidates = (pt: maplibregl.Point) => {
       const b = map.getBounds(), near = (s: { lon: number; lat: number }) => b.contains([s.lon, s.lat]);
@@ -120,13 +124,14 @@ export function MapView(props: Props) {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: s.name, lines } });
         return;
       }
-      const f = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'towns', 'stations'] })[0];
+      const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations'];
+      const f = map.queryRenderedFeatures(e.point, { layers })[0];
       map.getCanvas().style.cursor = f ? 'pointer' : '';
       if (f?.layer.id === 'proposal-bends') {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: 'Bend point', lines: ['Trains pass without stopping', 'Drag to move, double-click to remove'] } });
-      } else if (f?.layer.id === 'towns') {
+      } else if (f?.layer.id === 'towns' || f?.layer.id === 'spikes') {
         const p = P.region.places.find((x) => x.id === f.properties.id);
-        if (p) P.onHover({ x: e.point.x, y: e.point.y, html: { title: p.n, lines: [`Population ${p.pop.toLocaleString('en-US')}${p.est ? ' (estimated)' : ''}`, `Elevation ${Math.round(p.el).toLocaleString('en-US')} m${p.eleEst ? ' (estimated)' : ''}`, ...(p.vis ? [`Visitors add ${Math.round(p.vis * 100)}% to demand`] : [])] } });
+        if (p) P.onHover({ x: e.point.x, y: e.point.y, html: { title: p.n, lines: placeLines(p, P.region.popSources) } });
       } else if (f?.layer.id === 'stations') {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: stationTitle(f.properties.name), lines: [stationKind(f.properties.railway)] } });
       } else P.onHover(null);
@@ -196,6 +201,22 @@ export function MapView(props: Props) {
     map.getCanvas().style.cursor = live.current.drawing >= 0 ? 'crosshair' : '';
   }
   useEffect(drawProposal, [props.proposal, props.sel, props.drawing]);
+
+  // WEB-017: columns are rebuilt at the current zoom so they keep their screen size.
+  function buildSpikes() {
+    const map = mapRef.current;
+    if (!map) return;
+    (map.getSource('spikes') as GeoJSONSource | undefined)?.setData(spikeFeatures(live.current.region.places, map.getZoom(), map.getCenter().lat));
+  }
+  function showSpikes() {
+    const map = mapRef.current;
+    if (!map || !ready.current) return;
+    const on = live.current.spikes;
+    if (on) buildSpikes();
+    map.setLayoutProperty('spikes', 'visibility', on ? 'visible' : 'none');
+    map.easeTo({ pitch: on ? SPIKE_PITCH : 0, duration: 600 });
+  }
+  useEffect(showSpikes, [props.spikes]);
   useEffect(() => { if (props.fitKey) mapRef.current?.fitBounds(props.region.bbox as [number, number, number, number], { padding: 20 }); }, [props.fitKey]);
 
   return <div ref={el} className="map" role="application" aria-label="Map of Colorado with railways, towns and your proposed lines" />;

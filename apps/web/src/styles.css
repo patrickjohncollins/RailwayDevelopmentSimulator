@@ -61,6 +61,7 @@ th{color:var(--quiet);font-weight:600}
 .nowrap{white-space:nowrap}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
 .check input{width:20px;height:20px;min-height:0}
+.legend .spikes{border-top:1px solid var(--rule);margin-top:4px;font-size:13px}
 .scroll{overflow-x:auto}
 .loading{display:grid;place-items:center;height:100vh;padding:20px;text-align:center}
 .tip{display:block}

@@ -1,4 +1,4 @@
-// Tests for the OpenStreetMap converter: specs/004-osm-data-pipeline DATA-009 to DATA-012, WEB-006.
+// Tests for the OpenStreetMap converter and Census places: specs/004-osm-data-pipeline DATA-009 to DATA-014, WEB-006.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync } from 'node:fs';
@@ -6,7 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isRailStation, classifyRailway, parsePopulation, parseEle, fillElevations, simplify, convert } from '../data/scripts/osm-to-region.mjs';
+import { isRailStation, classifyRailway, parsePopulation, parseEle, fillElevations, simplify, convert, mergeOfficialPlaces, normName } from '../data/scripts/osm-to-region.mjs';
+import { parseCensusName, parsePlGeo, censusPlaces } from '../data/scripts/census-places.mjs';
+import { writeFileSync } from 'node:fs';
 import * as E from '../packages/engine/src/index.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -125,6 +127,99 @@ test('SIM-019 DATA-009 the converted region runs in the engine', () => {
   const tiles = readFileSync(join(dir, 'rail.geojsonseq'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(tiles.length, 7, 'every railway line, sidings and construction included, goes to the tiles');
   assert.equal(tiles.find((f) => f.properties.name === 'Main line').properties.maxspeed, '79 mph');
+});
+
+// Rows in the 2020 PL geographic header layout: SUMLEV, GEOCOMP and GEOID at fields 3, 5 and 9, and the record
+// ending NAME, FUNCSTAT, GCUNI, POP100, HU100, INTPTLAT, INTPTLON, LSADC, PARTFLAG, UGA.
+const geoRow = (sumlev, geoid, name, pop, lat, lon) => ['PLST', 'CO', sumlev, '', '00', '000', '01', '0000001', `${sumlev}0000US${geoid}`,
+  ...Array(20).fill(''), name, 'A', '', String(pop), '1', lat, lon, '25', '', ''].join('|');
+const GEO = [
+  geoRow('040', '08', 'Colorado', 5773714, '+38.9938', '-105.5083'),
+  geoRow('160', '0820000', 'Denver city', 715522, '+39.7621', '-104.8759'),
+  geoRow('160', '0812045', 'Cañon City city', 17141, '+38.4430', '-105.2230'),
+  geoRow('160', '0828105', 'Frisco town', 2913, '+39.5780', '-106.0930'),
+  geoRow('160', '0836410', 'Highlands Ranch CDP', 103444, '+39.5520', '-104.9690'),
+  geoRow('160', '0899990', 'Empty CDP', 0, '+39.0000', '-105.0000'),
+].join('\r\n');
+
+test('DATA-013 Census places come from the 2020 PL geographic header, with total population', () => {
+  assert.deepEqual(parseCensusName('Cañon City city, Colorado'), { n: 'Cañon City', kind: 'city' });
+  assert.deepEqual(parseCensusName('Frisco town, Colorado'), { n: 'Frisco', kind: 'town' });
+  assert.deepEqual(parseCensusName('Highlands Ranch CDP, Colorado'), { n: 'Highlands Ranch', kind: 'cdp' });
+  assert.deepEqual(parseCensusName('Juneau city and borough, Alaska'), { n: 'Juneau', kind: 'city' });
+  assert.deepEqual(parseCensusName('Nashville-Davidson metropolitan government (balance), Tennessee'), { n: 'Nashville-Davidson', kind: 'city' });
+  assert.deepEqual(parseCensusName('Rio Grande village, Ohio'), { n: 'Rio Grande', kind: 'village' });
+  const rows = parsePlGeo(GEO);
+  assert.equal(rows.length, 5, 'only summary level 160 (places)');
+  assert.deepEqual(rows[0], { geoid: '0820000', name: 'Denver city', pop: 715522, lon: -104.8759, lat: 39.7621 });
+  assert.throws(() => parsePlGeo('PLST|CO|160||00|x|y|z|1600000US0820000|Denver city|A|'), /Unexpected 2020 PL/);
+  const out = censusPlaces(rows);
+  assert.equal(out.source, 'census2020');
+  assert.equal(out.label, 'US Census 2020');
+  assert.deepEqual(out.places.map((p) => p.n), ['Denver', 'Highlands Ranch', 'Cañon City', 'Frisco'], 'places with no population are left out');
+  assert.deepEqual(out.places[1], { id: 'census/0836410', n: 'Highlands Ranch', kind: 'cdp', lon: -104.969, lat: 39.552, pop: 103444 });
+});
+
+test('DATA-014 official places replace OSM populations for matches and add the rest', () => {
+  assert.equal(normName('Cañon City'), normName('canon city'));
+  assert.equal(normName("Lake George"), normName('Lake-George'));
+  const official = censusPlaces(parsePlGeo(GEO));
+  const { region, merge } = convert(readFixture(), { id: 't', name: 'T', bbox: COLORADO_BBOX, curated: { visitors: { Frisco: 2 } }, official });
+  assert.deepEqual([merge.matched, merge.added, merge.osmOnly], [2, 2, 3]);
+  const by = Object.fromEntries(region.places.map((p) => [p.n, p]));
+  // Denver: matched, keeps the OSM id, position and elevation, takes the Census population.
+  assert.equal(by.Denver.id, 'node/1');
+  assert.deepEqual([by.Denver.lon, by.Denver.lat, by.Denver.el], [-104.99, 39.74, 1609]);
+  assert.equal(by.Denver.popSrc, 'census2020');
+  // Frisco: had a placeholder, now counted.
+  assert.equal(by.Frisco.pop, 2913);
+  assert.equal(by.Frisco.est, undefined);
+  assert.equal(by.Frisco.vis, 2);
+  // Highlands Ranch and Cañon City: not in OSM, added with an estimated elevation.
+  assert.equal(by['Highlands Ranch'].id, 'census/0836410');
+  assert.equal(by['Highlands Ranch'].kind, 'cdp');
+  assert.equal(by['Highlands Ranch'].eleEst, true);
+  assert.ok(by['Highlands Ranch'].el > 1000);
+  // Boulder: OSM only, unchanged.
+  assert.equal(by.Boulder.pop, 108250);
+  assert.equal(by.Boulder.popSrc, undefined);
+  assert.deepEqual(region.popSources, { census2020: 'US Census 2020' });
+  assert.deepEqual(region.places.map((p) => p.pop), [...region.places.map((p) => p.pop)].sort((a, b) => b - a), 'sorted by population');
+  // Without an official file the region builds as before.
+  const plain = convert(readFixture(), { id: 't', name: 'T', bbox: COLORADO_BBOX });
+  assert.equal(plain.merge, null);
+  assert.deepEqual(plain.region.popSources, {});
+  assert.equal(plain.region.places.length, 5);
+});
+
+test('DATA-014 a match needs the same name within 20 km, and each OSM place matches once', () => {
+  const osm = () => [
+    { id: 'node/1', n: 'Springfield', lon: -105, lat: 39, pop: 500, est: true, el: 1500, vis: 0 },
+    { id: 'node/2', n: 'Springfield', lon: -103, lat: 39, pop: 500, est: true, el: 1500, vis: 0 },
+  ];
+  const off = (places) => ({ source: 's', label: 'S', places });
+  const near = { id: 'o/1', n: 'Springfield', kind: 'town', lon: -105.05, lat: 39, pop: 9000 };
+  const far = { id: 'o/2', n: 'Springfield', kind: 'town', lon: -104, lat: 39, pop: 8000 };
+  const a = mergeOfficialPlaces(osm(), off([near, far]), COLORADO_BBOX);
+  assert.deepEqual([a.matched, a.added], [1, 1], 'the far one is about 85 km from either OSM place');
+  assert.equal(a.places.find((p) => p.id === 'node/1').pop, 9000);
+  const twice = mergeOfficialPlaces(osm(), off([near, { ...near, id: 'o/3', pop: 100 }]), COLORADO_BBOX);
+  assert.deepEqual([twice.matched, twice.added], [1, 1], 'the second official place cannot reuse node/1');
+  const out = mergeOfficialPlaces(osm(), off([{ ...near, lon: -100 }]), COLORADO_BBOX);
+  assert.deepEqual([out.matched, out.added], [0, 0], 'official places outside the bounding box are ignored');
+});
+
+test('DATA-013 DATA-014 the command-line scripts write and read the official places file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rds-census-'));
+  writeFileSync(join(dir, 'cogeo2020.pl'), GEO);
+  execFileSync(process.execPath, [join(root, 'data/scripts/census-places.mjs'), join(dir, 'cogeo2020.pl'), '-o', join(dir, 'census.json')]);
+  const census = JSON.parse(readFileSync(join(dir, 'census.json'), 'utf8'));
+  assert.equal(census.places.length, 4);
+  const log = execFileSync(process.execPath, [join(root, 'data/scripts/osm-to-region.mjs'), join(root, 'tests/fixtures/osm-sample.geojsonseq'), dir,
+    '--id', 'fixture', '--bbox', COLORADO_BBOX.join(','), '--places', join(dir, 'census.json')], { encoding: 'utf8' });
+  assert.match(log, /2 places matched to OSM, 2 added, 3 kept from OSM alone/);
+  const data = JSON.parse(readFileSync(join(dir, 'region-fixture.json'), 'utf8'));
+  assert.equal(data.places.length, 7);
 });
 
 function readFixture() {

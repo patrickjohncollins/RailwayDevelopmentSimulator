@@ -205,9 +205,32 @@ Acceptance:
 - A detour through a bend point makes a segment longer, slower and dearer than the straight segment, with the same number of stations.
 - A bend point that pulls a segment onto an existing railway raises its corridor share.
 
+### SIM-022 Grades and tunnels from elevation
+Status: Accepted · Verification: test
+
+When the region carries an elevation grid (DATA-006), the engine SHALL derive elevation, climb, grade, tunnels and viaducts from it instead of from the terrain index. The terrain index of SIM-019 still sets the mountain share `m` used by the cost and speed formulas of SIM-006 and SIM-007.
+- Ground height at a point SHALL be the bilinear interpolation of the four surrounding grid points, with points outside the grid taken from its nearest edge.
+- Station elevation SHALL be the ground height at the station.
+- Each segment's path (SIM-021) SHALL be sampled at n + 1 evenly spaced points along its length, n = min(1000, max(1, ⌈path km / 0.1⌉)), so every 100 m on segments up to 100 km and more sparsely on longer ones. The cap of 1,000 keeps scoring within WEB-013's budget and is a placeholder. Sample i lies at track distance sᵢ = path distance × the mode's curvature factor, and track length L = sₙ.
+- The ground SHALL be smoothed with a centred moving average of 11 samples, using fewer at the ends.
+- With G the mode's maximum grade and the ends fixed at the station elevations, the track height SHALL be the smoothed ground clamped between min(e_a + G·s, e_b + G·(L − s)) and max(e_a − G·s, e_b − G·(L − s)), then limited to G between neighbours by a forward pass and then a backward pass, each clamping a sample to within G·Δs of the sample before it in that pass. If the ends differ by more than G·L, the track SHALL be the straight line between them.
+- A sample SHALL be in tunnel where the ground is more than 30 m above the track, and on viaduct where the track is more than 15 m above the ground. Both thresholds are placeholders. Tunnel and viaduct lengths SHALL be the number of such sample intervals × L / n, counting an interval by its far sample.
+- Climb SHALL be the sum of |track rise| between neighbouring samples, and grade the largest |rise| / Δs between neighbours.
+- Cost SHALL be SIM-006's base + tunnel km × new-build cost × 3 + viaduct km × new-build cost × 1.5. The viaduct factor is a placeholder.
+- The segment SHALL also return its runs, consecutive samples that are all surface, tunnel or viaduct, each with its start and end as fractions of the path length and its largest grade, and its profile (track distance, ground and track height at each sample) for the map (WEB-020, WEB-021).
+
+A region without an elevation grid SHALL give exactly the results of SIM-003 to SIM-007 and SIM-021.
+
+Acceptance:
+- Every value in `tests/fixtures/prototype-golden.json` is unchanged.
+- On a synthetic grid with a 1,400 m ridge between two towns at the same height, a regional segment needs a tunnel; on a flat grid it needs none.
+- No track grade exceeds the mode's maximum when the ends allow it.
+- With a deterministic synthetic region of 20,000 towns and an elevation grid, the 10-line, 100-station proposal of WEB-013 scores in under 50 ms on a mid-range laptop.
+
 ## Known limitations
 
-- The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). DATA-006 replaces it with elevation sampled along the alignment.
+- The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). SIM-022 replaces it with elevation sampled along the path wherever a region has an elevation grid (DATA-006).
+- SIM-022's track model follows the ground within the grade limit but never moves sideways, so a straight segment across a ridge gets a long tunnel even where a real line would follow a valley. Bend points (SIM-021) let a user route along valleys instead.
 
 ## Open questions
 
