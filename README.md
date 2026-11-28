@@ -26,11 +26,15 @@ Behavior is defined in [`specs/`](specs/) as numbered, testable requirements, gu
 
 | Spec | Area | Status |
 | --- | --- | --- |
-| [001](specs/001-simulation-engine/spec.md) | Simulation engine: cost, operations, ridership, scoring | Implemented (prototype) |
-| [002](specs/002-map-and-drawing/spec.md) | Map and drawing | Implemented (prototype) |
-| [003](specs/003-proposals-and-discussion/spec.md) | Proposals, sharing and discussion | Partly implemented |
-| [004](specs/004-osm-data-pipeline/spec.md) | OpenStreetMap data pipeline | Draft |
-| [005](specs/005-web-app/spec.md) | Web app, phase 1: Colorado on a real map | Accepted |
+| [001](specs/001-simulation-engine/spec.md) | Simulation engine: cost, operations, ridership, scoring | Implemented in part |
+| [002](specs/002-map-and-drawing/spec.md) | Map and drawing (prototype) | Implemented in the prototype |
+| [003](specs/003-proposals-and-discussion/spec.md) | Proposals, sharing and discussion | Implemented in part: no server yet |
+| [004](specs/004-osm-data-pipeline/spec.md) | OpenStreetMap data pipeline | Implemented in part |
+| [005](specs/005-web-app/spec.md) | Web app, phase 1: Colorado on a real map | Implemented in part: some manual checks open |
+| [006](specs/006-gtfs-services/spec.md) | Existing services from GTFS | Implemented in part |
+| [007](specs/007-ridership-calibration/spec.md) | Ridership calibration with observed travel data | Draft; seasonal day types implemented |
+| [008](specs/008-construction-and-operations-ui/spec.md) | Construction and operations interface | Implemented in part |
+| [009](specs/009-knowledge-base/spec.md) | Knowledge base | Implemented |
 
 Background: [docs/design.md](docs/design.md).
 

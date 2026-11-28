@@ -1,6 +1,6 @@
 # 002 Map and drawing
 
-Status: Implemented (prototype)
+Status: Implemented in the prototype. The web app carries these requirements onto a real map through spec 005 (WEB-002 to WEB-012); MAP-011 is Draft.
 Code: [`prototype/src/app.html`](../../prototype/src/app.html)
 
 ## Purpose
@@ -67,9 +67,9 @@ The user SHALL be able to choose a scenario with a budget and goals, and see eac
 - Urban trams: $1.5B; at least one tram line; at least 20,000 riders a day.
 
 ### MAP-010 OpenStreetMap vector map
-Status: Draft · Verification: manual
+Status: Implemented · Verification: manual
 
-The map SHOULD use MapLibre GL with self-hosted vector tiles of the basemap and OSM railways (spec 004) in place of the schematic map, and SHALL NOT request tiles from openstreetmap.org or OpenRailMap servers.
+Met by the web app (WEB-002, WEB-003, WEB-005); the prototype keeps its schematic map. The map SHOULD use MapLibre GL with self-hosted vector tiles of the basemap and OSM railways (spec 004) in place of the schematic map, and SHALL NOT request tiles from openstreetmap.org or OpenRailMap servers.
 
 ### MAP-011 Any region
 Status: Draft · Verification: manual

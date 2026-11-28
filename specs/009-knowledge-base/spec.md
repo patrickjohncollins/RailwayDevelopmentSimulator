@@ -1,6 +1,6 @@
 # 009 Knowledge base
 
-Status: Accepted
+Status: Implemented
 Owner: Patrick
 Related: constitution principles 2, 5, 8 and 10; specs 001 (SIM-002, SIM-017, SIM-023 to SIM-032), 005 (WEB-014), 008 (UI-003); `docs/calibration.md`
 
@@ -62,11 +62,13 @@ Status: Implemented · Verification: test
 The app SHALL render articles from a fixed Markdown subset: headings (`##`, `###`), paragraphs, bullet and numbered lists, pipe tables, bold, italic, inline code and links. Everything else, including raw HTML, SHALL be shown as plain text (constitution principle 10). Links SHALL open only `https` addresses, in a new tab, or other articles through `kb:<id>`; any other link SHALL be shown as its text. The renderer SHALL build elements, never an HTML string.
 
 ### KB-006 Reading in the app
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 The web app SHALL have a Knowledge base section in the side panel that lists every article by title and summary. Opening one SHALL show it in the panel with a way back to the simulator, without losing the proposal or its undo history. Articles SHALL be bundled with the app at build time, so reading them makes no network request.
 
 Manual check: open the app, choose an article in the Knowledge base section, follow a link to another article, then go back to the simulator. The proposal and Undo still work, and the network panel shows no request for the articles.
+
+Checked 2026-11-28 on https://railsimulator.pages.dev: "What a railway costs to build" linked to "Mountain railways", Back returned to the proposal, Undo reverted the edit made before opening the article, and no article was fetched over the network.
 
 ### KB-007 Contextual links
 Status: Implemented · Verification: test

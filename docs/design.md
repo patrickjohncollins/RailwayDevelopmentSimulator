@@ -26,23 +26,28 @@ A proposal works like a pull request on the world's rail network: people fork it
 
 Existing railways come from OpenStreetMap, the same data OpenRailMap renders. We build and host our own vector tiles rather than hot-linking volunteer tile servers, keep OSM-derived data separate from user content, and show attribution everywhere (spec 004). Relevant policies: [OSM licence](https://osmfoundation.org/wiki/Licence), [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/), [OpenRailMap](https://www.openrailwaymap.org/).
 
-## Architecture (target)
+## Architecture
 
-| Layer | Choice | Why |
+Today (phase 1):
+
+| Layer | Choice | Where it is specified |
 | --- | --- | --- |
-| Map | MapLibre GL JS | Open source vector maps |
-| UI | React + TypeScript, Vite | Familiar to contributors |
-| Simulation | Pure TypeScript package, run in a Web Worker and on the server | One engine, two places |
-| API | Node with Fastify, Postgres via Drizzle | Same language as the client |
-| Database | PostgreSQL + PostGIS | Spatial queries for snapping and catchments |
-| Tiles | Planetiler to PMTiles on object storage behind a CDN | Static files, no tile server |
+| Map | MapLibre GL JS with PMTiles | WEB-002 |
+| UI | React and TypeScript, built with Vite into static files | WEB-001 |
+| Simulation | Pure TypeScript package with no dependencies, run on the browser's main thread and in the tests | WEB-009, SIM-016 |
+| Data build | GitHub Actions: osmium filters a Geofabrik extract, a Node converter writes the region file, tippecanoe builds the railway tiles, the basemap is cut from a Protomaps planet build, terrain comes from AWS Terrain Tiles | WEB-010, DATA-001 to DATA-016 |
+| Existing services | GTFS feeds turned into a services file at build time | spec 006 |
+| Hosting | Cloudflare Pages on the free plan, with a preview per pull request | WEB-015, WEB-024 |
+| Data storage | Cloudflare R2, one prefix per data release, served on the app's own site by a Pages Function | WEB-023 |
 
-The simulation runs in the browser while drawing. The server re-runs the same engine when a proposal is published, so published scores can be trusted.
+There is no server-side database. Proposals live in the browser and travel as share codes (spec 003).
+
+Later, not yet decided: where published proposals, accounts and comments are stored (phase 2, SHR-007 onward). Whatever is chosen, the server re-runs the same engine when a proposal is published, so published scores can be trusted, and pull request previews use a separate test store (WEB-024).
 
 ## Roadmap
 
 1. **Prototype (done):** single-file Colorado sandbox in `prototype/`.
-2. **Phase 1:** web app with MapLibre and real OSM rail for one or two regions; engine as a package.
+2. **Phase 1 (built, some manual checks open):** web app with MapLibre and real OSM rail for Colorado; engine as a package; elevation from a DEM (SIM-022); today's RTD and Amtrak services from GTFS (spec 006); seasonal day types (CAL-003, CAL-004).
 3. **Phase 2:** accounts, published proposals, forks, comments, votes, region boards.
-4. **Phase 3:** global data: planet-wide tiles, elevation, population, regional cost indexes.
-5. **Phase 4:** phased construction, GTFS overlays of real service, live co-editing, mobile wrapper.
+4. **Phase 3:** global data: planet-wide tiles, elevation and population for every region, regional cost indexes.
+5. **Phase 4:** phased construction, live co-editing, mobile wrapper.

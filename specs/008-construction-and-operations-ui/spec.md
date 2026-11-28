@@ -1,6 +1,6 @@
 # 008 Construction and operations interface
 
-Status: Draft
+Status: Implemented in part (UI-001 to UI-008 are built; UI-009 to UI-012 are Draft)
 Owner: Patrick
 Related: constitution principles 2, 4, 5, 6 and 9; specs 001 (SIM-003 to SIM-008, SIM-012), 002 (MAP-003 to MAP-008, MAP-012), 003 (SHR-001, SHR-002), 005 (WEB-012, WEB-014, WEB-016), 007 (CAL-004)
 
