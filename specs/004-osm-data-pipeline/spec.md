@@ -35,7 +35,7 @@ Status: Draft · Verification: review
 OSM-derived data SHALL be stored and published separately from user proposals, under ODbL, with "© OpenStreetMap contributors" shown on every map view and in every export that includes it.
 
 ### DATA-006 Elevation
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The data build SHALL produce an elevation grid for each region, `elevation-<region>.dem`, that the engine samples for grades and tunnels (SIM-022):
 - the grid SHALL cover the region's bounding box with points every 1/400 of a degree in longitude and latitude (about 280 m north to south; a placeholder spacing chosen to keep Colorado's file to a few MB);
@@ -104,11 +104,11 @@ The converter SHALL match each official place (DATA-013) inside the bounding box
 The region file SHALL list each source label under `popSources`, keyed by the `popSrc` value. The converter SHALL print how many places were matched, added and kept from OSM alone.
 
 ### DATA-015 Terrain tiles
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
-The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 5 to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (a measured estimate is about 145 MB) so the site stays under the GitHub Pages limit of 1 GB.
+The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 5 to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (the first build, on 2026-11-28, was 139 MB) so the site stays under the GitHub Pages limit of 1 GB.
 
 ### DATA-016 Elevation credits
-Status: Accepted · Verification: review
+Status: Implemented · Verification: review
 
 The data build SHALL list the elevation sources and their required credits in `SOURCES.md`, and the map SHALL show a terrain credit beside the OpenStreetMap credit whenever terrain is drawn. For AWS Terrain Tiles in the United States the credit is "3DEP data courtesy of the U.S. Geological Survey"; the full list is the Joerd attribution document (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
