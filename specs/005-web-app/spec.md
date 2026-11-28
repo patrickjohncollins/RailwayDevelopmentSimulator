@@ -121,7 +121,7 @@ Status: Accepted · Verification: review
 The app SHALL be deployed from the main branch to Cloudflare Pages, at a free `*.pages.dev` address until the owner registers a domain, and SHALL stay within Cloudflare's free tiers. The GitHub Pages deployment SHALL keep running until the Cloudflare deployment has passed the manual checks of WEB-002, WEB-005 and WEB-018, and SHALL then be retired. Any paid hosting, storage or domain SHALL need the owner's approval first, and the owner creates and holds the accounts.
 
 ### WEB-023 Region data in object storage
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 Region data files (WEB-010: PMTiles, region JSON, elevation grid) SHALL be stored in a Cloudflare R2 bucket, so the 1 GB static site limit no longer caps the number of regions:
 - the data workflow SHALL upload each release under its own prefix, `<release tag>/<file name>`, or `<release tag>-r<run number>/<file name>` when a rebuild reuses a tag, and SHALL NOT overwrite a file under an existing prefix. A separate workflow SHALL copy an existing GitHub release to R2 the same way;
@@ -200,4 +200,5 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: towns include all US Census places and CDPs with 2020 populations, and population can be shown as spikes (owner's request). Other countries keep OSM populations, or a global source such as GHSL later.
 - 2026-11-28: terrain tiles and the elevation grid are built by the data workflow and hosted on GitHub Pages with the rest of the data, capped at zoom 12 to fit the 1 GB limit (owner's choice, from the 3D terrain analysis). External terrain tile hosts are not used, so WEB-003 is unchanged.
 - 2026-11-28: the app moves to Cloudflare Pages, starting free on a `*.pages.dev` address, with region data in Cloudflare R2 and a preview per pull request (owner's choice, from the hosting and proposal storage analysis). This supersedes the GitHub Pages decision above once WEB-015's checks pass. A custom domain comes later and needs the owner's approval.
+- 2026-11-28: the Cloudflare Pages project is `railsimulator`, served at https://railsimulator.pages.dev (`railsim.pages.dev` belongs to someone else). WEB-023 passed its manual check there: a range request for `data/basemap.pmtiles` returned 206, the region file loaded, a missing file returned 404, and the map rendered with data from R2.
 - 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).
