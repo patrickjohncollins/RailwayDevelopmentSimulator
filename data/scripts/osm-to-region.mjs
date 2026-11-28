@@ -145,7 +145,7 @@ export function isRailStation(t) {
   return t.public_transport === 'station' && RAIL_MODES.some((m) => t[m] === 'yes');
 }
 const PLACE_KINDS = new Set(['city', 'town', 'village']);
-const RAIL_PROPS = ['railway', 'usage', 'service', 'name', 'operator', 'gauge', 'electrified', 'maxspeed', 'ref'];
+const RAIL_PROPS = ['railway', 'usage', 'service', 'name', 'operator', 'gauge', 'electrified', 'maxspeed', 'ref', 'tunnel', 'bridge']; // tunnel, bridge: WEB-020
 
 function pointOf(geom) {
   if (!geom) return null;
