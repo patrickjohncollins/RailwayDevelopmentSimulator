@@ -351,6 +351,14 @@ class Heap {
 }
 const less = (a: [string, number, number], b: [string, number, number]) => a[1] < b[1] || (a[1] === b[1] && a[2] < b[2]);
 
+/** SIM-009: the lines a shortest path to station b rides, from the Dijkstra predecessors. */
+function pathLines(prev: Map<string, string>, b: string): number[] {
+  const used = new Set<number>();
+  let u = 'out:' + b;
+  while (prev.has(u)) { const p = u.split('|'); if (p.length > 1) used.add(+p[1]); u = prev.get(u)!; }
+  return [...used];
+}
+
 export function network(lines: Line[], opt: NetworkOptions, region: Region): NetworkResult {
   const cache = stationCache(); // SIM-020
   const A = lines.map((l) => analyzeLine(l, region, cache));
@@ -377,9 +385,7 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
   const types = opt.seasons ? DAY_TYPES : [{ id: 'average', n: 'Average day', days: 340, ski: !!opt.ski }];
   const allDays = types.reduce((s, d) => s + d.days, 0), w = types.map((d) => d.days / allDays);
   const dayRiders = types.map(() => 0), factors = new Map<string, number[]>();
-  const ONE = [1];
   const fac = (s: Station): number[] => {
-    if (!opt.seasons) return ONE;
     const k = s.id ?? '';
     let f = factors.get(k);
     if (!f) factors.set(k, (f = seasonalFactors(place(region, s.id), region)));
@@ -409,35 +415,45 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
       for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
       const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
       const tCarN = (dCar / vCar) * 60 + 10, tCarS = m > 0.15 ? tCarN * 1.35 : tCarN;
-      // SIM-011 ridership, for each day type (CAL-004): demand × √(fa × fb), ski traffic on ski days
       const tRail = tr + 8;
       const base = (0.012 * Math.pow(stationPop(sa, region, cache), 0.75) * Math.pow(stationPop(sb, region, cache), 0.75)) / Math.pow(Math.max(d, 5), 1.4);
+      if (!opt.seasons) {
+        // SIM-011 ridership on the one average day, kept as lean as before seasons existed (WEB-013)
+        const tCar = opt.ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
+        const T = base * share;
+        if (T < 1) continue;
+        const used = pathLines(prev, b);
+        if (d < 15 && used.every((i) => lines[i].mode === 'tram')) continue;
+        const hsr = used.some((i) => lines[i].mode === 'hsr');
+        for (const i of used) lineRiders[i] += 2 * T;
+        total += 2 * T;
+        dayRiders[0] += 2 * T;
+        rev += 2 * T * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
+        carKm += 2 * T * dCar * 0.6;
+        pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
+        continue;
+      }
+      // CAL-004: SIM-011 ridership for each day type, × √(fa × fb), with ski traffic on ski days
       const fa = fac(sa), fb = fac(sb);
-      let used: Set<number> | null = null, hsr = false, tramOnly = false, Tavg = 0, any = false;
+      let used: number[] | null = null, hsr = false, Tavg = 0;
       for (let k = 0; k < types.length; k++) {
-        const tCar = types[k].ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
-        const T = base * share * (opt.seasons ? Math.sqrt(fa[k] * fb[k]) : 1);
+        const share = 0.5 / (1 + Math.exp((tRail - (types[k].ski ? tCarS : tCarN)) / 25));
+        const T = base * share * Math.sqrt(fa[k] * fb[k]);
         if (T < 1) continue;
         if (!used) {
-          used = new Set<number>();
-          let u = 'out:' + b;
-          while (prev.has(u)) { const p = u.split('|'); if (p.length > 1) used.add(+p[1]); u = prev.get(u)!; }
-          const modes = [...used].map((i) => lines[i].mode);
-          hsr = modes.includes('hsr');
-          tramOnly = d < 15 && modes.every((x) => x === 'tram');
+          used = pathLines(prev, b);
+          if (d < 15 && used.every((i) => lines[i].mode === 'tram')) break;
+          hsr = used.some((i) => lines[i].mode === 'hsr');
         }
-        if (tramOnly) break;
         const R = w[k] * 2 * T;
-        used.forEach((i) => (lineRiders[i] += R));
+        for (const i of used) lineRiders[i] += R;
         total += R;
         dayRiders[k] += 2 * T;
         rev += R * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
         carKm += R * dCar * 0.6;
-        Tavg += R; any = true;
+        Tavg += R;
       }
-      if (!any) continue;
-      const tCar = opt.seasons ? tCarN : types[0].ski ? tCarS : tCarN;
-      pairs.push({ a: sa, b: sb, T: Tavg, tRail, tCar, share: 0.5 / (1 + Math.exp((tRail - tCar) / 25)) });
+      if (Tavg > 0) pairs.push({ a: sa, b: sb, T: Tavg, tRail, tCar: tCarN, share: 0.5 / (1 + Math.exp((tRail - tCarN) / 25)) });
     }
   }
   // SIM-013 tram local riders (the same on every day type)

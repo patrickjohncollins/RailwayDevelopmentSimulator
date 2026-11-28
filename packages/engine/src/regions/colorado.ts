@@ -41,7 +41,7 @@ export const PROFILE_OF: Record<string, string> = {
   ids: 'resort', geo: 'resort', sil: 'resort', key: 'resort', fri: 'resort', bre: 'resort', cop: 'resort', vai: 'resort', avo: 'resort',
   gws: 'resort', asp: 'resort', bvi: 'resort', sal: 'resort', wip: 'resort', gra: 'resort', ste: 'resort', est: 'resort',
 };
-for (const p of PLACES) if (PROFILE_OF[p.id]) p.prof = PROFILE_OF[p.id];
+for (const p of PLACES) p.prof = PROFILE_OF[p.id] ?? 'flat'; // every place gets one, so all places keep one object shape (WEB-013)
 
 const byId = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 const P = (id: string): [number, number] => [byId[id].lon, byId[id].lat];
