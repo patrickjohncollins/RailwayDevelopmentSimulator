@@ -1,6 +1,6 @@
 // The web app (spec 005): map on the left, a legend-style panel on the right.
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { MODES, analyzeLine, network, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
+import { MODES, analyzeLine, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
 import { SCENARIOS, townsConnected } from './lib/scenarios.ts';
@@ -10,6 +10,7 @@ import { start, push, undo, redo, type History } from './lib/history.ts';
 import { asset, RAIL_COLORS, SPIKE_COLORS } from './mapStyle.ts';
 import { removeLastStation } from './lib/bends.ts';
 import { TOOLS, lineWarnings, toolForKey, type Tool } from './lib/preview.ts';
+import { lineComments, stationCard } from './lib/cards.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
 import { Profile } from './Profile.tsx';
 import { change, projectLine, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
@@ -69,6 +70,8 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
   const [tool, setTool] = useState<Tool>('select'); // UI-001
+  type Card = { kind: 'station'; key: string } | { kind: 'line'; li: number } | null;
+  const [card, setCard] = useState<Card>(null); // UI-004, UI-005: one card at a time
   const [ski, setSki] = useState(true);
   const [seasons, setSeasons] = useState(true); // WEB-022
   const [spikes, setSpikes] = useState(false);
@@ -112,6 +115,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
       if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); setHist((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape' && card && drawing < 0) { setCard(null); return; } // UI-004: Escape closes the card first
       if (e.key === 'Escape') { finish(); setTool('select'); return; } // UI-001: Escape returns to Select
       const t = toolForKey(e.key);
       if (t) { e.preventDefault(); pickTool(t); return; }
@@ -155,13 +159,17 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   return (
     <div className="app">
       <div className="mapwrap">
-        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} onSpikeScale={setSpikeTop} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine}
+        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} onSpikeScale={setSpikeTop} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine} onCard={setCard}
           existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
         {hover && <div className={'tip' + (hover.html.warn ? ' warn' : '')} style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i} className={l.startsWith('⚠') ? 'w' : undefined}>{l}</div>)}</div>}
         <Toolbar tool={tool} onPick={pickTool} />
+        {card?.kind === 'station' && <StationCardView k={card.key} proposal={proposal} R={R} region={region} onClose={() => setCard(null)} onLine={(li) => { setSel(li); setCard({ kind: 'line', li }); }} />}
+        {card?.kind === 'line' && proposal.lines[card.li] && <LineCardView line={proposal.lines[card.li]} proposal={proposal} region={region}
+          riders={live.indexOf(proposal.lines[card.li]) >= 0 ? R.lineRiders[off + live.indexOf(proposal.lines[card.li])] : 0} onClose={() => setCard(null)}
+          onStation={(k) => setCard({ kind: 'station', key: k })} />}
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
         <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing.length > 0} planned={plannedOn} />
@@ -223,7 +231,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           {proposal.lines.map((l, i) => <LineCard key={i} line={l} i={i} sel={sel === i} riders={live.indexOf(l) >= 0 ? R.lineRiders[off + live.indexOf(l)] : 0}
             region={region} onSelect={() => setSel(sel === i ? -1 : i)}
             onChange={(f) => edit((p) => { p.lines[i] = f(p.lines[i]); return p; })}
-            onDelete={() => { edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); }}
+            onDelete={() => { edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); setCard(null); }}
             onExtend={() => { setSel(i); setDrawing(i); setTool(l.mode); }} onLearn={setKb} />)}
           {sel >= 0 && drawing < 0 && <p className="small">Drag a station of the selected line to move it. Click on the selected line to add a station there.</p>}
         </section>
@@ -374,5 +382,47 @@ function Toolbar({ tool, onPick }: { tool: Tool; onPick(t: Tool): void }) {
       {(t.id === 'hsr' || t.id === 'reg' || t.id === 'tram') && <i className="sw" style={{ background: MODES[t.id].col }} />}
       <span>{t.id === 'hsr' ? 'High speed' : t.id === 'reg' ? 'Regional' : t.id === 'tram' ? 'Tram' : t.id === 'station' ? 'Station' : t.id === 'bend' ? 'Bend' : t.label}</span><kbd>{t.key === 'Delete' ? 'Del' : t.key}</kbd>
     </button>)}
+  </div>;
+}
+
+/** UI-004: the station card, pinned over the map. */
+function StationCardView({ k, proposal, R, region, onClose, onLine }: { k: string; proposal: Proposal; R: NetworkResult; region: LoadedRegion; onClose(): void; onLine(li: number): void }) {
+  const c = stationCard(k, proposal, R, region);
+  if (!c) return null;
+  return <div className="card" role="dialog" aria-label={`Station ${c.name}`}>
+    <div className="cardhead"><b>{c.name}</b><button className="x" aria-label="Close" onClick={onClose}>×</button></div>
+    <div className="small">Served by</div>
+    <ul className="cardlines">{c.lines.map((l) => <li key={l.li}><button className="linkish" onClick={() => onLine(l.li)}><i className="sw" style={{ background: l.color }} />{l.name}</button> <span className="small">{MODES[l.mode].n}</span></li>)}</ul>
+    {c.transfers && <p className="small">Riders can change between these {c.lines.length} lines here (5 minute transfer).</p>}
+    <div className="kpis">
+      <div>Trips to and from here<b>{fmt(c.trips)} / day</b></div>
+      <div>Station cost<b>{money(c.cost)}</b></div>
+      <div>Within {c.catchment.radius} km<b>{fmt(c.catchment.covered)} people</b></div>
+      <div>Population the model uses<b>{fmt(c.catchment.model)}</b></div>
+    </div>
+    <p className="small">Trips count journeys between this station and others on your lines, both ways (SIM-011). The model population is SIM-012; the circle count adds up towns whose centre is inside the radius.</p>
+    {c.comments.length > 0 && <><div className="small">Comments</div>{c.comments.map((m, i) => <div className="cm" key={i}><b>{m.who}</b><div>{m.text}</div></div>)}</>}
+  </div>;
+}
+
+/** UI-005: the line card, pinned over the map. The full segment table stays in the side panel. */
+function LineCardView({ line: l, proposal, region, riders, onClose, onStation }: { line: Line; proposal: Proposal; region: LoadedRegion; riders: number; onClose(): void; onStation(k: string): void }) {
+  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, warn = lineWarnings(l, a.segs), comments = lineComments(l, proposal);
+  return <div className="card" role="dialog" aria-label={`Line ${l.name}`} style={{ ['--lc' as string]: color }}>
+    <div className="cardhead"><b><i className="sw" style={{ background: color }} />{l.name}</b><button className="x" aria-label="Close" onClick={onClose}>×</button></div>
+    <div className="small">{MODES[l.mode].n} · {a.len.toFixed(0)} km · {l.st.length} stations · {Math.round(a.time)} min end to end</div>
+    <div className="kpis">
+      <div>Riders<b>{fmt(riders)} / day</b></div>
+      <div>Capital cost<b>{money(a.capex)}</b></div>
+      <div>Operating cost<b>{money(a.opex)} / yr</b></div>
+      <div>Trains needed<b>{a.fleet}</b></div>
+      <div>Train every<b>{l.hw} min</b></div>
+      <div>Round trip<b>{Math.round(a.rt)} min</b></div>
+    </div>
+    <div className="small">Stations</div>
+    <ol className="cardstops">{l.st.map((s, i) => <li key={i}><button className="linkish" onClick={() => onStation(skey(s))}>{s.name}</button></li>)}</ol>
+    {warn.map((w, j) => <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}</p>)}
+    <p className="small">Segment costs, grades and the height profile are under Your lines in the panel.</p>
+    {comments.length > 0 && <><div className="small">Comments</div>{comments.map((m, i) => <div className="cm" key={i}><b>{m.who}</b><div>{m.text}</div></div>)}</>}
   </div>;
 }

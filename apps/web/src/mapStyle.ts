@@ -82,6 +82,7 @@ export function buildStyle(): StyleSpecification {
       projects: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // SVC-016
       proposal: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       preview: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      catchment: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // UI-006
     },
     layers: [
       ...base,
@@ -101,6 +102,9 @@ export function buildStyle(): StyleSpecification {
       { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'run'], 'viaduct'], '#13242e', '#ffffff'], 'line-width': ['+', ['get', 'width'], ['case', ['==', ['get', 'run'], 'viaduct'], 5, 3]] } },
       { id: 'proposal-tunnels', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'run'], 'tunnel']], paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.25, 0.5], 'line-dasharray': [1.2, 0.8] } },
       { id: 'proposal-lines', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.5, 1] } },
+      // UI-006: catchment circle around the cursor while placing stations.
+      { id: 'catchment-fill', type: 'fill', source: 'catchment', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.08 } },
+      { id: 'catchment-edge', type: 'line', source: 'catchment', paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } },
       { id: 'preview', type: 'line', source: 'preview', paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.5, 1.2], 'line-opacity': 0.85 } },
       // WEB-016: bend points, shown on the selected line only.
       { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 4, 'circle-color': 'rgba(255,255,255,0.6)', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },

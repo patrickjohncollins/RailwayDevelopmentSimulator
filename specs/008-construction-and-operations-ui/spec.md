@@ -57,19 +57,22 @@ When the previewed segment breaks a mode limit, the preview SHALL name the limit
  A warning SHALL NOT block the click: the user may still build, and the line detail SHALL keep showing the warning.
 
 ### UI-004 Station card
-Status: Draft · Verification: manual
+Status: Implemented · Verification: manual
 
-Clicking a station with the Select tool SHALL open a card showing: its name, the lines and modes that call there, daily boardings, catchment population (UI-006), the lines a rider can transfer to, the station's construction cost and comments pinned to it (SHR-006). At most one card SHALL be pinned on the map at a time; opening another replaces it. Escape or a close button SHALL close it.
+Clicking a station with the Select tool SHALL select its line and open a card showing: its name; the lines and modes that call there, each opening its line card; whether riders can change lines there (SIM-009 transfer); trips per day to and from it, summed over the station pairs of SIM-011 in both directions; the station's construction cost, one platform per calling line (SIM-008); its catchment (UI-006) for the widest-reaching mode that calls there; and comments pinned to it (SHR-006). At most one card SHALL be pinned on the map at a time; opening another replaces it. Escape or a close button SHALL close it.
+
+Acceptance:
+- Given two lines that share a station, when the user clicks it, then the card lists both lines and says riders can change there.
 
 ### UI-005 Line card
-Status: Draft · Verification: manual
+Status: Implemented · Verification: manual
 
-Clicking a line with the Select tool SHALL open a line card showing daily riders, lifetime cost per trip, fleet, round trip time, headway, hours and the segment table now in the side panel (MAP-007), with a button that opens its service window (UI-007). The card follows the one-card rule of UI-004.
+Clicking a line that is not selected, with the Select tool, SHALL select it and open a line card showing its mode, length, stations, end-to-end time, daily riders, capital cost, operating cost per year, trains needed, headway and round trip time (SIM-008), its stations in order, each opening its station card, its limit warnings (UI-003) and comments pinned to it. The segment table and height profile stay in the side panel (MAP-007). A button to open the service window (UI-007) is added with UI-007. The card follows the one-card rule of UI-004.
 
 ### UI-006 Catchment preview
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-With the Add station tool, or while drawing a line, the app SHALL draw a circle of the mode's catchment radius around the cursor and state the population it covers, computed the same way as station population (SIM-012). Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
+While drawing a line, with a line tool, or with the Add station tool and a line selected, the app SHALL draw a circle of the mode's catchment radius around the point a click would place, and state the people in towns whose centre lies inside it and how many towns that is. The station card SHALL also show the SIM-012 population the ridership model uses there, so the two can be compared. Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
 
 ### UI-007 Service window
 Status: Draft · Verification: manual

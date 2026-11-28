@@ -7,9 +7,10 @@ import type { Feature } from 'geojson';
 import { Protocol } from 'pmtiles';
 // MapLibre 6 loads its worker from a separate file; Vite copies it into the build next to the app.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { MODES, analyzeLine, km, type Line, type Proposal, type Region, type Station } from '@rds/engine';
+import { MODES, analyzeLine, km, skey, type Line, type ModeId, type Proposal, type Region, type Station } from '@rds/engine';
 import { addBend, linePath, moveBend, moveStation, removeBend, removeStation, segmentPath, insertStation } from './lib/bends.ts';
 import { previewSegment, type Tool } from './lib/preview.ts';
+import { catchment, circle } from './lib/cards.ts';
 import { buildStyle, hillshadeLayer, RAIL_LAYERS, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
 import { lineSlices } from './lib/terrain.ts';
 import { snap, type Candidate } from './lib/snap.ts';
@@ -46,6 +47,8 @@ interface Props {
   tool: Tool;
   /** UI-001: a click with a line tool and no line being drawn starts a new line at s. */
   onStartLine(s: Station): void;
+  /** UI-004, UI-005: open the station card (by SIM-009 key) or the line card. */
+  onCard(c: { kind: 'station'; key: string } | { kind: 'line'; li: number }): void;
   onAddStation(s: Station): void;
   onFinish(): void;
   onSelect(i: number): void;
@@ -58,6 +61,14 @@ const TILT_3D = 45, MAX_DRAW_PITCH = 50; // WEB-018, WEB-019: 3D starts at 45°;
 const TILT_HINT = { title: 'Tilt the map down to draw', lines: [`Drawing works up to ${MAX_DRAW_PITCH}° of tilt`] };
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(1) + 'B' : '$' + Math.round(m) + 'M');
 const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram'];
+const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+/** UI-006: the mode whose catchment the cursor shows, or null when no station is being placed. */
+function placingMode(P: Props): ModeId | null {
+  if (P.drawing >= 0) return P.proposal.lines[P.drawing]?.mode ?? null;
+  if (P.tool === 'hsr' || P.tool === 'reg' || P.tool === 'tram') return P.tool;
+  if (P.tool === 'station' && P.sel >= 0) return P.proposal.lines[P.sel]?.mode ?? null;
+  return null;
+}
 const EDIT_LAYERS = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'];
 
 export function MapView(props: Props) {
@@ -67,7 +78,7 @@ export function MapView(props: Props) {
   live.current = props;
   const ready = useRef(false);
   // A press on the selected line becomes a bend point once the pointer moves (WEB-016); a click inserts a station.
-  type Drag = { kind: 'station'; li: number; si: number } | { kind: 'press'; li: number; x: number; y: number }
+  type Drag = { kind: 'station'; li: number; si: number; x: number; y: number } | { kind: 'press'; li: number; x: number; y: number }
     | { kind: 'bend'; li: number; si: number; bi: number; line: Line; moved: boolean };
   const drag = useRef<Drag | null>(null);
 
@@ -124,6 +135,7 @@ export function MapView(props: Props) {
       const P = live.current;
       const D = drag.current;
       if (D?.kind === 'station') {
+        if (Math.hypot(e.point.x - D.x, e.point.y - D.y) < 4) return;
         const s = candidates(e.point).station;
         setFeatures(map, P.proposal, P.sel, P.region, { li: D.li, line: moveStation(P.proposal.lines[D.li], D.si, s) });
         return;
@@ -142,6 +154,13 @@ export function MapView(props: Props) {
         setFeatures(map, P.proposal, P.sel, P.region, { li: D.li, line: D.line });
         return;
       }
+      const pm = placingMode(P), csrc = map.getSource('catchment') as GeoJSONSource | undefined;
+      let reach: string[] = [];
+      if (pm && map.getPitch() <= MAX_DRAW_PITCH) { // UI-006
+        const at = candidates(e.point).station, c = catchment(at, pm, P.region);
+        csrc?.setData({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [circle(at, c.radius)] }, properties: { color: MODES[pm].col } });
+        reach = [`Within ${c.radius} km: ${fmt(c.covered)} people in ${c.towns} ${c.towns === 1 ? 'town' : 'towns'}`];
+      } else csrc?.setData({ type: 'FeatureCollection', features: [] });
       if (P.drawing >= 0 && map.getPitch() > MAX_DRAW_PITCH) { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
       if (P.drawing >= 0) {
         const L = P.proposal.lines[P.drawing], s = candidates(e.point).station, last = L?.st.at(-1);
@@ -152,13 +171,14 @@ export function MapView(props: Props) {
           `Segment ${money(pv.seg.cost)}${pv.seg.tunnel > 0.05 ? `, ${pv.seg.tunnel.toFixed(1)} km tunnel` : ''}${(pv.seg.viaduct ?? 0) > 0.05 ? `, ${pv.seg.viaduct!.toFixed(1)} km viaduct` : ''}`,
           ...(pv.seg.ex > 0.4 ? ['Reuses an existing corridor'] : []),
           `Line total ${money(pv.total)} with this station`,
+          ...reach,
           ...pv.warnings.map((w) => '⚠ ' + w),
-        ] : ['Click to place the first station'];
+        ] : ['Click to place the first station', ...reach];
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: s.name, lines, warn: !!pv?.warnings.length } });
         return;
       }
       if (LINE_TOOLS.includes(P.tool)) { // UI-001: the next click starts a line
-        P.onHover({ x: e.point.x, y: e.point.y, html: { title: candidates(e.point).station.name, lines: [`Click to start a ${MODES[P.tool as keyof typeof MODES].n.toLowerCase()} line here`] } });
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: candidates(e.point).station.name, lines: [`Click to start a ${MODES[P.tool as keyof typeof MODES].n.toLowerCase()} line here`, ...reach] } });
         return;
       }
       const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations', 'project-lines', 'existing-lines'];
@@ -166,6 +186,8 @@ export function MapView(props: Props) {
       map.getCanvas().style.cursor = f ? 'pointer' : P.tool !== 'select' ? 'crosshair' : '';
       if (P.tool === 'remove' && f && (f.layer.id === 'proposal-bends' || f.layer.id === 'proposal-stations') && f.properties.li === P.sel) {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: f.layer.id === 'proposal-bends' ? 'Bend point' : f.properties.name, lines: ['Click to remove'] } });
+      } else if (P.tool === 'station' && P.sel >= 0) {
+        P.onHover({ x: e.point.x, y: e.point.y, html: { title: candidates(e.point).station.name, lines: ['Click to add a station', ...reach] } });
       } else if (P.sel < 0 && !f?.layer.id.startsWith('proposal') && (P.tool === 'station' || P.tool === 'bend' || P.tool === 'remove')) {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: 'Select a line first', lines: ['Click one of your lines to work on it'] } });
       } else if (f?.layer.id === 'proposal-bends') {
@@ -187,7 +209,7 @@ export function MapView(props: Props) {
       e.preventDefault(); // keep the map still while editing the selected line
       const li = P.sel;
       if (f.layer.id === 'proposal-bends') drag.current = { kind: 'bend', li, si: f.properties.si, bi: f.properties.bi, line: P.proposal.lines[li], moved: false };
-      else if (f.layer.id === 'proposal-stations') drag.current = { kind: 'station', li, si: f.properties.si };
+      else if (f.layer.id === 'proposal-stations') drag.current = { kind: 'station', li, si: f.properties.si, x: e.point.x, y: e.point.y };
       else drag.current = { kind: 'press', li, x: e.point.x, y: e.point.y };
       if (drag.current.kind !== 'press') map.getCanvas().style.cursor = 'grabbing';
     });
@@ -195,7 +217,10 @@ export function MapView(props: Props) {
       const D = drag.current, P = live.current;
       drag.current = null;
       if (!D || D.kind === 'press') return;
-      if (D.kind === 'station') P.onEditLine(D.li, moveStation(P.proposal.lines[D.li], D.si, candidates(e.point).station));
+      if (D.kind === 'station') { // UI-004: a click without a drag opens the card and leaves the station where it is
+        if (Math.hypot(e.point.x - D.x, e.point.y - D.y) >= 4) P.onEditLine(D.li, moveStation(P.proposal.lines[D.li], D.si, candidates(e.point).station));
+        else setFeatures(map, P.proposal, P.sel, P.region);
+      }
       else if (D.moved) P.onEditLine(D.li, D.line);
     });
     map.on('dblclick', 'proposal-bends', (e) => {
@@ -244,10 +269,15 @@ export function MapView(props: Props) {
           // WEB-012: click on the selected line inserts a station into the nearest segment (WEB-016 splits its bends).
           const L = P.proposal.lines[li];
           P.onEditLine(li, insertStation(L, nearestSegment(map, L, e.point), candidates(e.point).station));
-        } else P.onSelect(li);
+        } else { P.onSelect(li); P.onCard({ kind: 'line', li }); } // UI-005
         return;
       }
-      if (f.layer.id === 'proposal-stations') { P.onSelect(f.properties.li as number); return; }
+      if (f.layer.id === 'proposal-stations') { // UI-004
+        const li = f.properties.li as number, s = P.proposal.lines[li]?.st[f.properties.si as number];
+        P.onSelect(li);
+        if (s) P.onCard({ kind: 'station', key: skey(s) });
+        return;
+      }
       // SVC-010, SVC-016: details of today's services and planned projects; text only (SHR-004).
       let d = lineDetails(f), link: string | null = null, adopt: number | null = null;
       if (f.layer.id.startsWith('existing')) {
@@ -275,7 +305,7 @@ export function MapView(props: Props) {
       }
       popup = new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
     });
-    map.on('mouseout', () => live.current.onHover(null));
+    map.on('mouseout', () => { live.current.onHover(null); (map.getSource('catchment') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [] }); });
     return () => map.remove();
   }, []);
 
@@ -316,6 +346,7 @@ export function MapView(props: Props) {
     if (!map || !ready.current) return; // isStyleLoaded() is false while GeoJSON sources update
     setFeatures(map, live.current.proposal, live.current.sel, live.current.region);
     if (live.current.drawing < 0) (map.getSource('preview') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: [] });
+    if (!placingMode(live.current)) (map.getSource('catchment') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [] }); // UI-006
     map.getCanvas().style.cursor = live.current.drawing >= 0 || live.current.tool !== 'select' ? 'crosshair' : '';
   }
   useEffect(drawProposal, [props.proposal, props.sel, props.drawing, props.region, props.tool]);
