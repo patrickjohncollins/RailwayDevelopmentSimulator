@@ -108,6 +108,8 @@ Status: Implemented · Verification: test
 
 On a mid-range laptop, recomputing the scorecard for a proposal with 10 lines and 100 stations SHALL take under 50 ms, so results update while the pointer moves. The app's JavaScript SHALL be under 1.5 MB gzipped, excluding tiles and region data.
 
+The automated test SHALL time the median of several runs. On shared CI runners it SHALL allow twice the budget (100 ms), because those machines are slower and noisier than a laptop; a slowdown of 2x or more still fails there.
+
 ### WEB-014 Accessibility
 Status: Accepted · Verification: manual
 
@@ -154,13 +156,14 @@ A user SHALL be able to shape a line's path without adding a station, using the 
 Status: Implemented · Verification: test
 
 A "Population spikes" switch, in the map legend and in the panel's map section (the legend is hidden on narrow screens), SHALL draw every place as a vertical column (a six-sided extrusion) at its position, and tilt the map to a 50° pitch; switching it off SHALL remove the columns and return the map to a flat view. Town circles and labels stay in both views.
-- Height SHALL be proportional to population: 1,000,000 people stand 240 screen pixels tall at the zoom and latitude where the columns were built. Base radius SHALL be 2.5 screen pixels.
-- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre.
+- Height SHALL scale to the view: the most populous place in view stands 240 screen pixels tall, and every other place in view is proportional to it, so zooming into a group of small towns makes them stand out. A place is in view when its position projects inside the map's canvas and lies within the area a flat (untilted) map of the same size would show at the same zoom and centre; on a tilted map this leaves out far places near the horizon, which would otherwise set the scale while looking tiny. Places not in view SHALL NOT be drawn, so a large city just off screen cannot tower over the view. Base radius SHALL be 2.5 screen pixels. Sizes SHALL be measured at the zoom and the latitude of the map's centre.
+- Columns SHALL be rebuilt when a pan or zoom ends. Heights SHALL change smoothly over 400 ms, from the heights on screen to the new ones; a place entering the view grows from the ground and a place leaving it shrinks away. A new pan or zoom during a change SHALL start from the heights then on screen. When no place is in view, the columns SHALL stay as they were.
+- The legend SHALL show what the tallest column means while spikes are on: the name and population of the place that sets the scale (for example "Tallest: Breckenridge, 5,078 people").
 - Places with a placeholder population (`est`) SHALL be drawn in grey, and their tooltip SHALL say the figure is estimated.
 - Hovering a column SHALL show the same tooltip as the town.
 - Heights SHALL be measured from the ground, so the columns stand on a terrain surface if one is added later.
 
-The 240 pixel scale and the 2.5 pixel radius are display choices, not model parameters.
+The 240 pixel scale, the 2.5 pixel radius and the 400 ms change are display choices, not model parameters. Because the scale follows the view, heights compare places on screen with each other, not with places elsewhere; the legend says which place sets the scale.
 
 ### WEB-018 Hillshade and 3D terrain
 Status: Implemented · Verification: manual
@@ -197,3 +200,4 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: towns include all US Census places and CDPs with 2020 populations, and population can be shown as spikes (owner's request). Other countries keep OSM populations, or a global source such as GHSL later.
 - 2026-11-28: terrain tiles and the elevation grid are built by the data workflow and hosted on GitHub Pages with the rest of the data, capped at zoom 12 to fit the 1 GB limit (owner's choice, from the 3D terrain analysis). External terrain tile hosts are not used, so WEB-003 is unchanged.
 - 2026-11-28: the app moves to Cloudflare Pages, starting free on a `*.pages.dev` address, with region data in Cloudflare R2 and a preview per pull request (owner's choice, from the hosting and proposal storage analysis). This supersedes the GitHub Pages decision above once WEB-015's checks pass. A custom domain comes later and needs the owner's approval.
+- 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).
