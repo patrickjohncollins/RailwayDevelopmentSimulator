@@ -30,7 +30,7 @@ Out of scope for phase 1:
 ### WEB-001 Static site
 Status: Implemented · Verification: test
 
-The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that run from any static host with no server code. The build SHALL be reproducible with `npm ci && npm run build` from a clean checkout plus the data files from WEB-010.
+The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that run from any static host with no server code. The build SHALL be reproducible with `npm ci && npm run build` from a clean checkout plus the data files from WEB-010. The only server code in the deployment SHALL be the data route of WEB-023, which serves the same files, so the app also runs from a static host with the data files copied beside it.
 
 ### WEB-002 Map and basemap
 Status: Accepted · Verification: manual
@@ -91,7 +91,7 @@ A documented script SHALL build the region's data from public sources:
 - write railway and station vector tiles and the engine's region file (towns and simplified rail geometry, under 2 MB gzipped);
 - build or extract the basemap PMTiles for the region bounding box.
 
-Large outputs SHALL NOT be committed to git. They SHALL be published as files on the static host or as release assets, with the OSM data date shown in the app's About panel.
+Large outputs SHALL NOT be committed to git. They SHALL be published as files on the static host, as release assets, or in the project's object storage (WEB-023), with the OSM data date shown in the app's About panel.
 
 ### WEB-011 Scenarios, scorecard and proposals
 Status: Accepted · Verification: manual
@@ -108,6 +108,8 @@ Status: Implemented · Verification: test
 
 On a mid-range laptop, recomputing the scorecard for a proposal with 10 lines and 100 stations SHALL take under 50 ms, so results update while the pointer moves. The app's JavaScript SHALL be under 1.5 MB gzipped, excluding tiles and region data.
 
+The automated test SHALL time the median of several runs. On shared CI runners it SHALL allow twice the budget (100 ms), because those machines are slower and noisier than a laptop; a slowdown of 2x or more still fails there.
+
 ### WEB-014 Accessibility
 Status: Accepted · Verification: manual
 
@@ -116,7 +118,28 @@ All panel controls SHALL be usable by keyboard with a visible focus, text SHALL 
 ### WEB-015 Hosting
 Status: Accepted · Verification: review
 
-The app SHALL be deployed from the main branch to GitHub Pages by a GitHub Actions workflow, at no cost. Any paid hosting or storage SHALL need the owner's approval first.
+The app SHALL be deployed from the main branch to Cloudflare Pages, at a free `*.pages.dev` address until the owner registers a domain, and SHALL stay within Cloudflare's free tiers. The GitHub Pages deployment SHALL keep running until the Cloudflare deployment has passed the manual checks of WEB-002, WEB-005 and WEB-018, and SHALL then be retired. Any paid hosting, storage or domain SHALL need the owner's approval first, and the owner creates and holds the accounts.
+
+### WEB-023 Region data in object storage
+Status: Accepted · Verification: manual
+
+Region data files (WEB-010: PMTiles, region JSON, elevation grid) SHALL be stored in a Cloudflare R2 bucket, so the 1 GB static site limit no longer caps the number of regions:
+- the data workflow SHALL upload each release under its own prefix, `<release tag>/<file name>`, and SHALL NOT overwrite a file under an existing prefix;
+- the site SHALL serve the files of one chosen release at the same paths as today, `data/<file name>`, through a Pages Function bound to the bucket, so the app's requests stay on its own site (WEB-003) and its code does not change;
+- the release served SHALL be set in one place in the repository, so moving to a new data release is a reviewed change;
+- the data route SHALL support HTTP range requests (status 206 with `Content-Range`), `HEAD`, and `ETag` with `If-None-Match`, and SHALL answer 404 for any file not in the chosen release;
+- the GitHub release assets SHALL stay as the public, citable copy of each data release.
+
+Manual check: on the deployed site the basemap, railways, terrain and region file load, and a range request for the first bytes of `data/basemap.pmtiles` returns 206.
+
+Free tier limits apply: Pages Functions count as Workers requests (100,000 a day on the free plan), so one map session of a few hundred tile requests uses about 0.3% of a day. When traffic nears that limit, the owner chooses between the $5 a month Workers Paid plan and serving R2 from a custom domain with caching.
+
+### WEB-024 Pull request previews
+Status: Accepted · Verification: manual
+
+Every pull request from a branch of this repository SHALL get a preview deployment on Cloudflare Pages, rebuilt on each push and reported on the pull request as a check with its URL. Previews SHALL use the same data route and release as production (WEB-023). Once the app stores anything on a server (spec 003, SHR-007 onward), previews SHALL use a separate test store and SHALL NOT write to production data. Pull requests from forks get no preview, because Cloudflare does not build them; a maintainer can push such a branch here to get one.
+
+Manual check: open a pull request that changes visible text and confirm the preview shows the change.
 
 ### WEB-016 Bend points
 Status: Implemented · Verification: manual
@@ -175,3 +198,4 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: the app is hosted on GitHub Pages (owner's choice). WEB-015 becomes a SHALL.
 - 2026-11-28: towns include all US Census places and CDPs with 2020 populations, and population can be shown as spikes (owner's request). Other countries keep OSM populations, or a global source such as GHSL later.
 - 2026-11-28: terrain tiles and the elevation grid are built by the data workflow and hosted on GitHub Pages with the rest of the data, capped at zoom 12 to fit the 1 GB limit (owner's choice, from the 3D terrain analysis). External terrain tile hosts are not used, so WEB-003 is unchanged.
+- 2026-11-28: the app moves to Cloudflare Pages, starting free on a `*.pages.dev` address, with region data in Cloudflare R2 and a preview per pull request (owner's choice, from the hosting and proposal storage analysis). This supersedes the GitHub Pages decision above once WEB-015's checks pass. A custom domain comes later and needs the owner's approval.
