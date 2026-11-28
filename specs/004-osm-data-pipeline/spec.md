@@ -80,10 +80,10 @@ Railway lines in the engine's region file SHALL be simplified with the Douglas-P
 Status: Implemented · Verification: test
 
 A region MAY have an official places file: a list of places from a national statistics source, each with an id, name, kind, longitude, latitude and a whole-number population, plus the source's label, vintage and licence. For the United States it SHALL be built from the Census Bureau's 2020 decennial census:
-- every incorporated place and census-designated place (CDP) in the region's state or states, from the 2020 Census Gazetteer place file (internal point as the place's position);
-- population from the 2020 redistricting data, variable `P1_001N` (total population), joined by the 7-digit place GEOID;
+- every incorporated place and census-designated place (CDP) in the region's state or states: the summary level 160 records of the 2020 redistricting data (PL 94-171) geographic header file, which needs no API key;
+- position from the record's internal point (`INTPTLAT`, `INTPTLON`) and population from `POP100` (total population, the same count as table `P1_001N`);
 - id `census/<GEOID>`; name without the legal suffix (" city", " town", " village", " CDP" and the like) and without the state; kind from that suffix (`city`, `town`, `village`, `cdp`, or `place` for any other);
-- places with a population of 0, or missing from either file, left out.
+- places with a population of 0 left out, and the build stopped if the file's layout is not as expected.
 
 Census data is in the public domain. Other countries keep OSM populations (DATA-010) until a national source or a global one such as GHSL (DATA-007) is written to the same format. The file SHALL be optional: a region without one builds exactly as before.
 

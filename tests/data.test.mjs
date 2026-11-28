@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isRailStation, classifyRailway, parsePopulation, parseEle, fillElevations, simplify, convert, mergeOfficialPlaces, normName } from '../data/scripts/osm-to-region.mjs';
-import { parseCensusName, parseGazetteer, censusPlaces } from '../data/scripts/census-places.mjs';
+import { parseCensusName, parsePlGeo, censusPlaces } from '../data/scripts/census-places.mjs';
 import { writeFileSync } from 'node:fs';
 import * as E from '../packages/engine/src/index.ts';
 
@@ -129,40 +129,41 @@ test('SIM-019 DATA-009 the converted region runs in the engine', () => {
   assert.equal(tiles.find((f) => f.properties.name === 'Main line').properties.maxspeed, '79 mph');
 });
 
-// A slice of the 2020 Gazetteer place file and the P1 API, in their real layouts (the last header has trailing spaces).
-const GAZ = [
-  'USPS\tGEOID\tANSICODE\tNAME\tLSAD\tFUNCSTAT\tALAND\tAWATER\tALAND_SQMI\tAWATER_SQMI\tINTPTLAT\tINTPTLONG                 ',
-  'CO\t0820000\t02410324\tDenver city\t25\tA\t396286478\t4250883\t153.007\t1.641\t39.762\t-104.876            ',
-  'CO\t0812045\t02409953\tCañon City city\t25\tA\t35000000\t100000\t13.5\t0.04\t38.443\t-105.223',
-  'CO\t0828105\t02408225\tFrisco town\t43\tA\t5000000\t0\t2\t0\t39.578\t-106.093',
-  'CO\t0836410\t02583251\tHighlands Ranch CDP\t57\tS\t62000000\t0\t24\t0\t39.552\t-104.969',
-  'CO\t0899990\t00000000\tEmpty CDP\t57\tS\t1\t0\t0\t0\t39.0\t-105.0',
+// Rows in the 2020 PL geographic header layout: SUMLEV, GEOCOMP and GEOID at fields 3, 5 and 9, and the record
+// ending NAME, FUNCSTAT, GCUNI, POP100, HU100, INTPTLAT, INTPTLON, LSADC, PARTFLAG, UGA.
+const geoRow = (sumlev, geoid, name, pop, lat, lon) => ['PLST', 'CO', sumlev, '', '00', '000', '01', '0000001', `${sumlev}0000US${geoid}`,
+  ...Array(20).fill(''), name, 'A', '', String(pop), '1', lat, lon, '25', '', ''].join('|');
+const GEO = [
+  geoRow('040', '08', 'Colorado', 5773714, '+38.9938', '-105.5083'),
+  geoRow('160', '0820000', 'Denver city', 715522, '+39.7621', '-104.8759'),
+  geoRow('160', '0812045', 'Cañon City city', 17141, '+38.4430', '-105.2230'),
+  geoRow('160', '0828105', 'Frisco town', 2913, '+39.5780', '-106.0930'),
+  geoRow('160', '0836410', 'Highlands Ranch CDP', 103444, '+39.5520', '-104.9690'),
+  geoRow('160', '0899990', 'Empty CDP', 0, '+39.0000', '-105.0000'),
 ].join('\r\n');
-const API = [['NAME', 'P1_001N', 'state', 'place'],
-  ['Denver city, Colorado', '715522', '08', '20000'], ['Cañon City city, Colorado', '17141', '08', '12045'],
-  ['Frisco town, Colorado', '2913', '08', '28105'], ['Highlands Ranch CDP, Colorado', '103444', '08', '36410'],
-  ['Empty CDP, Colorado', '0', '08', '99990'], ['Not In Gazetteer CDP, Colorado', '50', '08', '77777']];
 
-test('DATA-013 Census places join Gazetteer positions to 2020 P1 populations by GEOID', () => {
+test('DATA-013 Census places come from the 2020 PL geographic header, with total population', () => {
   assert.deepEqual(parseCensusName('Cañon City city, Colorado'), { n: 'Cañon City', kind: 'city' });
   assert.deepEqual(parseCensusName('Frisco town, Colorado'), { n: 'Frisco', kind: 'town' });
   assert.deepEqual(parseCensusName('Highlands Ranch CDP, Colorado'), { n: 'Highlands Ranch', kind: 'cdp' });
   assert.deepEqual(parseCensusName('Juneau city and borough, Alaska'), { n: 'Juneau', kind: 'city' });
   assert.deepEqual(parseCensusName('Nashville-Davidson metropolitan government (balance), Tennessee'), { n: 'Nashville-Davidson', kind: 'city' });
   assert.deepEqual(parseCensusName('Rio Grande village, Ohio'), { n: 'Rio Grande', kind: 'village' });
-  const gaz = parseGazetteer(GAZ);
-  assert.deepEqual(gaz.get('0820000'), [-104.876, 39.762]);
-  const out = censusPlaces(gaz, [API]);
+  const rows = parsePlGeo(GEO);
+  assert.equal(rows.length, 5, 'only summary level 160 (places)');
+  assert.deepEqual(rows[0], { geoid: '0820000', name: 'Denver city', pop: 715522, lon: -104.8759, lat: 39.7621 });
+  assert.throws(() => parsePlGeo('PLST|CO|160||00|x|y|z|1600000US0820000|Denver city|A|'), /Unexpected 2020 PL/);
+  const out = censusPlaces(rows);
   assert.equal(out.source, 'census2020');
   assert.equal(out.label, 'US Census 2020');
-  assert.deepEqual(out.places.map((p) => p.n), ['Denver', 'Highlands Ranch', 'Cañon City', 'Frisco'], 'zero and unjoined places are left out');
+  assert.deepEqual(out.places.map((p) => p.n), ['Denver', 'Highlands Ranch', 'Cañon City', 'Frisco'], 'places with no population are left out');
   assert.deepEqual(out.places[1], { id: 'census/0836410', n: 'Highlands Ranch', kind: 'cdp', lon: -104.969, lat: 39.552, pop: 103444 });
 });
 
 test('DATA-014 official places replace OSM populations for matches and add the rest', () => {
   assert.equal(normName('Cañon City'), normName('canon city'));
   assert.equal(normName("Lake George"), normName('Lake-George'));
-  const official = censusPlaces(parseGazetteer(GAZ), [API]);
+  const official = censusPlaces(parsePlGeo(GEO));
   const { region, merge } = convert(readFixture(), { id: 't', name: 'T', bbox: COLORADO_BBOX, curated: { visitors: { Frisco: 2 } }, official });
   assert.deepEqual([merge.matched, merge.added, merge.osmOnly], [2, 2, 3]);
   const by = Object.fromEntries(region.places.map((p) => [p.n, p]));
@@ -210,9 +211,8 @@ test('DATA-014 a match needs the same name within 20 km, and each OSM place matc
 
 test('DATA-013 DATA-014 the command-line scripts write and read the official places file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rds-census-'));
-  writeFileSync(join(dir, 'gaz.txt'), GAZ);
-  writeFileSync(join(dir, 'pl.json'), JSON.stringify(API));
-  execFileSync(process.execPath, [join(root, 'data/scripts/census-places.mjs'), join(dir, 'gaz.txt'), join(dir, 'pl.json'), '-o', join(dir, 'census.json')]);
+  writeFileSync(join(dir, 'cogeo2020.pl'), GEO);
+  execFileSync(process.execPath, [join(root, 'data/scripts/census-places.mjs'), join(dir, 'cogeo2020.pl'), '-o', join(dir, 'census.json')]);
   const census = JSON.parse(readFileSync(join(dir, 'census.json'), 'utf8'));
   assert.equal(census.places.length, 4);
   const log = execFileSync(process.execPath, [join(root, 'data/scripts/osm-to-region.mjs'), join(root, 'tests/fixtures/osm-sample.geojsonseq'), dir,

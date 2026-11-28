@@ -1,11 +1,11 @@
-// Builds an official places file (spec 004, DATA-013) from the US Census Bureau's 2020 decennial census:
-//   positions from the 2020 Gazetteer place file (tab-separated, one row per incorporated place or CDP),
-//   populations from the 2020 redistricting data API (variable P1_001N), joined by the 7-digit GEOID.
+// Builds an official places file (spec 004, DATA-013) from the US Census Bureau's 2020 redistricting data
+// (PL 94-171): the geographic header file of each state's release, which holds every geography's name,
+// internal point and total population (POP100, the same count as table P1_001N). No API key is needed.
 // Census data is in the public domain.
 //
-// Usage: node data/scripts/census-places.mjs <2020_Gaz_place_national.txt> <pl-state.json> [<pl-state2.json> ...] -o <out.json>
-// The API file is the JSON from
-//   https://api.census.gov/data/2020/dec/pl?get=NAME,P1_001N&for=place:*&in=state:08
+// Usage: node data/scripts/census-places.mjs <cogeo2020.pl> [<another state's geo file> ...] -o <out.json>
+// The file comes from
+//   https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/Colorado/co2020.pl.zip
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // Legal suffixes the Census appends to place names, longest first. DATA-013
@@ -16,7 +16,7 @@ const SUFFIXES = [
   ['village', 'village'], ['city', 'city'], ['town', 'town'], ['CDP', 'cdp'],
 ];
 
-/** Splits a Census NAME such as "Cañon City city, Colorado" into { n: "Cañon City", kind: "city" }. DATA-013 */
+/** Splits a Census NAME such as "Cañon City city" or "Cañon City city, Colorado" into { n, kind }. DATA-013 */
 export function parseCensusName(name) {
   const base = String(name).replace(/,[^,]*$/, '').trim();
   for (const [suffix, kind] of SUFFIXES) {
@@ -25,61 +25,64 @@ export function parseCensusName(name) {
   return { n: base, kind: 'place' };
 }
 
-/** Reads the Gazetteer's tab-separated text into a map of GEOID → [lon, lat]. Columns are found by header name. */
-export function parseGazetteer(text) {
-  const rows = text.split(/\r?\n/).filter((l) => l.trim());
-  const head = rows[0].split('\t').map((h) => h.trim().toUpperCase());
-  const iId = head.indexOf('GEOID'), iLat = head.indexOf('INTPTLAT'), iLon = head.indexOf('INTPTLONG');
-  if (iId < 0 || iLat < 0 || iLon < 0) throw new Error('Gazetteer file needs GEOID, INTPTLAT and INTPTLONG columns');
-  const out = new Map();
-  for (const r of rows.slice(1)) {
-    const c = r.split('\t');
-    const lon = parseFloat(c[iLon]), lat = parseFloat(c[iLat]);
-    if (Number.isFinite(lon) && Number.isFinite(lat)) out.set(c[iId].trim(), [lon, lat]);
+// 2020 PL geographic header: pipe-separated, no header row. SUMLEV, GEOCOMP and GEOID are fields 3, 5 and 9;
+// the record ends with ... NAME, FUNCSTAT, GCUNI, POP100, HU100, INTPTLAT, INTPTLON, LSADC, PARTFLAG, UGA.
+const PLACE_SUMLEV = '160';
+const FROM_END = { NAME: 10, POP100: 7, INTPTLAT: 5, INTPTLON: 4 };
+
+/** Reads place rows (summary level 160, whole geography) from 2020 PL geographic header text. DATA-013 */
+export function parsePlGeo(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const f = line.split('|');
+    if (f[2] !== PLACE_SUMLEV || f[4] !== '00') continue;
+    const at = (k) => f[f.length - FROM_END[k]];
+    const m = /US(\d{7})$/.exec(f[8]), pop = Number(at('POP100')), lat = Number(at('INTPTLAT')), lon = Number(at('INTPTLON'));
+    if (!m || !Number.isInteger(pop) || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) {
+      throw new Error(`Unexpected 2020 PL geographic header layout: ${line.slice(0, 300)}`);
+    }
+    out.push({ geoid: m[1], name: at('NAME'), pop, lon, lat });
   }
   return out;
 }
 
-/** Joins Gazetteer positions with API populations into DATA-013 places, sorted by falling population. */
-export function censusPlaces(gazetteer, apiTables) {
+/** Turns PL place rows into a DATA-013 official places file, sorted by falling population. */
+export function censusPlaces(rows) {
   const places = [];
-  for (const table of apiTables) {
-    const [head, ...rows] = table;
-    const iName = head.indexOf('NAME'), iPop = head.indexOf('P1_001N'), iState = head.indexOf('state'), iPlace = head.indexOf('place');
-    if (iName < 0 || iPop < 0 || iState < 0 || iPlace < 0) throw new Error('API table needs NAME, P1_001N, state and place columns');
-    for (const r of rows) {
-      const geoid = String(r[iState]).padStart(2, '0') + String(r[iPlace]).padStart(5, '0');
-      const pos = gazetteer.get(geoid), pop = parseInt(r[iPop], 10);
-      if (!pos || !(pop > 0)) continue; // DATA-013: missing from either file, or no population
-      const { n, kind } = parseCensusName(r[iName]);
-      places.push({ id: `census/${geoid}`, n, kind, lon: Math.round(pos[0] * 1e5) / 1e5, lat: Math.round(pos[1] * 1e5) / 1e5, pop });
-    }
+  for (const r of rows) {
+    if (!(r.pop > 0)) continue; // DATA-013: no population
+    const { n, kind } = parseCensusName(r.name);
+    places.push({ id: `census/${r.geoid}`, n, kind, lon: Math.round(r.lon * 1e5) / 1e5, lat: Math.round(r.lat * 1e5) / 1e5, pop: r.pop });
   }
   places.sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
   return {
     source: 'census2020', label: 'US Census 2020', vintage: '2020',
-    license: 'Public domain (US Census Bureau)', variable: 'P1_001N', places,
+    license: 'Public domain (US Census Bureau)', variable: 'POP100 (P1_001N)', places,
   };
+}
+
+/** The geo files are UTF-8; fall back to Latin-1 if a file does not decode cleanly. */
+function readText(path) {
+  const buf = readFileSync(path), utf8 = buf.toString('utf8');
+  return utf8.includes('�') ? buf.toString('latin1') : utf8;
 }
 
 function main(argv) {
   const o = argv.indexOf('-o');
   const out = o >= 0 ? argv[o + 1] : null;
   const files = argv.filter((_, i) => i !== o && i !== o + 1);
-  if (!out || files.length < 2) {
-    console.error('Usage: census-places.mjs <gazetteer.txt> <pl-state.json> [...] -o <out.json>');
+  if (!out || !files.length) {
+    console.error('Usage: census-places.mjs <xxgeo2020.pl> [...] -o <out.json>');
     process.exit(2);
   }
-  const gaz = parseGazetteer(readFileSync(files[0], 'latin1'));
-  const tables = files.slice(1).map((f) => {
-    const text = readFileSync(f, 'utf8');
-    try { return JSON.parse(text); } catch { throw new Error(`${f} is not JSON. It starts: ${text.slice(0, 600)}`); }
-  });
-  const result = censusPlaces(gaz, tables);
+  const result = censusPlaces(files.flatMap((f) => parsePlGeo(readText(f))));
+  if (!result.places.length) throw new Error('No places found in the 2020 PL geographic header files');
   writeFileSync(out, JSON.stringify(result));
   const kinds = {};
   for (const p of result.places) kinds[p.kind] = (kinds[p.kind] || 0) + 1;
   console.log(`${result.places.length} Census places: ${Object.entries(kinds).map(([k, v]) => `${v} ${k}`).join(', ')}`);
+  console.log(`Largest: ${result.places.slice(0, 5).map((p) => `${p.n} ${p.pop.toLocaleString('en-US')}`).join(', ')}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));

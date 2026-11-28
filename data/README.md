@@ -25,9 +25,9 @@ node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
 ## Files here
 
 - `scripts/osm-to-region.mjs`: the converter. Rules are in spec 004, DATA-009 to DATA-014.
-- `scripts/census-places.mjs`: joins the 2020 Census Gazetteer place file with 2020 populations from the Census API into an official places file (DATA-013). The converter merges it with OSM places when given `--places` (DATA-014).
+- `scripts/census-places.mjs`: reads the places and 2020 populations from the Census redistricting data's geographic header file into an official places file (DATA-013). The converter merges it with OSM places when given `--places` (DATA-014).
 - `curated/<region>.json`: inputs OpenStreetMap doesn't have, such as visitor multipliers for resort towns and terrain ranges. All values are placeholders.
 
 ## Adding a region
 
-Copy the workflow, change `REGION`, `REGION_NAME`, `BBOX`, `EXTRACT_URL` and `CENSUS_STATES` (state FIPS codes, or empty outside the US), and add a `curated/<region>.json`. The curated file can be `{}` to start.
+Copy the workflow, change `REGION`, `REGION_NAME`, `BBOX`, `EXTRACT_URL` and `CENSUS_STATES` (the redistricting data's state folder and file prefix, such as `Colorado:co`, or empty outside the US), and add a `curated/<region>.json`. The curated file can be `{}` to start.
