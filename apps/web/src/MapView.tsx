@@ -16,7 +16,7 @@ import { lineSlices } from './lib/terrain.ts';
 import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
-import { blendHeights, flatFootprint, scalePlace, spikeFeatures, spikeHeights, SPIKE_CHANGE_MS, SPIKE_PITCH, type InView } from './lib/spikes.ts';
+import { spikeFeatures, SPIKE_PITCH } from './lib/spikes.ts';
 import { overlayFeatures, type Overlay } from './lib/compare.ts';
 import { STATUS_LABEL, servicesAttribution, type Project, type ServiceFeed, type ServiceLine } from './lib/services.ts';
 
@@ -32,8 +32,6 @@ interface Props {
   drawing: number;
   fitKey: number;
   spikes: boolean;
-  /** WEB-017: the place that sets the spike scale (the most populous in view), for the legend. */
-  onSpikeScale(p: { n: string; pop: number } | null): void;
   /** WEB-018: the region has terrain tiles, and whether the 3D view is on. */
   hasTerrain: boolean;
   terrain3d: boolean;
@@ -124,7 +122,7 @@ export function MapView(props: Props) {
       showSpikes();
       drawServices();
     });
-    map.on('moveend', () => { if (live.current.spikes) buildSpikes(); }); // WEB-017: rescale after every pan or zoom
+    map.on('zoomend', () => { if (live.current.spikes) buildSpikes(); }); // WEB-017
 
     const candidates = (pt: maplibregl.Point) => {
       const b = map.getBounds(), near = (s: { lon: number; lat: number }) => b.contains([s.lon, s.lat]);
@@ -441,41 +439,17 @@ export function MapView(props: Props) {
     map.addControl(attrRef.current);
   }, [servicesCredit]);
 
-  // WEB-017: columns scale to the places in view, and change smoothly from the heights on screen.
-  const shown = useRef(new Map<string, number>());
-  const anim = useRef(0);
+  // WEB-017: clusters are rebuilt at the current zoom so they keep their screen size.
   function buildSpikes() {
     const map = mapRef.current;
     if (!map) return;
-    const places = live.current.region.places, zoom = map.getZoom(), lat = map.getCenter().lat;
-    // In view = inside a flat map's footprint at this zoom and centre, and projected inside the canvas.
-    const cv = map.getCanvas(), w = cv.clientWidth, h = cv.clientHeight, c = map.getCenter();
-    const flat = flatFootprint({ lon: c.lng, lat: c.lat }, zoom, w, h);
-    const inView: InView = (p) => {
-      if (!flat(p)) return false;
-      const q = map.project([p.lon, p.lat]);
-      return q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h;
-    };
-    const target = spikeHeights(places, inView);
-    if (!target) return; // no place in view: keep the columns as they are
-    const top = scalePlace(places, inView);
-    live.current.onSpikeScale(top && { n: top.n, pop: top.pop });
-    const from = shown.current, t0 = performance.now();
-    cancelAnimationFrame(anim.current);
-    const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / SPIKE_CHANGE_MS);
-      shown.current = blendHeights(from, target, t);
-      (map.getSource('spikes') as GeoJSONSource | undefined)?.setData(spikeFeatures(places, shown.current, zoom, lat));
-      if (t < 1) anim.current = requestAnimationFrame(step);
-    };
-    anim.current = requestAnimationFrame(step);
+    (map.getSource('spikes') as GeoJSONSource | undefined)?.setData(spikeFeatures(live.current.region.places, map.getZoom(), map.getCenter().lat));
   }
   function showSpikes() {
     const map = mapRef.current;
     if (!map || !ready.current) return;
     const on = live.current.spikes;
     if (on) buildSpikes();
-    else { cancelAnimationFrame(anim.current); shown.current = new Map(); live.current.onSpikeScale(null); }
     map.setLayoutProperty('spikes', 'visibility', on ? 'visible' : 'none');
     map.easeTo({ pitch: on ? SPIKE_PITCH : live.current.terrain3d ? TILT_3D : 0, duration: 600 }); // WEB-018: 3D keeps its tilt
   }

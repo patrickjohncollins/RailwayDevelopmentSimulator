@@ -9,7 +9,7 @@ specs: 003, 008
 prs: 
 ---
 
-# 0045 Several proposals on the map at once
+# 0046 Several proposals on the map at once
 
 ## Question
 

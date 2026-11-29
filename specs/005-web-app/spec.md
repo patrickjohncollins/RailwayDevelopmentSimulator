@@ -162,15 +162,17 @@ A user SHALL be able to shape a line's path without adding a station, using the 
 ### WEB-017 Population spikes
 Status: Implemented · Verification: test
 
-A "Population spikes" switch, in the map legend and in the panel's map section (the legend is hidden on narrow screens), SHALL draw every place as a vertical column (a six-sided extrusion) at its position, and tilt the map to a 50° pitch; switching it off SHALL remove the columns and return the map to a flat view. Town circles and labels stay in both views.
-- Height SHALL scale to the view: the most populous place in view stands 240 screen pixels tall, and every other place in view is proportional to it, so zooming into a group of small towns makes them stand out. A place is in view when its position projects inside the map's canvas and lies within the area a flat (untilted) map of the same size would show at the same zoom and centre; on a tilted map this leaves out far places near the horizon, which would otherwise set the scale while looking tiny. Places not in view SHALL NOT be drawn, so a large city just off screen cannot tower over the view. Base radius SHALL be 2.5 screen pixels. Sizes SHALL be measured at the zoom and the latitude of the map's centre.
-- Columns SHALL be rebuilt when a pan or zoom ends. Heights SHALL change smoothly over 400 ms, from the heights on screen to the new ones; a place entering the view grows from the ground and a place leaving it shrinks away. A new pan or zoom during a change SHALL start from the heights then on screen. When no place is in view, the columns SHALL stay as they were.
-- The legend SHALL show what the tallest column means while spikes are on: the name and population of the place that sets the scale (for example "Tallest: Breckenridge, 5,078 people").
+A "Population spikes" switch, in the map legend and in the panel's map section (the legend is hidden on narrow screens), SHALL draw every place as a cluster of vertical columns (six-sided extrusions) at its position, and tilt the map to a 50° pitch; switching it off SHALL remove the columns and return the map to a flat view. Town circles and labels stay in both views.
+- Each full column SHALL stand for 20,000 people and stand 50 screen pixels tall (2.5 pixels per 1,000 people) at the zoom and latitude where the columns were built; the people left over SHALL make one shorter column, so a place under 20,000 people is a single column proportional to its population. The scale SHALL be the same everywhere on the map, so heights compare any two places.
+- A cluster SHALL hold at most 61 columns. Above 1,220,000 people the 61 columns SHALL share the population equally, so each stands taller and the cluster stays proportional to population.
+- Columns SHALL be laid out on a hexagonal grid centred on the place, 6 screen pixels apart, filling the centre first and then ring by ring, so 61 columns make a hexagon four rings out. Base radius SHALL be 2.5 screen pixels.
+- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre.
+- The legend SHALL say how many people one spike stands for while spikes are on.
 - Places with a placeholder population (`est`) SHALL be drawn in grey, and their tooltip SHALL say the figure is estimated.
-- Hovering a column SHALL show the same tooltip as the town.
+- Hovering any column of a cluster SHALL show the same tooltip as the town.
 - Heights SHALL be measured from the ground, so the columns stand on a terrain surface if one is added later.
 
-The 240 pixel scale, the 2.5 pixel radius and the 400 ms change are display choices, not model parameters. Because the scale follows the view, heights compare places on screen with each other, not with places elsewhere; the legend says which place sets the scale.
+The 20,000 people per column, the 50 pixel height, the 61 column cap, the 6 pixel spacing and the 2.5 pixel radius are display choices, not model parameters.
 
 ### WEB-018 Hillshade and 3D terrain
 Status: Implemented · Verification: manual
@@ -210,4 +212,5 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: the Cloudflare Pages project is `railsimulator`, served at https://railsimulator.pages.dev (`railsim.pages.dev` belongs to someone else). WEB-023 passed its manual check there: a range request for `data/basemap.pmtiles` returned 206, the region file loaded, a missing file returned 404, and the map rendered with data from R2.
 - 2026-11-28: GitHub Pages is retired (owner's request). On https://railsimulator.pages.dev the map, existing railways and 3D terrain all loaded from R2, so WEB-015 is met. Pull request 32 got a preview at its own address, reported as a check, and that preview served the same data (WEB-024).
 - 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).
+- 2026-11-29: the view-based spike scale is reverted to a fixed scale, and a large place shows as a cluster of columns, one per 20,000 people, instead of one tall column (owner's choice, WEB-017, decision 0045).
 - 2026-11-28: status sweep against the deployed site (part of T020). WEB-002 and WEB-005's map layers were checked when GitHub Pages was retired (WEB-015). On https://railsimulator.pages.dev the attribution reads "© OpenStreetMap contributors" with Protomaps and the terrain credit (WEB-004); the About panel shows the OSM date and the region file is 0.19 MB gzipped (WEB-010); the scorecard, busiest trips, four scenarios, samples, saving, share link and comments are all present (WEB-011). WEB-005's click details, WEB-006's tooltips, WEB-007 and WEB-012's dragging and inserting still need a person to try them on the map.
