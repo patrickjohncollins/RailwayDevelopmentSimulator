@@ -22,6 +22,7 @@ export function checkManifest(m) {
     if (!HTTPS.test(a.extract ?? '') || !a.extract.endsWith('.osm.pbf')) problems.push(`${at}.extract must be an https URL of an .osm.pbf file`);
     if (!HTTPS.test(a.outline ?? '') || !a.outline.endsWith('.poly')) problems.push(`${at}.outline must be an https URL of a .poly file`);
     if (a.census !== undefined && !/^[A-Za-z_]+:[a-z]{2}$/.test(a.census)) problems.push(`${at}.census must look like Colorado:co`);
+    if (a.curated !== undefined && !(typeof a.curated === 'string' && ID.test(a.curated))) problems.push(`${at}.curated must name a file in data/curated without .json`);
     if (a.tmas !== undefined && !(/^\d{2}$/.test(a.tmas.fips ?? '') && /^[A-Z]{2}$/.test(a.tmas.code ?? ''))) problems.push(`${at}.tmas needs a two-digit fips and a two-letter code`);
   });
   return problems;
@@ -35,6 +36,7 @@ export function buildEnv(m) {
     REGION_NAME: m.name,
     EXTRACT_URLS: m.areas.map((a) => a.extract).join(' '),
     OUTLINE_URLS: m.areas.map((a) => a.outline).join(' '),
+    CURATED_FILES: m.areas.filter((a) => a.curated).map((a) => `data/curated/${a.curated}.json`).join(' '),
     CENSUS_STATES: m.areas.filter((a) => a.census).map((a) => a.census).join(','),
     TMAS_STATE: tmas && m.tmasYear ? tmas.fips : '',
     TMAS_STATE_CODE: tmas && m.tmasYear ? tmas.code : '',

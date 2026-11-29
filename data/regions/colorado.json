@@ -7,8 +7,12 @@
       "name": "Colorado",
       "extract": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf",
       "outline": "https://download.geofabrik.de/north-america/us/colorado.poly",
+      "curated": "colorado",
       "census": "Colorado:co",
-      "tmas": { "fips": "08", "code": "CO" }
+      "tmas": {
+        "fips": "08",
+        "code": "CO"
+      }
     }
   ]
 }
