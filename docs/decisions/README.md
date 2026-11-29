@@ -51,6 +51,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | 0017 | [Seasonal demand from traffic counts](0017-seasonal-demand-from-traffic-counts.md) | Town profiles and five representative day types; Calibrate from FHWA continuous counts; Patrick attaches FHWA files to a release by hand | Download FHWA data in CI (rejected) |
 | 0018 | [Calibrate from open research](0018-calibrate-from-open-research.md) | Spec 007: fit ridership to observed travel data, open sources only; Draft SIM-023 to SIM-032 from rail research, start docs/calibration.md | – |
 | 0024 | [Ridership that can't be gamed](0024-ridership-that-cant-be-gamed.md) ¹ | Split each place between nearby stations by access time | Give each place to its nearest station only (rejected); Look up the town an OSM station serves and keep per-station populations (rejected); Split by full journey time to each destination, not only access time (deferred); Bound the grade and flag a negative cost per trip (deferred) |
+| 0039 | [Join stations by position](0039-join-stations-by-position.md) ¹ | The engine joins a station without an id to the nearest station with an id within 25 m, for the scorecard only | Store the OSM station id in the proposal, which 0035 already turned down (rejected); Join in the app when a proposal is imported, which would leave the gallery indexer and every other caller of the engine without it (rejected); Join by the 0.001° grid of SIM-009, which can split two stations a metre apart and join two 100 m apart (rejected) |
 
 ## Play and operations
 
@@ -84,7 +85,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | 0030 | [Discussion, forks and compare](0030-discussion-forks-and-compare.md) | large | – |
 | 0031 | [A second, contrasting region](0031-a-second-contrasting-region.md) | medium | Switzerland or the Netherlands |
 | 0032 | [Global data architecture](0032-global-data-architecture.md) | large, design first | – |
-| 0038 | [Connecting Colorado at three scales](0038-connecting-colorado-at-three-scales.md) | medium | Adopt the three drafts in docs/proposals/colorado as reference proposals: Summit trams, then I-70 Mountain Rail, then a statewide network with Front Range high speed and city trams; I-70 as hourly regional rail with a base tunnel under the Continental Divide from Bakerville to Silverthorne, rather than high speed or a line over Loveland Pass; Join proposal stations to stations of today's services by coordinates, so interchanges survive import without storing map references |
+| 0038 | [Connecting Colorado at three scales](0038-connecting-colorado-at-three-scales.md) | medium | Adopt the three drafts in docs/proposals/colorado as reference proposals: Summit trams, then I-70 Mountain Rail, then a statewide network with Front Range high speed and city trams; I-70 as hourly regional rail with a base tunnel under the Continental Divide from Bakerville to Silverthorne, rather than high speed or a line over Loveland Pass |
 
 ¹ Made in the project chat; this record is its first written account.
 

@@ -95,6 +95,23 @@ test('SIM-009 lines sharing a station form one network, and both lines count thr
   assert.ok(r.lineRiders[1] > solo.lineRiders[0], 'the feeder adds riders to the second line');
 });
 
+test('SIM-035 a station copied from another line without its id joins that station, and scores as if it held the id', () => {
+  const existing = { ...line('reg', ['bou', 'den'], 30), base: { hw: 30, hours: 18 } }; // like today's services: stations with ids
+  const copied = { name: 'L', mode: 'reg', hw: 30, hours: 18, st: [{ name: 'Union Station', lon: TOWN.den.lon, lat: TOWN.den.lat }, T('cos')] };
+  const withId = line('reg', ['den', 'cos'], 30);
+  const before = JSON.stringify(copied);
+  const j = E.network([existing, copied]), w = E.network([existing, withId]);
+  assert.equal(JSON.stringify(copied), before, 'scoring leaves the proposal unchanged');
+  assert.ok(j.pairs.some((p) => [p.a.id, p.b.id].sort().join() === 'bou,cos'), 'riders change at the joined station');
+  close(j.total, w.total, 1e-9, 'same riders as with the id');
+  assert.equal(j.joins.get(E.skey(copied.st[0])), E.skey(T('den')));
+  // About 30 m east is too far to join
+  const far = { ...copied, st: [{ ...copied.st[0], lon: TOWN.den.lon + 0.00035 }, T('cos')] };
+  const f = E.network([existing, far]);
+  assert.ok(!f.pairs.some((p) => [p.a.id, p.b.id].sort().join() === 'bou,cos'));
+  assert.equal(f.joins.size, 0);
+});
+
 test('SIM-010 ski traffic slows car trips into the mountains but not on the plains', () => {
   const mtn = [line('reg', ['den', 'bre'])], flat = [line('reg', ['den', 'cos'])];
   const car = (lines, ski) => E.network(lines, { ski }).pairs[0].tCar;

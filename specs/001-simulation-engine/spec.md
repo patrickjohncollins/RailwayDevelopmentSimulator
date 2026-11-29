@@ -101,7 +101,7 @@ Stations that trains pass carry no station cost (SIM-033), and an existing-servi
 ### SIM-009 Network routing
 Status: Implemented · Verification: test
 
-Stations SHALL be shared between lines when they have the same `id` (a town, or an OSM station on the real map) or, for stations without an `id`, the same coordinates rounded to 0.001°. The engine SHALL find the fastest path between every pair of stations, where boarding a line costs half its headway, riding costs the segment times, and changing lines costs an extra 5 minutes.
+Stations SHALL be shared between lines when they have the same `id` (a town, or an OSM station on the real map) or, for stations without an `id`, the same coordinates rounded to 0.001°. A station without an `id` near a station with one SHALL be joined to it as SIM-035 says. The engine SHALL find the fastest path between every pair of stations, where boarding a line costs half its headway, riding costs the segment times, and changing lines costs an extra 5 minutes.
 
 Acceptance:
 - Two lines that share a station let riders travel between them, and riders on both lines count that trip.
@@ -331,6 +331,19 @@ Acceptance:
 - Two stations at the same point split their places evenly, and their combined mass equals one station's.
 - A station with a town's id and an OSM station at the same point give identical results, including seasonal factors.
 - On a fixed Denver to Boulder track, 12 evenly spaced stations carry less than twice the riders of 2 stations, and a 19 km Denver tram with 40 stops carries less than 1.5 times the riders of one with 20 stops.
+
+
+### SIM-035 Joining stations by position
+Status: Implemented · Verification: test
+
+Decision: [docs/decisions/0038-connecting-colorado-at-three-scales.md](../../docs/decisions/0038-connecting-colorado-at-three-scales.md).
+
+Proposals store copied coordinates only (SHR-025), and import keeps only town ids (SHR-003), so a proposal's station at an existing station would otherwise count as a separate station beside it. Before scoring, the engine SHALL join every station without an `id` to the nearest station with an `id` on any line being scored, today's services included (SVC-008), when that station lies within 25 m (placeholder, the same distance SHR-025 uses for merging). A joined station SHALL take that station's `id` for the scorecard only: SIM-009 shares it, SIM-034 counts it once, and its line runs through it. Ties SHALL go to the station met first in line order, then station order (SIM-016). The proposal itself SHALL NOT change, so nothing is stored. The scorecard SHALL give each station's network key, so the app can find a joined station's trips and catchment.
+
+Acceptance:
+- A proposal line whose end is copied from an existing service's station, with no `id`, lets riders change between them, and scores the same as the same line holding that station's `id`.
+- A station 30 m away is not joined.
+- Scoring does not change the proposal's stations.
 
 ## Known limitations
 

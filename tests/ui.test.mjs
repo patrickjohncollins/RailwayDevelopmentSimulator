@@ -86,6 +86,17 @@ test('UI-004 SIM-034 the station card lists the lines that call, transfers, trip
   assert.equal(stationCard('nowhere', p, R2, R), null);
 });
 
+test('UI-004 SIM-035 the card of a station joined to one of today\'s services shows its trips and catchment', () => {
+  const den = at('Denver'), bou = at('Boulder'), cos = at('Colorado Springs');
+  const today = { ...line('reg', [bou, den]), base: { hw: 60, hours: 18 } };
+  const copy = { name: 'Union Station', lon: den.lon, lat: den.lat }; // copied coordinates, no id
+  const p = { name: 'T', author: '', scen: 'sandbox', comments: [], lines: [line('reg', [copy, cos])] };
+  const R2 = E.network([today, ...p.lines], {}, R), c = stationCard(E.skey(copy), p, R2, R);
+  assert.ok(c.trips > 0);
+  assert.equal(c.trips, R2.pairs.filter((x) => E.skey(x.a) === E.skey(den) || E.skey(x.b) === E.skey(den)).reduce((s, x) => s + x.T, 0));
+  assert.equal(c.catchment.model, R2.catch.get(E.skey(den)).pop);
+});
+
 import { timeDistance, setStop } from '../apps/web/src/lib/service.ts';
 import { freehandVia } from '../apps/web/src/lib/bends.ts';
 
