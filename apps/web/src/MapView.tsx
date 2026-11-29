@@ -398,13 +398,15 @@ export function MapView(props: Props) {
   // WEB-026: Shift and the arrow keys rotate and tilt the 3D map, and N turns it north.
   useEffect(() => {
     if (!props.terrain3d) return;
+    let target: { bearing: number; pitch: number } | null = null; // where the last key press is heading, so quick presses add up
     const onKey = (e: KeyboardEvent) => {
       const map = mapRef.current;
       if (!map || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if ((e.target as HTMLElement).getAttribute?.('role') === 'tab') return; // UI-014: arrow keys belong to the tab list
-      const v = viewForKey(e.key, e.shiftKey, { bearing: map.getBearing(), pitch: map.getPitch() });
-      if (!v || (e.key !== 'n' && e.key !== 'N' && map.getCanvasContainer().contains(e.target as Node))) return; // the focused map handles its own arrows
+      const v = viewForKey(e.key, e.shiftKey, map.isMoving() && target ? target : { bearing: map.getBearing(), pitch: map.getPitch() });
+      if (!v || (e.key !== 'n' && e.key !== 'N' && e.target instanceof Node && map.getCanvasContainer().contains(e.target))) return; // the focused map handles its own arrows
       e.preventDefault();
+      target = v;
       map.easeTo({ ...v, duration: 300 });
     };
     addEventListener('keydown', onKey);
