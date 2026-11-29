@@ -4,9 +4,9 @@ Three draft proposals that connect Colorado's communities by rail, each building
 
 | Scale | File | Lines | New riders per day | Build cost | Lifetime cost per trip | Grade |
 | --- | --- | --- | --- | --- | --- | --- |
-| Summit County | [summit-county.json](summit-county.json) | 2 trams | 1,300 | $4.4B | $403 | F |
-| Summit and its neighbours | [central-mountains.json](central-mountains.json) | 2 trams, I-70 Mountain Rail | 7,100 | $17.3B | $289 | F |
-| Colorado | [colorado-statewide.json](colorado-statewide.json) | 8 lines | 103,100 | $30.3B | $29 | C |
+| Summit County | [summit-county.json](summit-county.json) | 2 trams | 1,300 | $4.3B | $389 | F |
+| Summit and its neighbours | [central-mountains.json](central-mountains.json) | 2 trams, I-70 Mountain Rail | 7,200 | $17.2B | $287 | F |
+| Colorado | [colorado-statewide.json](colorado-statewide.json) | 8 lines | 103,000 | $30.2B | $29 | C |
 
 Open them in the simulator from [links.md](links.md). Files use the current proposal format (SHR-001) with one station per text line. Like every proposal, they store copied coordinates only (decision 0035) and are CC BY-SA 4.0 (decision 0036).
 
@@ -14,12 +14,12 @@ Open them in the simulator from [links.md](links.md). Files use the current prop
 
 ## Summit County
 
-Summit County's towns sit in one Y-shaped valley around Dillon Reservoir, at 2,700 to 3,000 m. Two trams cover it, sharing Frisco to Dillon by Dillon Dam Road, so that stretch gets a tram every 7 to 8 minutes:
+Summit County's towns sit in one Y-shaped valley around Dillon Reservoir, at 2,700 to 3,000 m. Two trams cover it along the main roads, sharing Frisco to Silverthorne beside I-70 and CO 9, so that stretch gets a tram every 7 to 8 minutes:
 
-- **Blue River tram:** Breckenridge, Farmers Korner, Frisco, Dillon, Silverthorne (25 km, 34 min, every 15 min).
-- **Tenmile and Snake River tram:** Copper Mountain, Frisco, Dillon, Keystone (30 km, 38 min, every 15 min).
+- **Blue River tram:** Breckenridge, Farmers Korner, Frisco, Silverthorne, along CO 9 (24 km, 32 min, every 15 min).
+- **Tenmile and Snake River tram:** Copper Mountain, Frisco, Silverthorne, then Dillon and Keystone along US 6 (34 km, 45 min, every 15 min).
 
-Tram suits the steep grades (7% allowed) and short distances. On its own the county is too small for the model: 1,300 riders a day at about $80M per km. The trams earn their place as the local half of the I-70 line, where they gain riders. Bus rapid transit on the same streets would cost $1.4B instead of $4.4B and carry 200 fewer riders a day ($182 a trip, still F). The statewide draft now uses it.
+Tram suits the steep grades (7% allowed) and short distances. On its own the county is too small for the model: 1,300 riders a day at about $75M per km. The trams earn their place as the local half of the I-70 line, where they gain riders. Bus rapid transit on the same roads would cost $1.4B instead of $4.3B and carry 200 fewer riders a day ($184 a trip, still F). The statewide draft now uses it.
 
 ## Summit and its neighbours
 
@@ -47,10 +47,10 @@ Following the brief (high speed between cities, regional rail between towns, tra
 | College Avenue tram | Tram, every 10 min | Old Town Fort Collins to Harmony Road | 8 | 15 min | $0.3B | 2,100 |
 | Boulder tram | Tram, every 10 min | Pearl Street, the university, Boulder Junction | 5 | 9 min | $0.2B | 1,500 |
 | I-70 Mountain Rail | Regional, hourly | Denver Union Station to Eagle County Airport, as above but without Gypsum and Glenwood Springs | 269 | 3 h 17 | $11.4B | 7,300 |
-| Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Dillon, Silverthorne | 25 | 34 min | $0.6B | 1,200 |
-| Snake River BRT | Bus rapid transit, every 15 min | Frisco, Dillon, Keystone | 17 | 22 min | $0.4B | 400 |
+| Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Silverthorne, along CO 9 | 24 | 32 min | $0.6B | 1,000 |
+| Snake River BRT | Bus rapid transit, every 15 min | Silverthorne, Dillon, Keystone, along US 6 | 13 | 17 min | $0.3B | 500 |
 
-The network draws 103,100 new riders a day for $30.3B and grades C ($29 a trip, just under the $30 line), with fares covering 98% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are still F on their own ($118 to $241 a trip) and pull the network down.
+The network draws 103,000 new riders a day for $30.2B and grades C ($29 a trip, just under the $30 line), with fares covering 99% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are still F on their own ($118 to $241 a trip) and pull the network down.
 
 ### Changes after review
 
@@ -73,7 +73,22 @@ The first version of this draft drew 99,600 riders for $39.5B and graded D ($43 
 | Drop the College Avenue or Boulder tram | −1,400 or −600 | no change | No, although MAX overstates College Avenue (see below) |
 | Drop the Greeley line | −7,600 | +$2.6 | No |
 
-Glenwood Springs, Aspen and Grand Junction are now unserved. The model gave them almost no riders, and RFTA's buses and the California Zephyr already serve them. The C grade sits only $0.9 under the line, so a small change to the placeholder costs could move it back to D.
+Glenwood Springs, Aspen and Grand Junction are now unserved. The model gave them almost no riders, and RFTA's buses and the California Zephyr already serve them. The C grade sits only $1.1 under the line, so a small change to the placeholder costs could move it back to D.
+
+### Summit County lines along the highways
+
+Patrick suggested that the Blue River line follow CO 9 and the Snake River line follow US 6. The lines had been drawn by hand along Dillon Dam Road, and Farmers Korner sat 2.7 km west of CO 9, in the forest. Now:
+
+- **Blue River:** Breckenridge, Farmers Korner (moved onto CO 9 at Swan Mountain Road), Frisco, then beside I-70 and CO 9 to Silverthorne. It no longer stops at Dillon.
+- **Snake River:** Silverthorne, Dillon and Keystone along US 6. Silverthorne is the change with the Blue River line and I-70 rail.
+
+| Draft | Riders per day before → after | Cost per trip before → after |
+| --- | --- | --- |
+| Colorado (BRT) | 103,070 → 102,990 | $29.1 → $28.9 |
+| Summit County (trams) | 1,304 → 1,345 | $403 → $389 |
+| Summit and its neighbours (trams) | 7,116 → 7,152 | $289 → $287 |
+
+In the statewide draft the highway routes lose about 80 riders a day, which is within the model's noise, and save $0.1B. Starting the Snake River BRT at Frisco instead, sharing I-70 with the Blue River BRT, gained 20 riders but cost more per trip ($29.2), so it was not kept. In the tram drafts, the Tenmile and Snake River tram keeps Copper Mountain and runs Frisco, Silverthorne, Dillon and Keystone.
 
 **Why the Colfax tram went.** RTD is building East Colfax Bus Rapid Transit on the same street, every 4 minutes, and it is in the baseline. The tram carried 15,400 riders a day, but almost all of them would have taken the buses: on its own it changed the network's riders by about −1,200 a day. The small loss is a model artefact: shared catchments (SIM-034) split people between nearby stops by walking time alone, so the every-8-minutes tram took people from the every-4-minutes BRT. A tram on Colfax is worth testing only as a replacement for the BRT, which the model cannot yet express (SHR-015).
 
@@ -130,4 +145,4 @@ Four things surfaced while drafting these; three are now fixed:
 
 ## How these were made
 
-Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel, Glenwood Canyon and the Summit tram routes were drawn by hand. Decision 0038 records the choices and what is still open, and decision 0048 records the review of the statewide draft.
+Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel and Glenwood Canyon were drawn by hand. The Summit County lines follow CO 9, I-70 and US 6: their bend points come from a shortest path along those roads in the data release's base map (OpenStreetMap), simplified the same way. Decision 0038 records the choices and what is still open, and decision 0048 records the review of the statewide draft.

@@ -9,10 +9,9 @@
       "hours": 18,
       "color": "#c25e00",
       "st": [
-        {"name":"Breckenridge","lon":-106.04655,"lat":39.48291,"via":[[-106.052,39.5],[-106.063,39.518]]},
-        {"name":"Farmers Korner","lon":-106.075,"lat":39.535,"via":[[-106.082,39.552]]},
-        {"name":"Frisco","lon":-106.09283,"lat":39.57686,"via":[[-106.078,39.592],[-106.068,39.612],[-106.058,39.624]]},
-        {"name":"Dillon","lon":-106.0433,"lat":39.63027,"via":[]},
+        {"name":"Breckenridge","lon":-106.04655,"lat":39.48291,"via":[[-106.0486,39.4891],[-106.0457,39.4915],[-106.049,39.5126]]},
+        {"name":"Farmers Korner","lon":-106.0421,"lat":39.5394,"via":[[-106.0407,39.5483],[-106.0497,39.5577],[-106.0525,39.5655],[-106.0568,39.5693],[-106.0586,39.5735],[-106.0627,39.5742],[-106.0681,39.5726],[-106.0765,39.5721],[-106.0902,39.5744]]},
+        {"name":"Frisco","lon":-106.09283,"lat":39.57686,"via":[[-106.0957,39.5923],[-106.089,39.6006],[-106.0833,39.6045],[-106.0736,39.6143],[-106.073,39.6227],[-106.0699,39.6277]]},
         {"name":"Silverthorne","lon":-106.07523,"lat":39.63179}
       ]
     },
@@ -23,8 +22,8 @@
       "hours": 18,
       "color": "#a34a7a",
       "st": [
-        {"name":"Frisco","lon":-106.09283,"lat":39.57686,"via":[[-106.078,39.592],[-106.068,39.612],[-106.058,39.624]]},
-        {"name":"Dillon","lon":-106.0433,"lat":39.63027,"via":[[-106.02,39.626],[-105.995,39.613]]},
+        {"name":"Silverthorne","lon":-106.07523,"lat":39.63179,"via":[[-106.0705,39.629],[-106.0533,39.6286]]},
+        {"name":"Dillon","lon":-106.0433,"lat":39.63027,"via":[[-106.0396,39.6329],[-106.0354,39.6253],[-106.0284,39.6203],[-106.0236,39.6124],[-106.0126,39.6047],[-105.9923,39.6018]]},
         {"name":"Keystone","lon":-105.97009,"lat":39.60728}
       ]
     },
@@ -121,8 +120,8 @@
       ]
     }
   ],
-  "comments": [{"who":"Claude","at":"Blue River BRT","text":"Follows CO 9 and the Dillon Reservoir shore. Bus rapid transit instead of a tram: in the model it carries almost as many riders for about a third of the cost, because these are small towns where a tram has little to fill it. Feeds I-70 rail at Frisco and Silverthorne."},
-    {"who":"Claude","at":"Snake River BRT","text":"Shares Frisco to Dillon with the Blue River BRT, so that stretch has a bus every 7 to 8 minutes. Copper Mountain is left to I-70 rail, which already stops there."},
+  "comments": [{"who":"Claude","at":"Blue River BRT","text":"Follows CO 9 from Breckenridge to Frisco, then the I-70 and CO 9 stretch along the reservoir to Silverthorne, as the road geometry in the map data does. Bus rapid transit instead of a tram: in the model it carries almost as many riders for about a third of the cost, because these are small towns where a tram has little to fill it. Feeds I-70 rail at Frisco and Silverthorne."},
+    {"who":"Claude","at":"Snake River BRT","text":"Follows US 6 from Silverthorne through Dillon to Keystone. It changes with the Blue River BRT and I-70 rail at Silverthorne. Copper Mountain is left to I-70 rail, which already stops there."},
     {"who":"Claude","at":"I-70 Mountain Rail","text":"Georgetown to Silverthorne assumes a base tunnel under the Continental Divide from Bakerville, about 30 km in the model. Vail Pass is drawn on the surface and comes out as long viaducts; a tunnel there is the obvious alternative to test."},
     {"who":"Claude","at":"I-70 Mountain Rail","text":"Ends at Eagle County Airport. Gypsum and Glenwood Canyon cost $1.5B in the model and added about 400 riders a day; the canyon is also where the elevation grid is too coarse to trust."},
     {"who":"Claude","at":"Front Range high speed","text":"Mostly beside the BNSF and Joint Line freight corridors. Compare with the Colorado Connector (Front Range Passenger Rail) project, which runs regional trains on existing track."},
