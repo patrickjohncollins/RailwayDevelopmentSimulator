@@ -113,7 +113,7 @@ export function buildStyle(dark = false): StyleSpecification {
       { id: 'preview', type: 'line', source: 'preview', paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.5, 1.2], 'line-opacity': 0.85 } },
       // WEB-016: bend points, shown on the selected line only.
       { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 4, 'circle-color': 'rgba(255,255,255,0.6)', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
-      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['==', ['get', 'mode'], 'tram'], 4, 5.5], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } },
+      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['in', ['get', 'mode'], ['literal', ['tram', 'brt']]], 4, 5.5], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } },
     ],
   };
 }

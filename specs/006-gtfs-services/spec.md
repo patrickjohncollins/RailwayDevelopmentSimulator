@@ -139,12 +139,17 @@ The map SHALL draw OSM railways tagged `railway=construction` as "Under construc
 ### SVC-015 Curated projects
 Status: Implemented · Verification: test
 
-A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`construction`, `funded` or `proposed`), a mode, an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
+A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`construction`, `funded` or `proposed`), a mode (any of SIM-002's, including `brt`), an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
 
 ### SVC-016 Projects on the map
 Status: Implemented · Verification: manual
 
 Curated projects SHALL be shown on the map by default, as dashed lines in their mode colour with a casing that marks their status, and SHALL be listed in the legend. They SHALL NOT count in the scorecard. Clicking one SHALL show its name, status, expected opening, stops and source link, and SHALL offer "Add to my proposal", which copies it into the proposal as an ordinary line, fully costed. A funded or proposed project can also be opened as a proposal of its own (SHR-005). One control SHALL hide and show them with the OSM lines of SVC-014.
+
+### SVC-018 Lines under construction in the baseline
+Status: Implemented · Verification: test
+
+A curated project under construction (SVC-015) SHALL join today's services in the baseline (SVC-009) as an existing line at its stated headway and hours, with no capital cost (SVC-008) and run times estimated by SIM-007. It SHALL still be drawn as a project (SVC-016), but SHALL NOT offer "Add to my proposal" or open as a proposal (SHR-005), since it is already built in the model (decision 0044).
 
 ## Open questions
 

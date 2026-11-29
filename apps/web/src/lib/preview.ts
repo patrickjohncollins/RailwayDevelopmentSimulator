@@ -2,7 +2,7 @@
 import { MODES, analyzeLine, km, seg, type Line, type ModeId, type Region, type Segment, type Station } from '@rds/engine';
 
 /** UI-003: minimum distance between neighbouring stations, km. Placeholders, not cited design standards. */
-export const MIN_SPACING_KM: Record<ModeId, number> = { hsr: 15, reg: 2, tram: 0.3 };
+export const MIN_SPACING_KM: Record<ModeId, number> = { hsr: 15, reg: 2, tram: 0.3, brt: 0.3 };
 
 /** UI-001: the map tools and their keys. */
 export type Tool = 'select' | ModeId | 'station' | 'bend' | 'remove';
@@ -11,6 +11,7 @@ export const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'hsr', label: 'High speed line', key: '1' },
   { id: 'reg', label: 'Regional line', key: '2' },
   { id: 'tram', label: 'Tram line', key: '3' },
+  { id: 'brt', label: 'Bus rapid transit line', key: '4' }, // SIM-037
   { id: 'station', label: 'Add station', key: 'S' },
   { id: 'bend', label: 'Bend point', key: 'B' },
   { id: 'remove', label: 'Remove', key: 'Delete' },

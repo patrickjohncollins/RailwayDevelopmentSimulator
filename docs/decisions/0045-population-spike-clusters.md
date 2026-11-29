@@ -9,7 +9,7 @@ specs: 005
 prs: 
 ---
 
-# 0043 Population spikes as clusters on a fixed scale
+# 0045 Population spikes as clusters on a fixed scale
 
 ## Question
 

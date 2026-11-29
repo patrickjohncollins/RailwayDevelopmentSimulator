@@ -201,7 +201,7 @@ export function resolveProjects(projects, places) {
     const hwPlaceholder = p.hw == null;
     return {
       name: String(p.name).slice(0, 60), status: ['construction', 'funded', 'proposed'].includes(p.status) ? p.status : 'proposed',
-      mode: ['hsr', 'reg', 'tram'].includes(p.mode) ? p.mode : 'reg', hw: p.hw ?? 60, hours: p.hours ?? 18,
+      mode: ['hsr', 'reg', 'tram', 'brt'].includes(p.mode) ? p.mode : 'reg', hw: p.hw ?? 60, hours: p.hours ?? 18,
       ...(hwPlaceholder ? { placeholder: true } : {}), ...(p.opens ? { opens: String(p.opens) } : {}), ...(p.note ? { note: String(p.note) } : {}),
       source: String(p.source || ''), st,
     };

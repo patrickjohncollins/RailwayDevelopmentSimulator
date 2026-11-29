@@ -66,6 +66,17 @@ Used by SIM-025. Engine default (SIM-002): $6M per km.
 
 Used by SIM-026. Engine default (SIM-002): $30M per km.
 
+### Bus rapid transit
+
+| Case | Cost | Notes | Source |
+| --- | --- | --- | --- |
+| US BRT with dedicated lanes | $2M–$10M per mile | GAO review of projects funded 2005–2012 | [GAO-12-811](https://www.gao.gov/assets/600/593006.txt) |
+| East Colfax BRT, Denver | $255M, about $30M per mile (derived) | 8.5 miles, 28 stations; $19.5M a year to run | [FTA project profile](https://transit.dot.gov/sites/fta.dot.gov/files/2024-03/CO-East-Colfax-Avenue-BRT-Project-Profile-AR25.pdf) |
+| Cleveland HealthLine | $200M, about $29M per mile (derived) | 6.8 miles, includes streetscape | [NACTO](https://nacto.org/case-study/euclid-avenue-brt-cleveland-oh/) |
+| Minneapolis D Line, Seattle H Line, Utah UVX | $4.05M, $12.8M, over $19M per mile | 2022–2024 | [Oregon Metro, 2024](https://oregonmetro.gov/sites/default/files/2024/07/31/Bus-Rapid-Transit-case-study-report-20240607.pdf) |
+
+SIM-002's BRT parameters ($10M per km, $1.5M a station, $8 per bus-km) are placeholders set so that East Colfax comes out near its real cost (SIM-037, decision 0044).
+
 ## Geometry
 
 | Rule | Value | Source |

@@ -1,7 +1,7 @@
 // KB-001 to KB-004 and KB-007: knowledge base articles, their checks, and which article explains what. DOM-free so tests can import it.
 import { ARTICLE_ID, parseMarkdown, splitFrontMatter, type Block } from './markdown.ts';
 
-export type KbMode = 'hsr' | 'reg' | 'tram';
+export type KbMode = 'hsr' | 'reg' | 'tram' | 'brt';
 export interface Article {
   id: string; title: string; summary: string; modes: KbMode[]; requirements: string[]; updated: string; blocks: Block[];
 }
@@ -31,7 +31,7 @@ export function checkArticle(id: string, raw: string, known: Set<string>): strin
   for (const k of ['title', 'summary', 'modes', 'requirements', 'updated']) if (!(k in f)) out.push(`front matter has no ${k}`);
   if (f.title === '' || f.summary === '') out.push('title and summary must not be empty');
   if (f.updated !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(f.updated)) out.push(`updated "${f.updated}" is not YYYY-MM-DD`);
-  for (const m of list(f.modes)) if (!['hsr', 'reg', 'tram'].includes(m)) out.push(`unknown mode ${m}`);
+  for (const m of list(f.modes)) if (!['hsr', 'reg', 'tram', 'brt'].includes(m)) out.push(`unknown mode ${m}`);
   for (const r of list(f.requirements)) if (!known.has(r)) out.push(`requirement ${r} is not in any spec`);
   if (new TextEncoder().encode(raw).length > MAX_BYTES) out.push(`larger than ${MAX_BYTES} bytes`);
   const src = /\n## Sources\s*\n([\s\S]*)$/.exec(fm.body);

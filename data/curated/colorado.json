@@ -8,6 +8,9 @@
    "terms": "https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342", "label": "Derived from Amtrak data under Amtrak's terms of use", "publishDerived": true}
  ],
  "projects": [
+  {"name": "East Colfax Bus Rapid Transit", "status": "construction", "mode": "brt", "hw": 4, "hours": 20, "opens": "2027",
+   "note": "8.5 miles, 28 stations, 5.5 miles in centre-running bus lanes; every 4 minutes weekday daytime; first section open in 2026. Only the main stops are listed", "source": "https://transit.dot.gov/sites/fta.dot.gov/files/2024-03/CO-East-Colfax-Avenue-BRT-Project-Profile-AR25.pdf",
+   "stops": [["Denver Union Station", -105.0002, 39.753], ["Civic Center", -104.9876, 39.7401], ["Colfax and Pearl", -104.9805, 39.7401], ["Colfax and Downing", -104.9732, 39.7401], ["Colfax and York", -104.9594, 39.7401], ["Colfax and Colorado Boulevard", -104.9409, 39.7401], ["Colfax and Monaco", -104.9124, 39.7401], ["Colfax and Quebec", -104.9035, 39.7401], ["Colfax and Yosemite", -104.8853, 39.7404], ["Colfax and Havana", -104.8659, 39.7404], ["Colfax and Peoria", -104.8471, 39.7404], ["Colfax Station (R Line)", -104.8263, 39.7408]]},
   {"name": "Colorado Connector, Denver to Fort Collins", "status": "funded", "mode": "reg", "hw": 240, "hours": 12, "opens": "2029",
    "note": "Phase 1: three daily round trips on RTD's B Line and BNSF track", "source": "https://www.codot.gov/programs/transitandrail/assets/joint-service-fact-sheet_accessible.pdf",
    "stops": ["Denver", "Westminster", "Broomfield", "Louisville", "Boulder", "Longmont", "Loveland", "Fort Collins"]},

@@ -58,7 +58,7 @@ interface Props {
 const TILT_3D = 45, MAX_DRAW_PITCH = 50; // WEB-018, WEB-019: 3D starts at 45°; drawing works up to the spikes view's 50°
 const TILT_HINT = { title: 'Tilt the map down to draw', lines: [`Drawing works up to ${MAX_DRAW_PITCH}° of tilt`] };
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(1) + 'B' : '$' + Math.round(m) + 'M');
-const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram'];
+const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram', 'brt'];
 /** UI-022: the basemap follows the system theme when the map opens. */
 const prefersDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
 const compactAttribution = () => innerWidth < 900; // UI-022: placeholder breakpoint, matches UI-020
@@ -71,7 +71,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 /** UI-006: the mode whose catchment the cursor shows, or null when no station is being placed. */
 function placingMode(P: Props): ModeId | null {
   if (P.drawing >= 0) return P.proposal.lines[P.drawing]?.mode ?? null;
-  if (P.tool === 'hsr' || P.tool === 'reg' || P.tool === 'tram') return P.tool;
+  if (P.tool === 'hsr' || P.tool === 'reg' || P.tool === 'tram' || P.tool === 'brt') return P.tool;
   if (P.tool === 'station' && P.sel >= 0) return P.proposal.lines[P.sel]?.mode ?? null;
   return null;
 }
@@ -332,7 +332,7 @@ export function MapView(props: Props) {
         const pi = f.properties.pi as number, pr = P.projects[pi];
         if (pr) {
           d = { title: pr.name, lines: [`${STATUS_LABEL[pr.status]}${pr.opens ? `, expected ${pr.opens}` : ''}`, pr.st.map((s) => s.name).join(', '), ...(pr.note ? [pr.note] : []), ...(pr.placeholder ? ['Headway is a placeholder'] : [])] };
-          link = pr.source || null; adopt = pi;
+          link = pr.source || null; adopt = pr.status === 'construction' ? null : pi; // SVC-018: a line under construction is already in the baseline
         }
       } else if (f.layer.id === 'rail-construction' || f.layer.id === 'rail-proposed') {
         d = { ...d, lines: [f.layer.id === 'rail-construction' ? 'Under construction (OpenStreetMap)' : 'Proposed (OpenStreetMap)', ...d.lines.filter((x) => !x.startsWith('Type'))] };
@@ -340,7 +340,7 @@ export function MapView(props: Props) {
       const box = document.createElement('div'), h = document.createElement('strong');
       h.textContent = d.title; box.append(h);
       for (const l of d.lines) { if (!l) continue; const p = document.createElement('div'); p.textContent = l; box.append(p); }
-      if (link && /^https:\/\//.test(link)) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = adopt !== null ? 'Source' : 'Data terms'; box.append(a); }
+      if (link && /^https:\/\//.test(link)) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = f.layer.id.startsWith('project') ? 'Source' : 'Data terms'; box.append(a); }
       let popup: maplibregl.Popup | null = null;
       if (adopt !== null) {
         const b = document.createElement('button'), pi = adopt; b.textContent = 'Add to my proposal'; b.className = 'popbtn';
@@ -478,7 +478,7 @@ function setFeatures(map: maplibregl.Map, proposal: Proposal, sel: number, regio
   const features: Feature[] = [];
   proposal.lines.forEach((l0, li) => {
     const l = override && override.li === li ? override.line : l0, st = l.st;
-    const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' ? 4 : l.mode === 'hsr' ? 7 : 5.5, mode = l.mode; // UI-018
+    const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' || l.mode === 'brt' ? 4 : l.mode === 'hsr' ? 7 : 5.5, mode = l.mode; // UI-018
     const dim = sel >= 0 && sel !== li;
     if (st.length > 1 && region.elevation) { // WEB-020: draw each segment as its surface, tunnel and viaduct runs
       for (const r of lineSlices(st, analyzeLine(l, region).segs)) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords }, properties: { li, color, width, dim, mode, run: r.kind } });

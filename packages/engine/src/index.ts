@@ -3,7 +3,9 @@
 
 // ---------- Types ----------
 
-export type ModeId = 'hsr' | 'reg' | 'tram';
+export type ModeId = 'hsr' | 'reg' | 'tram' | 'brt';
+/** SIM-037: urban modes, tram and bus rapid transit, share the local-service rules. */
+export const isUrban = (m: ModeId): boolean => m === 'tram' || m === 'brt';
 export type LngLat = [number, number];
 
 /** A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012), optional seasonal profile id (CAL-003). */
@@ -77,6 +79,8 @@ export function seasonalFactors(p: Place | undefined, region: Region): number[] 
 export interface Mode {
   n: string; vmax: number; grade: number; newC: number; upgC: number; st: number; train: number;
   tkm: number; stop: number; dwell: number; curv: number; col: string; hw: number;
+  /** SIM-037: share of SIM-013 local riders; 1 for tram. */
+  local?: number;
 }
 
 // ---------- SIM-002 Mode parameters ----------
@@ -85,6 +89,8 @@ export const MODES: Record<ModeId, Mode> = {
   hsr: { n: 'High speed', vmax: 300, grade: 0.035, newC: 60, upgC: 30, st: 150, train: 40, tkm: 45, stop: 4, dwell: 2, curv: 1.05, col: '#d0103a', hw: 30 },
   reg: { n: 'Regional', vmax: 130, grade: 0.03, newC: 20, upgC: 6, st: 25, train: 12, tkm: 25, stop: 2.5, dwell: 1, curv: 1.12, col: '#1f5fbf', hw: 60 },
   tram: { n: 'Tram', vmax: 50, grade: 0.07, newC: 30, upgC: 30, st: 3, train: 4.5, tkm: 12, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#178a5c', hw: 10 },
+  // SIM-037: bus rapid transit, placeholders from GAO-12-811, the East Colfax BRT FTA profile and US BRT case studies (decision 0044)
+  brt: { n: 'Bus rapid transit', vmax: 50, grade: 0.1, newC: 10, upgC: 10, st: 1.5, train: 1.2, tkm: 8, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#c25e00', hw: 8, local: 0.8 },
 };
 
 // ---------- SIM-019 Terrain from mountain ranges ----------
@@ -455,7 +461,7 @@ export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?
     }
   }
   ex /= N + 1; urb /= N + 1;
-  if (mode === 'tram') ex = 0;
+  if (isUrban(mode)) ex = 0; // SIM-003, SIM-037
   const ea = elev(a, region, cache), eb = elev(b, region, cache), len = d * M.curv;
   const base = len * ((1 - ex) * M.newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
   const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vmax;
@@ -654,7 +660,7 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
       if (!used) {
         used = pathLines(prev, b);
         if (!used.length) break; // SIM-036
-        if (d < 15 && used.every((i) => lines[i].mode === 'tram')) break;
+        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) break; // SIM-037
         hsr = used.some((i) => lines[i].mode === 'hsr');
       }
       const R = w[k] * 2 * T;
@@ -699,7 +705,7 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
         if (T < 1) continue;
         const used = pathLines(prev, b);
         if (!used.length) continue; // SIM-036: a trip made only by getting to another station rides no line
-        if (d < 15 && used.every((i) => lines[i].mode === 'tram')) continue;
+        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) continue; // SIM-037
         const hsr = used.some((i) => lines[i].mode === 'hsr');
         for (const i of used) lineRiders[i] += 2 * T;
         total += 2 * T;
@@ -714,11 +720,11 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
   }
   // SIM-013 tram local riders (the same on every day type). SIM-034: tram stops share their people with each other.
   const tramStops = new Map<string, Station>();
-  if (shared) lines.forEach((L) => { if (L.mode === 'tram' && L.st.length > 1) L.st.forEach((s, i) => { if (!passes(L, i)) tramStops.set(skey(s), s); }); });
+  if (shared) lines.forEach((L) => { if (isUrban(L.mode) && L.st.length > 1) L.st.forEach((s, i) => { if (!passes(L, i)) tramStops.set(skey(s), s); }); });
   const CT = shared ? catchments(tramStops, region) : null;
   lines.forEach((L, li) => {
-    if (L.mode !== 'tram' || L.st.length < 2) return;
-    const f = Math.sqrt(10 / L.hw) * Math.min(1, L.hours / 18);
+    if (!isUrban(L.mode) || L.st.length < 2) return; // SIM-037: BRT lines add local riders too
+    const f = Math.sqrt(10 / L.hw) * Math.min(1, L.hours / 18) * (MODES[L.mode].local ?? 1);
     let r = 0;
     L.st.forEach((s, i) => { if (passes(L, i)) return; r += 900 * Math.pow(Math.min(4, (CT ? CT.get(skey(s))!.pop : urbanPop(s, region)) / 100000), 0.7) * f; });
     lineRiders[li] += r; total += r; rev += r * 2.5; carKm += r * 4 * 0.4;

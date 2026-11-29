@@ -173,3 +173,13 @@ test('SHR-005 a funded or proposed project opens as its own proposal; one under 
   const back = E.sanitizeProposal(JSON.parse(JSON.stringify(p)));
   assert.deepEqual(back.lines[0].st.map((s) => s.name), st.map((s) => s.name), 'it survives import like any proposal');
 });
+
+test('SVC-018 a project under construction joins the baseline at no capital cost; funded and proposed ones do not', async () => {
+  const { baselineLines } = await import('../apps/web/src/lib/services.ts');
+  const pr = (status) => ({ name: status, status, mode: 'brt', hw: 4, hours: 20, source: '', st });
+  const f = { region: 'f', built: '', feeds: [], lines: [], projects: [pr('construction'), pr('funded'), pr('proposed')] };
+  const b = baselineLines(f);
+  assert.deepEqual(b.map((l) => l.name), ['construction']);
+  assert.deepEqual(b[0].base, { hw: 4, hours: 20 });
+  assert.equal(E.analyzeLine(b[0], region).capex, 0, 'already built in the model');
+});
