@@ -108,8 +108,21 @@ test('SIM-035 a station copied from another line without its id joins that stati
   // About 30 m east is too far to join
   const far = { ...copied, st: [{ ...copied.st[0], lon: TOWN.den.lon + 0.00035 }, T('cos')] };
   const f = E.network([existing, far]);
-  assert.ok(!f.pairs.some((p) => [p.a.id, p.b.id].sort().join() === 'bou,cos'));
   assert.equal(f.joins.size, 0);
+  assert.ok(f.catch.has(E.skey(far.st[0])), 'it stays a station of its own');
+});
+
+test('SIM-036 riders can board at a nearby station that is not on their line, so adding a station never loses riders', () => {
+  // A tram beside Boulder's regional station shares Boulder's people; without access links those people could not reach Denver
+  const reg = line('reg', ['bou', 'den'], 30);
+  const near = (dLon, name) => ({ name, lon: TOWN.bou.lon + dLon, lat: TOWN.bou.lat + 0.004 });
+  const tram = { name: 'Tram', mode: 'tram', hw: 10, hours: 18, st: [near(-0.01, 'West'), near(0.01, 'East')] };
+  const alone = E.network([reg]), both = E.network([reg, tram]);
+  assert.ok(both.total >= alone.total, `${both.total} >= ${alone.total}`);
+  assert.ok(both.pairs.some((p) => p.a.name === 'West' || p.b.name === 'West'), 'riders drawn to a tram stop still travel to Denver');
+  // With catchments 'each' (the original prototype) there are no access links
+  const each = E.network([reg, tram], { catchments: 'each' });
+  assert.ok(!each.pairs.some((p) => p.a.name === 'West' || p.b.name === 'West'));
 });
 
 test('SIM-010 ski traffic slows car trips into the mountains but not on the plains', () => {

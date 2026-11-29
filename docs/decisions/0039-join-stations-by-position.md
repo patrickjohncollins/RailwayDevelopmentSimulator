@@ -24,7 +24,7 @@ A proposal stores copied coordinates only (0035), and import keeps only town ids
 
 ## Consequences
 
-SIM-035 makes interchanges with today's services survive import, share links and, later, repositories, with nothing stored. The scorecard lists what it joined, so station cards find a joined station's trips and catchment. The Colorado drafts (0038) now score the same after import as when drawn: 1,300, 5,600 and 59,700 new riders a day. Before, the mountains draft lost 3,900 riders a day once imported. 25 m is a placeholder, matching SHR-025's merge distance.
+SIM-035 makes interchanges with today's services survive import, share links and, later, repositories, with nothing stored. The scorecard lists what it joined, so station cards find a joined station's trips and catchment. The Colorado drafts (0038) now score the same after import as when drawn. Before, the mountains draft lost 3,900 riders a day once imported. 25 m is a placeholder, matching SHR-025's merge distance.
 
 ## Notes
 

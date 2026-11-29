@@ -4,7 +4,7 @@ date: 2026-11-29
 status: Proposed
 phase: future
 source: chat
-requirements: SHR-001, SHR-003, SHR-025, SIM-022, SIM-034, SIM-035
+requirements: SHR-001, SHR-003, SHR-025, SIM-022, SIM-034, SIM-035, SIM-036
 specs: 001, 003
 prs: 
 size: medium
@@ -26,7 +26,7 @@ How could a proposal connect the communities of Summit County, then the surround
 
 ## Consequences
 
-The drafts and their figures are in [docs/proposals/colorado](../proposals/colorado/README.md). In the model the Front Range high speed line and the Colfax tram carry most riders; mountain lines and the Summit trams only make sense as parts of the network, and every option grades F on today's placeholder costs. Drafting them found a units bug in SIM-022, fixed in the same pull request, and showed that an imported proposal lost its interchanges with today's services, which made a network score worse than no proposal at all. Decision 0039 fixes that by joining stations by position (SIM-035).
+The drafts and their figures are in [docs/proposals/colorado](../proposals/colorado/README.md). In the model the Front Range high speed line and the Colfax tram carry most riders and grade C and A on their own; the mountain lines and the Summit trams grade F, and only make sense as parts of the network. The statewide draft grades D. Drafting them found a units bug in SIM-022, fixed in the same pull request, and showed that an imported proposal lost its interchanges with today's services, which made a network score worse than no proposal at all. Decision 0039 fixes that by joining stations by position (SIM-035), and 0040 stops a nearby station from stranding riders (SIM-036).
 
 ## Notes
 

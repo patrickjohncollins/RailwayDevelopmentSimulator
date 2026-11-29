@@ -345,6 +345,17 @@ Acceptance:
 - A station 30 m away is not joined.
 - Scoring does not change the proposal's stations.
 
+### SIM-036 Boarding at a nearby station
+Status: Implemented · Verification: test
+
+Decision: [docs/decisions/0040-board-at-a-nearby-station.md](../../docs/decisions/0040-board-at-a-nearby-station.md). The 2 km reach is a placeholder (SIM-017): the shortest round distance at which adding a city tram beside a Front Range station no longer lowers the network's riders.
+
+SIM-034 gives each station a share of the people near it by access time alone, whatever the station's lines reach. Without more, a new station that takes some of a town's people but does not go where they want to go would lose their trips, so adding a station could lower the network's riders. With shared catchments, the routing graph of SIM-009 SHALL therefore let a rider counted at one station start from, or finish at, any other station within 2 straight km, at that station's SIM-034 access time from the first (d × 1.3 / 30 km/h), with no transfer penalty. A trip that rides no line at all SHALL NOT count. With catchments set to `each`, there SHALL be no such links, so the original prototype's results are unchanged.
+
+Acceptance:
+- A tram whose stops sit beside a regional station, but do not share it, does not lower the network's riders, and riders drawn to its stops travel on the regional line.
+- With catchments `each`, the tram's stops make no regional trips.
+
 ## Known limitations
 
 - The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). SIM-022 replaces it with elevation sampled along the path wherever a region has an elevation grid (DATA-006).

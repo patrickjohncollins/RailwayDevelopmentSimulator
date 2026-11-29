@@ -20,7 +20,7 @@ Adding stations multiplied ridership (Denver to Boulder went from 445 riders a d
 - **Chosen:** Split each place between nearby stations by access time (SIM-034)
 - **Rejected:** Give each place to its nearest station only (one metre decides who gets a whole city, and a city mapped as one point can't feed two stations)
 - **Rejected:** Look up the town an OSM station serves and keep per-station populations (fixes snapping, but extra stops still count the same people again)
-- **Deferred:** Split by full journey time to each destination, not only access time (needs a station choice per trip; heavier to run while drawing)
+- **Deferred:** Split by full journey time to each destination, not only access time (needs a station choice per trip; heavier to run while drawing). Decision 0040 covers the worst case with access links between nearby stations
 - **Deferred:** Bound the grade and flag a negative cost per trip (separate change)
 
 ## Consequences
