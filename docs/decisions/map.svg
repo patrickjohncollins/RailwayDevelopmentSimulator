@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2520" height="310" viewBox="0 0 2520 310" role="img" aria-label="Decision map: 39 decisions on one line, then 8 proposed branches">
+<svg xmlns="http://www.w3.org/2000/svg" width="2520" height="310" viewBox="0 0 2520 310" role="img" aria-label="Decision map: 39 decisions on one line, then 9 proposed branches">
 <style>
 :root{--ink:#16202a;--muted:#5a6876;--rule:#c9d1da;--chosen:#c8501a;--rejected:#9aa5b1;--deferred:#2f62c9;--open:#a3650a;--open-bg:#fbf1df;--node:#ffffff}
 @media (prefers-color-scheme: dark){:root{--ink:#e4eaf0;--muted:#94a3b2;--rule:#3a4652;--chosen:#ff8a4f;--rejected:#6f7c89;--deferred:#7ea6ff;--open:#f0b357;--open-bg:#2a2114;--node:#151d25}}
@@ -223,4 +223,7 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <path d="M2020 150 C 2100 150, 2110 235, 2190 235" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
 <g><title>0038 Connecting Colorado at three scales</title><circle cx="2190" cy="235" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
 <text class="f" x="2206" y="239"><tspan class="n m">38</tspan>  Connecting Colorado at three scales</text></g>
+<path d="M2020 150 C 2100 150, 2110 264, 2190 264" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0048 Improve the Colorado statewide draft</title><circle cx="2190" cy="264" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="2206" y="268"><tspan class="n m">48</tspan>  Improve the Colorado statewide draft</text></g>
 </svg>

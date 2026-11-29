@@ -6,11 +6,11 @@ Three draft proposals that connect Colorado's communities by rail, each building
 | --- | --- | --- | --- | --- | --- | --- |
 | Summit County | [summit-county.json](summit-county.json) | 2 trams | 1,300 | $4.4B | $403 | F |
 | Summit and its neighbours | [central-mountains.json](central-mountains.json) | 2 trams, I-70 Mountain Rail | 7,100 | $17.3B | $289 | F |
-| Colorado | [colorado-statewide.json](colorado-statewide.json) | 9 lines | 99,600 | $39.5B | $43 | D |
+| Colorado | [colorado-statewide.json](colorado-statewide.json) | 8 lines | 103,100 | $30.3B | $29 | C |
 
 Open them in the simulator from [links.md](links.md). Files use the current proposal format (SHR-001) with one station per text line. Like every proposal, they store copied coordinates only (decision 0035) and are CC BY-SA 4.0 (decision 0036).
 
-**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, as the baseline (SVC-018, decision 0044) (the BRT reaches the app with the next data build after this commit): "new riders" is the whole network's riders with the proposal minus without it.
+**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, as the baseline (SVC-018, decision 0044): "new riders" is the whole network's riders with the proposal minus without it.
 
 ## Summit County
 
@@ -19,7 +19,7 @@ Summit County's towns sit in one Y-shaped valley around Dillon Reservoir, at 2,7
 - **Blue River tram:** Breckenridge, Farmers Korner, Frisco, Dillon, Silverthorne (25 km, 34 min, every 15 min).
 - **Tenmile and Snake River tram:** Copper Mountain, Frisco, Dillon, Keystone (30 km, 38 min, every 15 min).
 
-Tram suits the steep grades (7% allowed) and short distances. On its own the county is too small for the model: 1,300 riders a day at about $80M per km. The trams earn their place as the local half of the I-70 line, where they gain riders.
+Tram suits the steep grades (7% allowed) and short distances. On its own the county is too small for the model: 1,300 riders a day at about $80M per km. The trams earn their place as the local half of the I-70 line, where they gain riders. Bus rapid transit on the same streets would cost $1.4B instead of $4.4B and carry 200 fewer riders a day ($182 a trip, still F). The statewide draft now uses it.
 
 ## Summit and its neighbours
 
@@ -37,28 +37,51 @@ Tested and left out at this scale: a Moffat Tunnel regional train to Winter Park
 
 ## Colorado
 
-Following the brief (high speed between cities, regional rail between towns, trams in cities), the statewide proposal keeps the mountain lines and adds:
+Following the brief (high speed between cities, regional rail between towns, trams in cities), the statewide proposal keeps the mountain lines, with the changes listed below, and adds:
 
 | Line | Mode | Route | km | Time | Build cost | Riders per day |
 | --- | --- | --- | --- | --- | --- | --- |
-| Front Range high speed | High speed, every 30 min | Fort Collins, Loveland, Longmont, Boulder, Denver Union Station, Castle Rock, Colorado Springs, Pueblo | 291 | 1 h 41 | $15.4B | 79,600 |
-| Greeley regional | Regional, hourly | Greeley, Brighton, Denver Union Station, on the UP Greeley Subdivision | 90 | 48 min | $0.9B | 7,600 |
-| Roaring Fork and Western Slope | Regional, hourly | Aspen, Basalt, Carbondale, Glenwood Springs, New Castle, Rifle, Parachute, Grand Junction | 236 | 2 h 20 | $3.0B | 660 |
-| Colfax Avenue tram | Tram, every 8 min | Lakewood (Wadsworth) to Anschutz Medical Campus along Colfax | 25 | 36 min | $1.3B | 15,400, but none new (see below) |
+| Front Range high speed | High speed, every 30 min | Fort Collins, Loveland, Longmont, Boulder, Denver Union Station, Castle Rock, Colorado Springs, Pueblo | 291 | 1 h 41 | $15.4B | 79,800 |
+| Greeley regional | Regional, every 30 min | Greeley, Brighton, Denver Union Station, on the UP Greeley Subdivision | 90 | 48 min | $1.0B | 11,700 |
 | Colorado Springs tram | Tram, every 10 min | Manitou Springs, Old Colorado City, downtown, Citadel | 16 | 24 min | $1.0B | 7,700 |
 | College Avenue tram | Tram, every 10 min | Old Town Fort Collins to Harmony Road | 8 | 15 min | $0.3B | 2,100 |
 | Boulder tram | Tram, every 10 min | Pearl Street, the university, Boulder Junction | 5 | 9 min | $0.2B | 1,500 |
-| I-70 Mountain Rail and the Summit trams | as above | | | | $17.3B | 9,400 |
+| I-70 Mountain Rail | Regional, hourly | Denver Union Station to Eagle County Airport, as above but without Gypsum and Glenwood Springs | 269 | 3 h 17 | $11.4B | 7,300 |
+| Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Dillon, Silverthorne | 25 | 34 min | $0.6B | 1,200 |
+| Snake River BRT | Bus rapid transit, every 15 min | Frisco, Dillon, Keystone | 17 | 22 min | $0.4B | 400 |
 
-With the cities connected, the mountain lines pick up riders too (I-70 rises to 7,700 a day), and cost per trip falls from $289 to $43 with fares covering 80% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are F at $259 to $890 a trip, which is what keeps the network at D.
+The network draws 103,100 new riders a day for $30.3B and grades C ($29 a trip, just under the $30 line), with fares covering 98% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are still F on their own ($118 to $241 a trip) and pull the network down.
 
-**The Colfax tram adds nothing over the BRT.** RTD is building East Colfax Bus Rapid Transit on the same street, every 4 minutes, and it is in the baseline. The tram still carries 15,400 riders a day, but almost all of them would have taken the buses: on its own it changes the network's riders by about −1,200 a day. The small loss is a model artefact: shared catchments (SIM-034) split people between nearby stops by walking time alone, so the every-8-minutes tram takes people from the every-4-minutes BRT. Before the BRT was in the baseline the tram scored an A ($4 a trip) on 28,000 new riders. A tram on Colfax is worth testing only as a replacement for the BRT, which the model cannot yet express (SHR-015).
+### Changes after review
+
+The first version of this draft drew 99,600 riders for $39.5B and graded D ($43 a trip). Each option below was scored by changing one thing in the full network; the kept ones were then combined.
+
+| Change | Riders per day | Cost per trip | Kept? |
+| --- | --- | --- | --- |
+| Greeley every 30 minutes instead of hourly | +4,200 | −$1.3 | Yes |
+| Drop the Roaring Fork and Western Slope line (660 riders for $3.0B) | −700 | −$4.9 | Yes |
+| Drop the Colfax tram, which East Colfax BRT already covers | +500 | −$2.4 | Yes |
+| Summit trams as bus rapid transit, on the same streets | −200 | −$3.2 | Yes |
+| End I-70 rail at Eagle County Airport, without Gypsum and Glenwood Canyon | −400 | −$1.7 | Yes |
+| Start the Snake River line at Frisco, since I-70 rail already serves Copper Mountain | about 0 | −$0.5 | Yes |
+| I-70 every 30 minutes | +4,700 | +$0.8 in the final network | No, it tips the network back to D. Worth adding if the costs come down |
+| Front Range every 20 minutes | +8,700 | +$1.1 in the combination | No, for the same reason. It's the best way to add riders |
+| Roaring Fork only, Aspen to Glenwood Springs | −400 | −$2.7 | No, dropping the whole line saves more |
+| End I-70 rail at Avon or at Frisco | −1,300 or −2,200 | −$2.2 or −$6.0 | No, it leaves Eagle County unserved |
+| Drop the Snake River line entirely | −400 | −$0.5 | No, it is Keystone's only link |
+| Colorado Springs tram or College Avenue tram as BRT | −800 or −400 | under $0.5 better | No |
+| Drop the College Avenue or Boulder tram | −1,400 or −600 | no change | No, although MAX overstates College Avenue (see below) |
+| Drop the Greeley line | −7,600 | +$2.6 | No |
+
+Glenwood Springs, Aspen and Grand Junction are now unserved. The model gave them almost no riders, and RFTA's buses and the California Zephyr already serve them. The C grade sits only $0.9 under the line, so a small change to the placeholder costs could move it back to D.
+
+**Why the Colfax tram went.** RTD is building East Colfax Bus Rapid Transit on the same street, every 4 minutes, and it is in the baseline. The tram carried 15,400 riders a day, but almost all of them would have taken the buses: on its own it changed the network's riders by about −1,200 a day. The small loss is a model artefact: shared catchments (SIM-034) split people between nearby stops by walking time alone, so the every-8-minutes tram took people from the every-4-minutes BRT. A tram on Colfax is worth testing only as a replacement for the BRT, which the model cannot yet express (SHR-015).
 
 Tested and left out, because the model gives them very few riders for their cost: the Moffat line extended to Steamboat Springs and Craig (174 a day, $8.3B), Pueblo to Avon through the Arkansas Valley and over Tennessee Pass (350 a day, $5.5B), and Pueblo to Trinidad (170 a day, $2.4B). These run on existing or dormant track, so they are better tested as extra trips on existing services (SHR-015) once proposals can change those.
 
 ## Why these places, routes and frequencies
 
-The places, tram streets and frequencies in the statewide draft are Claude's judgement. Nobody's plan was copied, and Patrick has not chosen any of them. This section gives the reasoning, what was tested, and how sure each call is. Populations are 2020 Census figures from the data release. The model figures are placeholders, as above, and come from varying one line at a time in the full network.
+The places, tram streets and frequencies in the statewide draft are Claude's judgement. Nobody's plan was copied, and Patrick has not chosen any of them. This section gives the reasoning behind the first version, what was tested, and how sure each call is. The changes made after review are listed under "Changes after review" above; notes below mark the calls they reversed. Populations are 2020 Census figures from the data release. The model figures are placeholders, as above, and come from varying one line at a time in the full network.
 
 ### Which places to connect
 
@@ -69,14 +92,14 @@ The places, tram streets and frequencies in the statewide draft are Claude's jud
 | No high speed stops in Denver's suburbs | Aurora (386,000), Thornton, Arvada and Westminster are large, but they are 10 to 20 km from Union Station and RTD's light rail and commuter rail already serve them. Stopping a high speed train every 15 km would lose most of its speed. | Medium |
 | Greeley by regional rail on the Union Pacific line | Greeley (109,000) is the largest city off the spine. Union Pacific's Greeley Subdivision already runs there by Brighton, so in the model an upgrade costs about $0.9B, against several billion for a new high speed branch. | Medium |
 | The I-70 mountain line | The ski towns are small (Breckenridge 5,100, Vail 4,800), but they draw visitors and workers from Denver, and I-70 is the state's best-known congestion problem. CDOT's I-70 Mountain Corridor decision of 2011 keeps room for a future transit system, and CDOT's 2014 study looked at a guideway along it. In the model the line only pays for itself as part of the network (F alone). | Low to medium |
-| Roaring Fork and Western Slope | Grand Junction (66,000) is the largest place west of the Divide, and RFTA owns the old railway corridor from Glenwood Springs up the Roaring Fork Valley. But the line draws only 660 riders a day. RFTA's VelociRFTA bus rapid transit on Highway 82 and Bustang's I-70 coaches already serve these trips, and they are not in the model's baseline. | Low. It was included for coverage, not on the numbers |
+| Roaring Fork and Western Slope | Grand Junction (66,000) is the largest place west of the Divide, and RFTA owns the old railway corridor from Glenwood Springs up the Roaring Fork Valley. But the line draws only 660 riders a day. RFTA's VelociRFTA bus rapid transit on Highway 82 and Bustang's I-70 coaches already serve these trips, and they are not in the model's baseline. | Low. It was included for coverage, not on the numbers. **Dropped after review** |
 | Lines left out | Steamboat and Craig, the Arkansas Valley over Tennessee Pass, and Pueblo to Trinidad were each scored and drew 170 to 350 riders a day for $2.4B to $8.3B (see above). Places such as Durango, Montrose and Sterling (14,000 to 20,000 each) were not tried: they are far from the network and small. | High for the left-out lines on these figures |
 
 ### The tram routes
 
 The trams have two jobs: carry people along a city's busiest street, and bring them to the Front Range station. The streets were chosen from general knowledge of each city's main streets and destinations. **No ridership counts were checked, and no alternative streets were scored.**
 
-- **Colfax Avenue:** Colfax is historically Denver's busiest bus corridor and was once a streetcar line, so it was the obvious first tram. RTD has since started building East Colfax BRT on the same street, so the tram now adds nothing in the model (see above). Today, a Colfax tram only makes sense as a later upgrade of the BRT.
+- **Colfax Avenue:** Colfax is historically Denver's busiest bus corridor and was once a streetcar line, so it was the obvious first tram. RTD has since started building East Colfax BRT on the same street, so the tram now adds nothing in the model (see above). Today, a Colfax tram only makes sense as a later upgrade of the BRT. **Dropped after review.**
 - **College Avenue, Fort Collins:** College Avenue is the city's main north to south street, from Old Town past Colorado State University to the shops at Harmony Road. **Transfort's MAX bus rapid transit has run on the parallel Mason corridor, a few blocks away, since 2014.** MAX is not in the baseline, so the model overstates this tram the same way it overstated Colfax before the BRT was added. Treat its 2,100 riders a day as an upper bound.
 - **Colorado Springs:** Colorado Avenue and Platte Avenue run east to west from Manitou Springs (where the Pikes Peak Cog Railway starts) through Old Colorado City and downtown to the Citadel mall. That links the tourist west end to downtown and the east side. A north to south route along Nevada Avenue or Academy Boulevard would cover more of the city's growth and is the main untested alternative.
 - **Boulder:** The tram links Pearl Street and the university with Boulder Junction, where RTD's Northwest Rail station would be. The Front Range station sits at Boulder's census centre point near the university, within 2 km of every tram stop, so riders reach it under SIM-036. Putting the high speed station at Boulder Junction instead is an untested alternative. The Flatiron Flyer buses on US 36 are not in the baseline either.
@@ -88,13 +111,13 @@ Confidence: low for the street choices, and low for College Avenue in particular
 | Line | Chosen | Model test (whole network's new riders, cost per trip) | Reasoning and confidence |
 | --- | --- | --- | --- |
 | Front Range high speed | Every 30 min | 15 min: 112,900, $45. **30 min: 99,600, $43.** 60 min: 75,900, $54. Alone: $22, **$15** and $18 | A half-hourly clock face is usual for intercity lines in Europe of this size. In the model it is also the cheapest per trip, both alone and in the network: every 15 minutes adds 13,000 riders but costs more per trip. High confidence that 30 min is about right *in the model*. |
-| Greeley regional | Hourly | **30 min: 103,900, $41.** Hourly: 99,600, $43. 2 hours: 94,700, $45 | Hourly is the usual minimum for a usable regional service. **The model prefers every 30 minutes,** which is cheaper per trip as well as busier, so the draft should probably change to that. |
+| Greeley regional | Hourly | **30 min: 103,900, $41.** Hourly: 99,600, $43. 2 hours: 94,700, $45 | Hourly is the usual minimum for a usable regional service. **The model prefers every 30 minutes,** which is cheaper per trip as well as busier, so the draft should probably change to that. **Changed to every 30 minutes after review.** |
 | I-70 Mountain Rail | Hourly | 30 min: 104,600, $43.1. Hourly: 99,600, $42.7. 2 hours: 94,300, $44.0 | The network figures are flat. Alone, every 30 minutes is better ($184 against $259 a trip). Hourly was a guess at what a long single track mountain line could run. Ski traffic peaks at weekends, so a weekend 30 minute service may suit it best. Medium confidence. |
 | Roaring Fork and Western Slope | Hourly | Under 1,000 riders a day at any frequency | Frequency does not rescue this line. |
 | City trams | Every 8 to 10 min | Every 5 or 15 minutes changes the network by about +1,900 to −1,000 riders and the cost per trip by under $1 | European trams on main streets usually run every 5 to 10 minutes. The model is nearly indifferent across that range, so this is a guess that does little harm either way. Colfax was set to 8 minutes as the busiest street. |
-| Summit trams | Every 15 min | 7.5 min: 1,200 riders alone. 15 min: 900. 30 min: 700 | Every 15 minutes on each tram gives every 7 to 8 minutes on the shared Frisco to Dillon stretch. Resort bus systems such as Summit Stage run less often, so this is generous. |
+| Summit trams (now BRT) | Every 15 min | 7.5 min: 1,200 riders alone. 15 min: 900. 30 min: 700 | Every 15 minutes on each tram gives every 7 to 8 minutes on the shared Frisco to Dillon stretch. Resort bus systems such as Summit Stage run less often, so this is generous. |
 
-In short: the Front Range spine, the line left out and the 30 minute high speed service rest on the population figures and the model. The tram streets, the Western Slope line and the hourly I-70 and Greeley services are guesses, and two of them have evidence against them: College Avenue duplicates MAX, and Greeley does better every 30 minutes.
+In short: the Front Range spine, the line left out and the 30 minute high speed service rest on the population figures and the model. The tram streets, the Western Slope line and the hourly I-70 and Greeley services are guesses, and two of them had evidence against them: College Avenue duplicates MAX, and Greeley does better every 30 minutes. The review changed Greeley and dropped the Western Slope line; College Avenue stays, with its figure treated as an upper bound.
 
 ## What the model is missing
 
@@ -107,4 +130,4 @@ Four things surfaced while drafting these; three are now fixed:
 
 ## How these were made
 
-Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel, Glenwood Canyon and the Summit tram routes were drawn by hand. Decision 0038 records the choices and what is still open.
+Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel, Glenwood Canyon and the Summit tram routes were drawn by hand. Decision 0038 records the choices and what is still open, and decision 0048 records the review of the statewide draft.
