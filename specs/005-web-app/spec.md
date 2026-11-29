@@ -227,6 +227,6 @@ Status: Implemented · Verification: test
 After a data build uploads a release to R2 (WEB-023), it SHALL delete every other release prefix of the same region except the one served (`apps/web/data-release.json` on the default branch) and the newest one before it, so storage stays within R2's free tier as regions grow. It SHALL never delete the served prefix or the one just uploaded, and SHALL list what it deleted in the build summary. Decision 0053.
 
 ### WEB-028 Elevation grid in the browser
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-The elevation grid the app loads for grades and tunnels (DATA-006, SIM-022) SHALL stay under 12 MB for any region: either by a coarser spacing for large regions (such as 1/200 of a degree, a placeholder) or by loading it in tiles for the area being drawn. The choice is made in the pull request for step 2 of decision 0053, and tiling SHOULD follow the global data architecture (decision 0032).
+The elevation grid the app loads for grades and tunnels (DATA-006, SIM-022) SHALL stay under 12 MB for any region. The data build SHALL use the finest of 400, 300, 200, 150 and 100 points per degree whose grid over the region's bounding box has at most 8 million points (placeholders: about one byte per point compressed, from Colorado's 4.5 million points in 4.6 MB), and SHALL warn if the file still reaches 12 MB. Colorado keeps 400 per degree. Colorado with all seven neighbours (about 20.6° by 13.7°) gets 150 per degree, about 740 m north to south, which makes grades and tunnel lengths coarser. The engine reads any spacing from the file's header. Loading the grid in tiles is deferred to the global data architecture (decision 0032). Decision 0053.

@@ -43,7 +43,7 @@ OSM-derived data SHALL be stored and published separately from user proposals, u
 Status: Implemented · Verification: test
 
 The data build SHALL produce an elevation grid for each region, `elevation-<region>.dem`, that the engine samples for grades and tunnels (SIM-022):
-- the grid SHALL cover the region's bounding box with points every 1/400 of a degree in longitude and latitude (about 280 m north to south; a placeholder spacing chosen to keep Colorado's file to a few MB);
+- the grid SHALL cover the region's bounding box with points every 1/400 of a degree in longitude and latitude (about 280 m north to south; a placeholder spacing chosen to keep Colorado's file to a few MB), or a coarser spacing for a large region (WEB-028);
 - each point SHALL hold the ground elevation in whole metres, sampled from the AWS Terrain Tiles terrarium tiles at zoom 12 (USGS 3DEP data in the United States, SRTM and other national sources elsewhere);
 - the file SHALL be a 64-byte header (the ASCII magic `RDSDEM1`, a zero byte, then west, south, east and north as little-endian 64-bit floats, then the column and row counts as little-endian 32-bit unsigned integers, then zero padding) followed by the zlib-compressed points as little-endian 16-bit signed integers, rows from north to south, each row stored as its first value followed by the differences between neighbours;
 - the engine SHALL read the decompressed points through `parseElevationGrid`, and the app SHALL decompress them in the browser. A region without the file SHALL keep the terrain index of SIM-019.
