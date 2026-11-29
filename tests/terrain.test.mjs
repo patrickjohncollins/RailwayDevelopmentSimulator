@@ -82,6 +82,18 @@ test('SIM-022 no track grade exceeds the mode maximum when the ends allow it', (
   }
 });
 
+test('SIM-022 grades are in metres per metre: a gentle hill within the maximum grade needs no tunnel or viaduct', () => {
+  // A hill 200 m high and about 14 km wide between two towns, steepest about 2.5%: every mode can follow it.
+  const r = region(grid((x) => 2000 + 200 * Math.exp(-(((x - 0.5) / 0.08) ** 2))));
+  for (const mode of ['hsr', 'reg', 'tram']) {
+    const s = E.seg(st(r, 'a'), st(r, 'b'), mode, r);
+    assert.equal(s.tunnel, 0, `${mode} tunnel ${s.tunnel} km`);
+    assert.equal(s.viaduct, 0, `${mode} viaduct ${s.viaduct} km`);
+    assert.ok(s.climb > 350, `${mode} climb ${s.climb} m`); // up about 200 m and down again
+    assert.ok(s.grade > 0.01 && s.grade <= E.MODES[mode].grade + 1e-9, `${mode} grade ${s.grade}`);
+  }
+});
+
 test('SIM-022 ends too far apart in height give a straight track at more than the maximum grade', () => {
   const r = region(grid((x) => (x < 0.5 ? 0 : 3000)));
   const s = E.seg({ name: 'a', lon: 0.45, lat: 0.5 }, { name: 'b', lon: 0.55, lat: 0.5 }, 'reg', r);
@@ -89,7 +101,7 @@ test('SIM-022 ends too far apart in height give a straight track at more than th
 });
 
 test('SIM-022 bend points are sampled along the path', () => {
-  const r = region(grid((x, y) => ridge(x) - (y < 0.3 ? 1400 : 0))); // the ridge ends south of lat 0.3
+  const r = region(grid((x, y) => (y < 0.3 ? 2000 : ridge(x)))); // the ridge ends south of lat 0.3, leaving flat ground at the towns' height
   const direct = E.seg(st(r, 'a'), st(r, 'b'), 'reg', r);
   const around = E.seg({ ...st(r, 'a'), via: [[0.4, 0.2], [0.6, 0.2]] }, st(r, 'b'), 'reg', r);
   assert.ok(around.tunnel < direct.tunnel, `${around.tunnel} < ${direct.tunnel}`);

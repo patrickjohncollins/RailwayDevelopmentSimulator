@@ -83,6 +83,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | 0030 | [Discussion, forks and compare](0030-discussion-forks-and-compare.md) | large | – |
 | 0031 | [A second, contrasting region](0031-a-second-contrasting-region.md) | medium | Switzerland or the Netherlands |
 | 0032 | [Global data architecture](0032-global-data-architecture.md) | large, design first | – |
+| 0037 | [Connecting Colorado at three scales](0037-connecting-colorado-at-three-scales.md) | medium | Adopt the three drafts in docs/proposals/colorado as reference proposals: Summit trams, then I-70 Mountain Rail, then a statewide network with Front Range high speed and city trams; I-70 as hourly regional rail with a base tunnel under the Continental Divide from Bakerville to Silverthorne, rather than high speed or a line over Loveland Pass; Join proposal stations to stations of today's services by coordinates, so interchanges survive import without storing map references |
 
 ¹ Made in the project chat; this record is its first written account.
 
