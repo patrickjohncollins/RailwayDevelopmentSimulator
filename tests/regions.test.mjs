@@ -102,3 +102,25 @@ test('DATA-017 the app takes its data file names from the served region id', () 
   const app = readFileSync(join(root, 'apps/web/src/App.tsx'), 'utf8');
   assert.doesNotMatch(app, /data\/[a-z]+-colorado\./);
 });
+
+test('WEB-028 large regions get a coarser elevation grid, so the file stays under 12 MB', async () => {
+  const { gridPerDegree } = await import('../data/scripts/region-manifest.mjs');
+  assert.equal(gridPerDegree([-109.06, 36.99, -102.04, 41.0]), 400); // Colorado keeps DATA-006's spacing
+  assert.equal(gridPerDegree([-111.06, 36.99, -102.04, 45.01]), 300); // with Wyoming
+  assert.equal(gridPerDegree([-114.82, 31.33, -94.43, 45.01]), 150); // with all seven neighbours
+  for (const bbox of [[-109.06, 36.99, -102.04, 41.0], [-114.82, 31.33, -94.43, 45.01]]) {
+    const k = gridPerDegree(bbox);
+    assert.ok((Math.round((bbox[2] - bbox[0]) * k) + 1) * (Math.round((bbox[3] - bbox[1]) * k) + 1) <= 8_000_000);
+  }
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
+  assert.match(workflow, /build-terrain\.py [^\n]*--grid-per-degree="\$GRID_PER_DEGREE"/);
+});
+
+test('WEB-028 DATA-006 the engine reads a coarser grid from its header', async () => {
+  const E = await import('../packages/engine/src/index.ts');
+  const w = 3, h = 2, pts = new Uint8Array(w * h * 2), v = new DataView(pts.buffer);
+  [100, 10, 10, 200, 10, 10].forEach((d, i) => v.setInt16(i * 2, d, true)); // rows of first value then differences
+  const g = E.parseElevationGrid({ west: -110, south: 30, east: -90, north: 45, w, h }, pts);
+  assert.equal(E.elevationAt(g, -110, 45), 100);
+  assert.equal(E.elevationAt(g, -90, 30), 220);
+});

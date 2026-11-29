@@ -197,10 +197,13 @@ jobs:
       - name: Build terrain tiles and the elevation grid (DATA-006, DATA-015)
         run: |
           python3 -m pip install --quiet numpy pillow
-          python3 data/scripts/build-terrain.py build/terrain --region "$REGION" --bbox="$BBOX" --maxzoom="${{ inputs.terrain_maxzoom }}"
+          python3 data/scripts/build-terrain.py build/terrain --region "$REGION" --bbox="$BBOX" --maxzoom="${{ inputs.terrain_maxzoom }}" --grid-per-degree="$GRID_PER_DEGREE"
           pmtiles convert build/terrain/terrain.mbtiles dist/terrain.pmtiles
           cp "build/terrain/elevation-$REGION.dem" dist/
           TERRAIN_MB=$(( $(stat -c %s dist/terrain.pmtiles) / 1000000 ))
+          DEM_MB=$(( $(stat -c %s "dist/elevation-$REGION.dem") / 1000000 ))
+          echo "Elevation grid: $GRID_PER_DEGREE points per degree, $DEM_MB MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$DEM_MB" -ge 12 ]; then echo "::warning::elevation-$REGION.dem is $DEM_MB MB, over the 12 MB of WEB-028"; fi
           if [ "$TERRAIN_MB" -gt 200 ]; then echo "::warning::terrain.pmtiles is $TERRAIN_MB MB, over the 200 MB of DATA-015; lower terrain_maxzoom"; fi
 
       - name: Record sources and sizes (DATA-008, T008)

@@ -99,6 +99,20 @@ export function areaKm2(geojson) {
 /** DATA-019: the basemap's highest zoom: 14 for a region over 500,000 km² (a placeholder threshold), otherwise 15. */
 export const basemapMaxZoom = (km2) => (km2 > 500_000 ? 14 : 15);
 
+/** WEB-028: grid spacings tried, finest first, in points per degree. 400 is DATA-006's spacing; the others are placeholders. */
+export const GRID_SPACINGS = [400, 300, 200, 150, 100];
+
+/**
+ * WEB-028: the finest elevation grid spacing whose grid has at most maxCells points. The file holds about one byte
+ * per point after compression and the browser two bytes, so 8 million points keeps the download under 12 MB
+ * and the memory near 16 MB (both estimates from Colorado's 4.5 million points and 4.6 MB file).
+ */
+export function gridPerDegree(bbox, maxCells = 8_000_000) {
+  const [w, s, e, n] = bbox;
+  const cells = (k) => (Math.round((e - w) * k) + 1) * (Math.round((n - s) * k) + 1);
+  return GRID_SPACINGS.find((k) => cells(k) <= maxCells) ?? GRID_SPACINGS.at(-1);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'env') {
@@ -114,6 +128,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`BBOX=${o.bbox.join(',')}`);
     console.log(`AREA_KM2=${Math.round(km2)}`);
     console.log(`BASEMAP_DEFAULT_MAXZOOM=${basemapMaxZoom(km2)}`);
+    console.log(`GRID_PER_DEGREE=${gridPerDegree(o.bbox)}`);
   } else {
     console.error('Usage: region-manifest.mjs env <manifest> | outline <out.geojson> <area.poly>...');
     process.exit(2);
