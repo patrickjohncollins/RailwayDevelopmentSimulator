@@ -303,6 +303,8 @@ export const ACCESS = {
   kmh: 30,
   /** Minutes of extra access time that cut a station's pull by a factor of e. */
   tau: 5,
+  /** SIM-036: riders may go on to board at, or leave from, another station up to this many straight km away. */
+  linkKm: 2,
 };
 
 /** SIM-034: minutes to reach a station `d` straight km away. */
@@ -610,6 +612,19 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
     });
   });
   for (const k of nodes) add('out:' + k, 'in:' + k, 5); // transfer penalty
+  // SIM-036: riders drawn to one station may board at, or leave from, another nearby one, at the access time between them
+  if (opt.catchments !== 'each') {
+    const ks = [...nodes], dLat = ACCESS.linkKm / KY;
+    for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+      const p = info.get(ks[i])!, q = info.get(ks[j])!;
+      if (Math.abs(p.lat - q.lat) > dLat) continue;
+      const d = km(p, q);
+      if (d > ACCESS.linkKm) continue;
+      const t = accessMinutes(d);
+      add('in:' + ks[i], 'in:' + ks[j], t); add('in:' + ks[j], 'in:' + ks[i], t);
+      add('out:' + ks[i], 'out:' + ks[j], t); add('out:' + ks[j], 'out:' + ks[i], t);
+    }
+  }
   const keys = [...nodes], lineRiders = lines.map(() => 0), pairs: Pair[] = [];
   // SIM-034: share each place between the stations riders can board, so extra stops only add the people they newly serve
   const shared = opt.catchments !== 'each';
@@ -638,6 +653,7 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
       if (T < 1) continue;
       if (!used) {
         used = pathLines(prev, b);
+        if (!used.length) break; // SIM-036
         if (d < 15 && used.every((i) => lines[i].mode === 'tram')) break;
         hsr = used.some((i) => lines[i].mode === 'hsr');
       }
@@ -682,6 +698,7 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
         const T = base * share;
         if (T < 1) continue;
         const used = pathLines(prev, b);
+        if (!used.length) continue; // SIM-036: a trip made only by getting to another station rides no line
         if (d < 15 && used.every((i) => lines[i].mode === 'tram')) continue;
         const hsr = used.some((i) => lines[i].mode === 'hsr');
         for (const i of used) lineRiders[i] += 2 * T;
