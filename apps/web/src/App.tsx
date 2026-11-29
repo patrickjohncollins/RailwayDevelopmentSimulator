@@ -83,7 +83,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [terrain3d, setTerrain3d] = useState(false);
   const fromHash = useMemo(() => proposalFromHash(location.hash, region), [region]);
   const [welcome, setWelcome] = useState(() => !fromHash && !seenWelcome()); // UI-019
-  const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? (welcome ? blank() : sampleProposal(0, region))));
+  const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? blank())); // UI-019: a blank proposal unless the address holds one);
   const proposal = hist.present;
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
@@ -107,7 +107,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const openDraft = (i: number, then?: () => void) => loadDrafts().then((m) => { const k = i < 0 ? m.DRAFT_NAMES.length - 1 : i; load(m.draftProposal(k, region)); setActive('d' + k); setMsg('Opened.'); then?.(); }).catch(() => setMsg('Could not load the Colorado drafts.'));
   // UI-024: the proposal list, which of its proposals are shown on the map, and which one is open.
   const [shown, setShown] = useState<string[]>([]);
-  const [active, setActive] = useState<string | null>(() => (!fromHash && !welcome ? 's0' : null)); // the sample the app opens on
+  const [active, setActive] = useState<string | null>(null);
   const list = useMemo(() => proposalList([
     { group: 'Samples', prefix: 's', names: SAMPLE_NAMES },
     { group: 'Colorado drafts', prefix: 'd', names: drafts?.DRAFT_NAMES ?? [] },
