@@ -599,7 +599,8 @@ const DEM_STEP_KM = 0.1, DEM_MAX_STEPS = 1000, DEM_SMOOTH = 5, TUNNEL_COVER_M = 
 
 /** SIM-022: samples the ground along a path and fits a grade-limited track to it. */
 function demTrack(path      , pieces          , d        , ea        , eb        , M      , g               ) {
-  const n = Math.min(DEM_MAX_STEPS, Math.max(1, Math.ceil(d / DEM_STEP_KM))), L = d * M.curv, ds = L / n, G = M.grade;
+  // SIM-022: G is rise per unit length and heights are in metres, so G·s needs s in metres (G × 1000 per km)
+  const n = Math.min(DEM_MAX_STEPS, Math.max(1, Math.ceil(d / DEM_STEP_KM))), L = d * M.curv, ds = L / n, G = M.grade * 1000;
   const ground           = [], s           = [];
   let k = 0, acc = 0;
   for (let i = 0; i <= n; i++) {

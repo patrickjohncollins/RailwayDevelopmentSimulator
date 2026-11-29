@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2070" height="310" viewBox="0 0 2070 310" role="img" aria-label="Decision map: 30 decisions on one line, then 7 proposed branches">
+<svg xmlns="http://www.w3.org/2000/svg" width="2070" height="310" viewBox="0 0 2070 310" role="img" aria-label="Decision map: 30 decisions on one line, then 8 proposed branches">
 <style>
 :root{--ink:#16202a;--muted:#5a6876;--rule:#c9d1da;--chosen:#c8501a;--rejected:#9aa5b1;--deferred:#2f62c9;--open:#a3650a;--open-bg:#fbf1df;--node:#ffffff}
 @media (prefers-color-scheme: dark){:root{--ink:#e4eaf0;--muted:#94a3b2;--rule:#3a4652;--chosen:#ff8a4f;--rejected:#6f7c89;--deferred:#7ea6ff;--open:#f0b357;--open-bg:#2a2114;--node:#151d25}}
@@ -170,4 +170,7 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <path d="M1570 150 C 1650 150, 1660 206, 1740 206" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
 <g><title>0032 Global data architecture</title><circle cx="1740" cy="206" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
 <text class="f" x="1756" y="210"><tspan class="n m">32</tspan>  Global data architecture</text></g>
+<path d="M1570 150 C 1650 150, 1660 235, 1740 235" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0038 Connecting Colorado at three scales</title><circle cx="1740" cy="235" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="1756" y="239"><tspan class="n m">38</tspan>  Connecting Colorado at three scales</text></g>
 </svg>
