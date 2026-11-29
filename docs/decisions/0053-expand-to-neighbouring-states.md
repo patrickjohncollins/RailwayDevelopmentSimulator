@@ -2,7 +2,7 @@
 title: Expand to Colorado's neighbouring states
 date: 2026-11-29
 status: Accepted
-phase: future
+phase: hosting
 source: chat
 requirements: DATA-017, DATA-018, DATA-019, WEB-027, WEB-028, CAL-009
 specs: 004, 005, 007
@@ -24,7 +24,7 @@ How should the model grow from Colorado to the states around it: Wyoming, Nebras
 - **Rejected:** Add all seven states in one build, which leaves no point to check sizes, build time and the engine's speed before they grow tenfold
 - **Chosen:** Basemap to zoom 14 for large regions, clipped to the states' outline, with a size guard per release file
 - **Chosen:** Keep only the served release and the one before it in R2, deleting older ones after each upload
-- **Open:** A coarser elevation grid or a tiled one in the browser, decided in step 2
+- **Deferred:** Whether the browser gets a coarser elevation grid or a tiled one, chosen in step 2
 - **Deferred:** The tiled global data architecture (decision 0032), which seven states bring closer
 
 ## Consequences
