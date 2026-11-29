@@ -135,6 +135,11 @@ Acceptance:
 - A counter missing a whole season is left out, and a class with fewer than 3 counters keeps the built-in profile.
 - A region file with fitted profiles changes the factors the engine uses for those profile ids.
 
+### CAL-009 Seasonal profiles for each state of a region
+Status: Draft · Verification: test
+
+For a region of several US states (DATA-017), the data build SHALL fit CAL-008 seasonal profiles from each state's own TMAS counters, and a place SHALL take the profile of the state it lies in. A state whose fit fails SHALL fall back to the built-in placeholder profiles, with a warning. Visitor multipliers (CAL-005) for the new states' resort and park towns are curated placeholders like Colorado's. Decision 0053.
+
 ## Open questions
 
 - How should through traffic on a road count (trips passing between places outside the corridor) be removed? Commute flows (LODES) cover only work trips.

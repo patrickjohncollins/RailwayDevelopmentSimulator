@@ -1,6 +1,6 @@
 # 004 OpenStreetMap data pipeline
 
-Status: Implemented in part (DATA-003, DATA-005 and DATA-007 are Draft)
+Status: Implemented in part (DATA-003, DATA-005, DATA-007 and DATA-017 to DATA-019 are Draft)
 Code: [`data/scripts/`](../../data/scripts/), run by [`.github/workflows/data-colorado.yml`](../../.github/workflows/data-colorado.yml)
 Related: constitution principles 1, 3 and 7
 
@@ -117,3 +117,18 @@ The data build SHALL produce `terrain.pmtiles` for the region's bounding box for
 Status: Implemented · Verification: review
 
 The data build SHALL list the elevation sources and their required credits in `SOURCES.md`, and the map SHALL show a terrain credit beside the OpenStreetMap credit whenever terrain is drawn. For AWS Terrain Tiles in the United States the credit is "3DEP data courtesy of the U.S. Geological Survey"; the full list is the Joerd attribution document (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+
+### DATA-017 Region manifest
+Status: Draft · Verification: test
+
+Each region SHALL be described by one manifest, `data/regions/<region>.json`, holding its `id`, display `name`, and a list of `states` (or other areas), each with its Geofabrik extract URL and, in the US, its Census redistricting folder and prefix (DATA-013) and its FHWA state code and FIPS code (CAL-009). The region's outline SHALL be the union of its areas' boundaries, and its bounding box SHALL be derived from that outline. The data workflow SHALL read the manifest instead of hard-coded settings, and the web app SHALL take the region's id, name and file names from it, so no file outside the manifest and `data/curated/<region>.json` names a place (constitution principle 1). Decision 0053.
+
+### DATA-018 Multi-state build
+Status: Draft · Verification: manual
+
+When a region has more than one area, the data build SHALL download each area's extract and merge them with `osmium merge` before filtering (DATA-001), read every area's Census places (DATA-013), and cut the basemap (DATA-004) and the railway tiles to the region's outline rather than its bounding box, so neighbouring states outside the region are left out. Decision 0053.
+
+### DATA-019 Size guards
+Status: Draft · Verification: manual
+
+For a region over 500,000 km² the basemap's highest zoom SHALL default to 14 (a placeholder chosen so the combined Colorado region fits the limits below; decision 0053). The data build SHALL fail, before publishing, if any single file is over 1.9 GB (GitHub's limit per release file is 2 GiB), and SHALL warn if a release is over 4 GB in total, so two releases plus the live one fit in R2's 10 GB free tier (WEB-027).
