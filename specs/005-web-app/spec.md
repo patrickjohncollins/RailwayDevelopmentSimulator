@@ -220,3 +220,13 @@ Status: Implemented · Verification: test
 
 While 3D is on (WEB-018), the map SHALL rotate as well as tilt: right-drag (or Ctrl-drag) rotates and tilts, and on touch screens two fingers twist to rotate and drag up or down to tilt. Shift with the left and right arrow keys SHALL rotate the map by 15°, Shift with the up and down arrow keys SHALL tilt it by 10° within 0° to 60°, and N SHALL turn it back to north, unless the focus is in a text field. A compass button under the zoom buttons SHALL show the map's heading and turn it back to north when pressed, keeping the tilt; it SHALL be hidden on the flat map. Drawing and editing (WEB-019) SHALL work at any heading, since snapping is by screen distance and clicks are with the left button or one finger.
 
+
+### WEB-027 Pruning old releases in R2
+Status: Draft · Verification: manual
+
+After a data build uploads a release to R2 (WEB-023), it SHALL delete every older release prefix of the same region except the one served (`apps/web/data-release.json` on the default branch) and the newest one before it, so storage stays within R2's free tier as regions grow. It SHALL never delete the served prefix or the one just uploaded, and SHALL list what it deleted in the build summary. Decision 0053.
+
+### WEB-028 Elevation grid in the browser
+Status: Draft · Verification: test
+
+The elevation grid the app loads for grades and tunnels (DATA-006, SIM-022) SHALL stay under 12 MB for any region: either by a coarser spacing for large regions (such as 1/200 of a degree, a placeholder) or by loading it in tiles for the area being drawn. The choice is made in the pull request for step 2 of decision 0053, and tiling SHOULD follow the global data architecture (decision 0032).
