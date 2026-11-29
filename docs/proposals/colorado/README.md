@@ -50,7 +50,7 @@ Following the brief (high speed between cities, regional rail between towns, tra
 | Boulder tram | Tram, every 10 min | Pearl Street, the university, Boulder Junction | 5 | 9 min | $0.2B | 1,500 |
 | I-70 Mountain Rail and the Summit trams | as above | | | | $17.3B | 9,400 |
 
-With the cities connected, the mountain lines pick up riders too (I-70 rises from 5,400 to 7,600 a day), and cost per trip falls from $326 to $33 with fares covering 84% of running costs. The Front Range line and the Colfax tram carry most of the riders. Scored on its own, the Front Range line is a C ($20 a trip) and the Colfax tram an A ($4); the mountain lines are F at $268 to $890 a trip, which is what keeps the network at D.
+With the cities connected, the mountain lines pick up riders too (I-70 rises from 5,400 to 7,600 a day), and cost per trip falls from $326 to $33 with fares covering 84% of running costs. The Front Range line and the Colfax tram carry most of the riders. Scored on its own, the Front Range line is a C ($20 a trip) and the Colfax tram an A ($4) (overstated: RTD is building East Colfax Bus Rapid Transit on the same street, the tram would replace it, and the model has no buses); the mountain lines are F at $268 to $890 a trip, which is what keeps the network at D.
 
 Tested and left out, because the model gives them very few riders for their cost: the Moffat line extended to Steamboat Springs and Craig (174 a day, $8.3B), Pueblo to Avon through the Arkansas Valley and over Tennessee Pass (350 a day, $5.5B), and Pueblo to Trinidad (170 a day, $2.4B). These run on existing or dormant track, so they are better tested as extra trips on existing services (SHR-015) once proposals can change those.
 
