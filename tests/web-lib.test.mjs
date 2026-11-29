@@ -179,3 +179,20 @@ test('WEB-006 WEB-017 town tooltips name the population source or flag an estima
   assert.equal(placeLines({ id: 'x', n: 'A', lon: 0, lat: 0, pop: 108250, el: 1655, vis: 0 }, src)[0], 'Population 108,250 (OpenStreetMap)');
   assert.equal(placeLines({ id: 'x', n: 'A', lon: 0, lat: 0, pop: 1, el: 1, vis: 2, eleEst: true }, src).length, 3);
 });
+
+test('UI-024 the proposal list gives each proposal a fixed colour, and shows ticked ones other than the open one', async () => {
+  const { proposalList, overlaysFor, overlayFeatures, OVERLAY_COLORS } = await import('../apps/web/src/lib/compare.ts');
+  const list = proposalList([{ group: 'Samples', prefix: 's', names: ['A', 'B'] }, { group: 'Real', prefix: 'p', names: [null, 'C'] }]);
+  assert.deepEqual(list.map((e) => [e.key, e.group, e.name]), [['s0', 'Samples', 'A'], ['s1', 'Samples', 'B'], ['p1', 'Real', 'C']]);
+  assert.deepEqual(list.map((e) => e.color), OVERLAY_COLORS.slice(0, 3), 'colour by place in the list, so ticking does not recolour');
+  const st = [{ name: 'x', lon: -105, lat: 39.7, via: [[-104.95, 39.72]] }, { name: 'y', lon: -104.9, lat: 39.7 }];
+  const get = (k) => ({ name: k, author: '', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, st }, { name: 'one', mode: 'reg', hw: 30, hours: 18, st: [st[0]] }] });
+  const o = overlaysFor(list, ['s0', 's1', 'p1'], 's1', get);
+  assert.deepEqual(o.map((x) => x.key), ['s0', 'p1'], 'the open proposal is not drawn twice');
+  assert.equal(o[0].lines.length, 1, 'a line with one station is not drawn');
+  const f = overlayFeatures(o);
+  const line = f.features.find((x) => x.geometry.type === 'LineString');
+  assert.equal(line.geometry.coordinates.length, 3, 'follows bend points');
+  assert.equal(line.properties.color, list[0].color);
+  assert.equal(line.properties.name, 'A: L');
+});

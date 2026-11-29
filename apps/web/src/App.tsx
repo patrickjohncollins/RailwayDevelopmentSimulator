@@ -18,6 +18,7 @@ import { setStop, timeDistance } from './lib/service.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
 import { Profile } from './Profile.tsx';
 import { baselineLines, change, isProposed, projectLine, projectProposal, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
+import { overlaysFor, proposalList } from './lib/compare.ts';
 import { Knowledge } from './Knowledge.tsx';
 import { ARTICLES } from './articles.ts';
 import { articleForFarebox, articleForMode, articleForWarning } from './lib/knowledge.ts';
@@ -102,15 +103,40 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [msg, setMsg] = useState('');
   const [fitKey, setFitKey] = useState(0);
   const [saved, setSaved] = useState(readStore);
-  const [draftNames, setDraftNames] = useState<string[]>([]);
-  useEffect(() => { loadDrafts().then((m) => setDraftNames(m.DRAFT_NAMES)).catch(() => {}); }, []);
-  const openDraft = (i: number, then?: () => void) => loadDrafts().then((m) => { load(m.draftProposal(i < 0 ? m.DRAFT_NAMES.length - 1 : i, region)); setMsg('Opened.'); then?.(); }).catch(() => setMsg('Could not load the Colorado drafts.'));
+  const [drafts, setDrafts] = useState<Awaited<ReturnType<typeof loadDrafts>> | null>(null);
+  useEffect(() => { loadDrafts().then(setDrafts).catch(() => {}); }, []);
+  const openDraft = (i: number, then?: () => void) => loadDrafts().then((m) => { const k = i < 0 ? m.DRAFT_NAMES.length - 1 : i; load(m.draftProposal(k, region)); setActive('d' + k); setMsg('Opened.'); then?.(); }).catch(() => setMsg('Could not load the Colorado drafts.'));
+  // UI-024: the proposal list, which of its proposals are shown on the map, and which one is open.
+  const [shown, setShown] = useState<string[]>([]);
+  const [active, setActive] = useState<string | null>(() => (!fromHash && !welcome ? 's0' : null)); // the sample the app opens on
+  const list = useMemo(() => proposalList([
+    { group: 'Samples', prefix: 's', names: SAMPLE_NAMES },
+    { group: 'Colorado drafts', prefix: 'd', names: drafts?.DRAFT_NAMES ?? [] },
+    { group: 'Real-world proposals', prefix: 'p', names: services.projects.map((pr) => (isProposed(pr) ? pr.name : null)) }, // SHR-005, decision 0042
+    { group: 'Saved in this browser', prefix: 'u', names: saved.map((x) => x.name) },
+  ]), [drafts, services, saved]);
+  const entryProposal = useCallback((key: string): Proposal | null => {
+    const i = +key.slice(1);
+    try {
+      if (key[0] === 's') return sampleProposal(i, region);
+      if (key[0] === 'd') return drafts ? drafts.draftProposal(i, region) : null;
+      if (key[0] === 'p') { const pr = services.projects[i]; return pr ? projectProposal(pr, PALETTE[pr.mode][0]) : null; }
+      return saved[i] ? sanitizeProposal(saved[i], region) : null;
+    } catch { return null; }
+  }, [region, drafts, services, saved]);
+  const overlays = useMemo(() => overlaysFor(list, shown, active, entryProposal), [list, shown, active, entryProposal]);
+  const openEntry = (key: string) => {
+    const p = entryProposal(key); if (!p) return;
+    load(p); setActive(key);
+    setMsg(key[0] === 'p' ? `Opened “${p.name}” as a proposal, scored as new service.` : `Opened “${p.name}”.`);
+    if (key[0] === 'p') setTab('results');
+  };
   const [importText, setImportText] = useState<string | null>(null);
   const [kb, setKb] = useState<string | null>(null); // KB-006: null shows the simulator, '' the article list, else an article id
   const fareboxArticle = articleForFarebox(ARTICLES);
 
   const edit = useCallback((f: (p: Proposal) => Proposal) => setHist((h) => push(h, f(structuredClone(h.present)))), []);
-  const load = (p: Proposal) => { setHist(start(p)); setSel(p.lines.length ? 0 : -1); setDrawing(-1); setCard(null); };
+  const load = (p: Proposal) => { setActive(null); setHist(start(p)); setSel(p.lines.length ? 0 : -1); setDrawing(-1); setCard(null); };
 
   const live = useMemo(() => proposal.lines.filter((l) => l.st.length > 1), [proposal]);
   // SVC-008, SVC-009: today's services run underneath the proposal; headline figures are the change they make.
@@ -186,7 +212,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
     <div className={'app sheet-' + sheet}>
       <div className="mapwrap">
         <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} onSpikeScale={setSpikeTop} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine} onCard={setCard}
-          existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt}
+          existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt} overlays={overlays}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
@@ -205,7 +231,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           onChange={(f) => edit((p) => { p.lines[card.li] = f(p.lines[card.li]); return p; })} />}
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
-        <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing} planned={plannedOn} />
+        <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing} planned={plannedOn} shown={overlays} />
       </div>
       <aside className={'panel' + (kb !== null ? ' reading' : '')} aria-label="Proposal panel">
         {/* UI-020: the handle cycles the sheet's heights on phones */}
@@ -291,20 +317,15 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               <input aria-label="Proposal name" value={proposal.name} onChange={(e) => edit((p) => ({ ...p, name: e.target.value.slice(0, 80) }))} />
               <button onClick={() => { const a = readStore().filter((s) => s.name !== proposal.name); a.push(proposal); setMsg(writeStore(a) ? `Saved “${proposal.name}” in this browser.` : 'This browser blocked saving. Use Copy link instead.'); setSaved(readStore()); }}>Save</button>
             </div>
-            <label className="small" htmlFor="open">Open a sample, a Colorado draft, a real-world proposal or a saved proposal</label>
-            <select id="open" value="" onChange={(e) => {
-              const v = e.target.value; if (!v) return;
-              if (v[0] === 'd') { openDraft(+v.slice(1)); return; }
-              if (v[0] === 'p') { const pr = services.projects[+v.slice(1)]; load(projectProposal(pr, PALETTE[pr.mode][0])); setTab('results'); setMsg(`Opened “${pr.name}” as a proposal, scored as new service.`); return; }
-              load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
-            }}>
-              <option value="">Choose…</option>
-              <optgroup label="Samples">{SAMPLE_NAMES.map((n, i) => <option key={n} value={'s' + i}>{n}</option>)}</optgroup>
-              <optgroup label="Colorado drafts">{draftNames.map((n, i) => <option key={n} value={'d' + i}>{n}</option>)}</optgroup>
-              {/* SHR-005: real proposals not yet being built (decision 0042) */}
-              {services.projects.some(isProposed) && <optgroup label="Real-world proposals">{services.projects.map((pr, i) => isProposed(pr) && <option key={'p' + i} value={'p' + i}>{pr.name}</option>)}</optgroup>}
-              {saved.length > 0 && <optgroup label="Saved in this browser">{saved.map((s, i) => <option key={i} value={'u' + i}>{s.name}</option>)}</optgroup>}
-            </select>
+            {/* UI-024: every proposal, with a box to show it on the map beside the open one */}
+            <h3 className="small">Proposals</h3>
+            <p className="small">Tick proposals to show them on the map beside the open one. Only the open proposal is scored.</p>
+            {[...new Set(list.map((e) => e.group))].map((g) => <div key={g} className="plist"><div className="small"><b>{g}</b></div>
+              <ul>{list.filter((e) => e.group === g).map((e) => <li key={e.key} className={active === e.key ? 'on' : ''}>
+                <label><input type="checkbox" checked={shown.includes(e.key) || active === e.key} disabled={active === e.key} onChange={(ev) => setShown((x) => (ev.target.checked ? [...x, e.key] : x.filter((k) => k !== e.key)))} aria-label={`Show ${e.name} on the map`} />
+                <i className="sw" style={{ background: e.color }} /><span>{e.name}</span></label>
+                {active === e.key ? <span className="small">open</span> : <button className="linkish" onClick={() => openEntry(e.key)}>Open</button>}
+              </li>)}</ul></div>)}
             <div className="row">
               <button onClick={() => { load(blank()); setMsg('Blank proposal started.'); }}>Start blank</button>
               <button onClick={share}>Copy link</button>
@@ -350,7 +371,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         </div>}
       </aside>
       {welcome && <Welcome onStart={() => { load(blank()); setTab('lines'); closeWelcome(); }}
-        onSample={() => { load(sampleProposal(0, region)); setTab('results'); closeWelcome(); }}
+        onSample={() => { load(sampleProposal(0, region)); setActive('s0'); setTab('results'); closeWelcome(); }}
         onDraft={() => openDraft(-1, () => { setTab('results'); closeWelcome(); })} onClose={closeWelcome} />}
     </div>
   );
@@ -434,10 +455,10 @@ function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors:
 
 
 /** UI-015: the grouped legend, collapsible, closed at first on phones. */
-function Legend({ spikes, spikeTop, onSpikes, existing, planned }: { spikes: boolean; spikeTop: { n: string; pop: number } | null; onSpikes(on: boolean): void; existing: { name: string; color?: string }[]; planned: boolean }) {
+function Legend({ spikes, spikeTop, onSpikes, existing, planned, shown }: { spikes: boolean; spikeTop: { n: string; pop: number } | null; onSpikes(on: boolean): void; existing: { name: string; color?: string }[]; planned: boolean; shown: { name: string; color: string }[] }) {
   const [open, setOpen] = useState(() => !narrow());
   const dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
-  const groups = useMemo(() => legendGroups({ existing, planned, dark }), [existing, planned, dark]);
+  const groups = useMemo(() => legendGroups({ existing, planned, dark, shown }), [existing, planned, dark, shown]);
   return <div className={'legend' + (open ? ' open' : '')}>
     <button className="legendbtn" aria-expanded={open} aria-controls="legend-body" onClick={() => setOpen(!open)}>Legend {open ? '▾' : '▴'}</button>
     {open && <div id="legend-body" aria-label="Map legend">

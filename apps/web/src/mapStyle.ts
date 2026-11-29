@@ -83,6 +83,7 @@ export function buildStyle(dark = false): StyleSpecification {
       spikes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       existing: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // SVC-010
       projects: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // SVC-016
+      overlays: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // UI-024
       proposal: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       preview: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       catchment: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // UI-006
@@ -97,6 +98,10 @@ export function buildStyle(dark = false): StyleSpecification {
       // SVC-010: today's services, beneath the user's lines and thinner than them.
       { id: 'existing-lines', type: 'line', source: 'existing', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 4], 'line-opacity': 0.85 } },
       { id: 'existing-stations', type: 'circle', source: 'existing', filter: ['==', ['geometry-type'], 'Point'], minzoom: 8, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
+      // UI-024: other proposals shown beside the open one, in their list colours, beneath the open proposal.
+      { id: 'overlay-casing', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
+      { id: 'overlay-lines', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-opacity': 0.9 } },
+      { id: 'overlay-stations', type: 'circle', source: 'overlays', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
       { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], 20, 2.5, 850, 10], 'circle-color': T.fill, 'circle-stroke-color': T.stroke, 'circle-stroke-width': 1.2, 'circle-opacity': SMALL_TOWNS_LATER(0.9), 'circle-stroke-opacity': SMALL_TOWNS_LATER(1) } },
       { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.8, 'text-opacity': SMALL_TOWNS_LATER(1) } },
       // WEB-017: heights from the ground (base 0), so columns stand on terrain if it is added later.

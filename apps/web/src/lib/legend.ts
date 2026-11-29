@@ -11,7 +11,7 @@ const MAX_SERVICE_ROWS = 12; // UI-015
 export const shortName = (name: string) => /^([A-Z0-9]{1,4}) /.exec(name)?.[1] ?? name;
 
 /** UI-015: legend groups. `existing` is today's services drawn on the map (name and colour of each). */
-export function legendGroups(o: { existing: { name: string; color?: string }[]; planned: boolean; dark: boolean }): LegendGroup[] {
+export function legendGroups(o: { existing: { name: string; color?: string }[]; planned: boolean; dark: boolean; shown?: { name: string; color: string }[] }): LegendGroup[] {
   const C = railColors(o.dark), groups: LegendGroup[] = [];
   groups.push({ title: 'Your proposal', items: [
     { label: 'High speed', swatch: `linear-gradient(${MODES.hsr.col} 0 35%,#fff 35% 65%,${MODES.hsr.col} 65%)` }, // UI-018: centre stripe
@@ -44,5 +44,7 @@ export function legendGroups(o: { existing: { name: string; color?: string }[]; 
     { label: 'Abandoned (zoom in)', swatch: dashed(C.abandoned, 2, 4) },
     { label: 'Heritage', swatch: dashed(C.heritage, 3, 2) },
   ] });
+  // UI-024: other proposals shown for comparison, each in its list colour.
+  if (o.shown?.length) groups.splice(1, 0, { title: 'Other proposals shown', items: o.shown.map((x) => ({ label: x.name, swatch: solid(x.color) })) });
   return groups;
 }

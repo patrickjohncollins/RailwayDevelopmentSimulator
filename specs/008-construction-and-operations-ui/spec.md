@@ -170,6 +170,15 @@ Status: Implemented · Verification: manual
 
 While a line tool is active or a line is being drawn, a banner on the map SHALL say what the next click does, the line's name and station count, and the keys that finish and undo, with Done and Undo station buttons (MAP-005). It replaces the hint in the side panel.
 
+
+### UI-024 Several proposals on the map
+Status: Implemented · Verification: test
+
+The Share tab SHALL list every proposal the app can open (SHR-005): the samples, the Colorado drafts, the real-world proposals and those saved in the browser, grouped in that order. Each row SHALL have a box that shows or hides that proposal on the map, a swatch of its colour, its name and a way to open it. Each proposal SHALL keep one colour, given by its place in the list, so ticking another does not recolour the rest. Shown proposals SHALL be drawn beneath the open proposal, thinner than it and in their own colour, listed in the legend, and named when clicked. The open proposal SHALL stay the only one that can be edited and the only one scored; shown proposals SHALL NOT change any figure (decision 0045).
+
+Acceptance:
+- Given the I-70 sample is open, when the user ticks the Colorado statewide draft and the Colfax tram, then both draw on the map in two colours while the scorecard still shows the I-70 sample alone.
+
 ## Open questions
 
 - Is one pinned card enough, or should a user be able to compare two stations side by side?
