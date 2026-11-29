@@ -19,13 +19,13 @@ Where does population come from, and how tall is a spike?
 
 - **Chosen:** Census 2020 redistricting file
 - **Rejected:** Census API (replies were not always JSON)
-- **Chosen:** Spike height scaled to the places in view
+- **Chosen:** Spike height scaled to the places in view (reversed on 29 November 2026 for a fixed scale with clusters of columns, see decision 0045)
 - **Rejected:** Square-root heights
 - **Rejected:** Log heights
 
 ## Consequences
 
-Small mountain towns stay visible when zoomed in, and Denver does not flatten everything when zoomed out.
+Small mountain towns stay visible when zoomed in, and Denver does not flatten everything when zoomed out. Decision 0045 replaced the view-based scale: heights changed whenever the map moved, so they could not compare places.
 
 ## Sources
 

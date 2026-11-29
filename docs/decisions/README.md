@@ -44,6 +44,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | 0014 | [Bend points](0014-bend-points.md) | Bend points that shape a line without a station | Every vertex is a station (rejected) |
 | 0015 | [Census places and population spikes](0015-census-places-and-population-spikes.md) | Census 2020 redistricting file; Spike height scaled to the places in view | Census API (rejected); Square-root heights (rejected); Log heights (rejected) |
 | 0016 | [Real terrain from a self-hosted DEM](0016-real-terrain-from-a-self-hosted-dem.md) | Self-hosted elevation grid, hillshade and 3D, grades and tunnels sampled along the path | Keep the ridge estimate from the prototype (rejected); Third-party terrain tiles (rejected) |
+| 0045 | [Population spikes as clusters on a fixed scale](0045-population-spike-clusters.md) ¹ | A fixed scale where a large place is a cluster of columns: one column per 20,000 people, 50 px tall, laid out on a hexagonal grid, at most 61 columns, after which each column stands for more people | Spike height scaled to the places in view, which was tried and reverted because heights stopped comparing places (rejected); One column per place on a fixed scale of 240 px per million people, where Breckenridge is about 1 px tall next to Denver's 172 px (rejected); Square-root or log heights, which hide how much bigger a city is (rejected); Merging the clusters of neighbouring places into one metro cluster at low zooms, if Denver's suburbs overlap too much (deferred) |
 
 ## Demand and calibration
 
