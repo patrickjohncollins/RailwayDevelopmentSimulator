@@ -20,7 +20,7 @@ Game elements: challenge scenarios with budgets and goals, grades, and later pha
 
 ## Sharing and discussion
 
-A proposal works like a pull request on the world's rail network: people fork it, change it and comment on specific stations or segments. Later phases add accounts, published proposals, votes, region boards and a compare view (spec 003).
+A proposal works like a pull request on the world's rail network: people fork it, change it and comment on specific stations or segments. Each published proposal is a GitHub repository its author owns: others star it, remix it by forking, and merge proposals together in the app. Viewing and drafting need no account (spec 003, decision 0035).
 
 ## Data
 
@@ -42,12 +42,12 @@ Today (phase 1):
 
 There is no server-side database. Proposals live in the browser and travel as share codes (spec 003).
 
-Later, not yet decided: where published proposals, accounts and comments are stored (phase 2, SHR-007 onward). Whatever is chosen, the server re-runs the same engine when a proposal is published, so published scores can be trusted, and pull request previews use a separate test store (WEB-024).
+Next (phase 2, decision 0035, all Draft): each published proposal is a GitHub repository its author owns, opened from its latest commit every time. A second Pages Function handles GitHub sign-in (WEB-025), and an hourly GitHub Actions indexer re-runs the same engine on every published proposal and writes the gallery to R2, so published scores can be trusted (SHR-012 to SHR-027). There is still no database. Pull request previews use a separate test GitHub App (WEB-024, WEB-025).
 
 ## Roadmap
 
 1. **Prototype (done):** single-file Colorado sandbox in `prototype/`.
 2. **Phase 1 (built, some manual checks open):** web app with MapLibre and real OSM rail for Colorado; engine as a package; elevation from a DEM (SIM-022); today's RTD and Amtrak services from GTFS (spec 006); seasonal day types (CAL-003, CAL-004).
-3. **Phase 2:** accounts, published proposals, forks, comments, votes, region boards.
+3. **Phase 2:** sign in with GitHub, proposals published as repositories, remixes, merging, stars and a gallery.
 4. **Phase 3:** global data: planet-wide tiles, elevation and population for every region, regional cost indexes.
 5. **Phase 4:** phased construction, live co-editing, mobile wrapper.

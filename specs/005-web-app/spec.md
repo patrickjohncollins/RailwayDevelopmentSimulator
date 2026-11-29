@@ -143,6 +143,11 @@ Every pull request from a branch of this repository SHALL get a preview deployme
 
 Manual check: open a pull request that changes visible text and confirm the preview shows the change.
 
+### WEB-025 Sign-in route
+Status: Draft · Verification: test
+
+To sign people in with GitHub (SHR-016), the deployment SHALL add a second Pages Function, at `/api/github/`. It SHALL check a random `state` value on GitHub's callback, exchange the code for a user token with the GitHub App's client secret held as a Cloudflare secret, seal the token into the cookie of SHR-016, and forward to GitHub only an allowlisted set of API calls needed by SHR-017 to SHR-021, SHR-024, SHR-026 and SHR-027, and serve proposal files from public repositories for SHR-026. It SHALL hold no database. Pull request previews (WEB-024) SHALL use a separate test GitHub App. When this requirement is implemented, WEB-001's list of server code SHALL be amended to name this route beside the data route. The route SHALL stay within the free tier of WEB-015.
+
 ### WEB-016 Bend points
 Status: Implemented · Verification: manual
 
