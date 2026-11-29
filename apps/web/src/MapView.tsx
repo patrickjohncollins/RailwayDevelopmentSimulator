@@ -479,7 +479,7 @@ export function MapView(props: Props) {
   useEffect(showSpikes, [props.spikes]);
   useEffect(() => { if (props.fitKey) mapRef.current?.fitBounds(props.region.bbox as [number, number, number, number], { padding: 20 }); }, [props.fitKey]);
 
-  return <div ref={el} className="map" role="application" aria-label="Map of Colorado with railways, towns and your proposed lines" />;
+  return <div ref={el} className="map" role="application" aria-label="Map with railways, towns and your proposed lines" />;
 }
 
 /** The segment of line L whose path, bends included, passes nearest the screen point. */

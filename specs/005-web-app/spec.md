@@ -222,9 +222,9 @@ While 3D is on (WEB-018), the map SHALL rotate as well as tilt: right-drag (or C
 
 
 ### WEB-027 Pruning old releases in R2
-Status: Draft · Verification: manual
+Status: Implemented · Verification: test
 
-After a data build uploads a release to R2 (WEB-023), it SHALL delete every older release prefix of the same region except the one served (`apps/web/data-release.json` on the default branch) and the newest one before it, so storage stays within R2's free tier as regions grow. It SHALL never delete the served prefix or the one just uploaded, and SHALL list what it deleted in the build summary. Decision 0053.
+After a data build uploads a release to R2 (WEB-023), it SHALL delete every other release prefix of the same region except the one served (`apps/web/data-release.json` on the default branch) and the newest one before it, so storage stays within R2's free tier as regions grow. It SHALL never delete the served prefix or the one just uploaded, and SHALL list what it deleted in the build summary. Decision 0053.
 
 ### WEB-028 Elevation grid in the browser
 Status: Draft · Verification: test

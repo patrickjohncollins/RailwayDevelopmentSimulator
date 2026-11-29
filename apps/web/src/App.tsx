@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
+import { regionFiles } from './lib/dataFiles.ts';
 // SHR-005: the Colorado drafts load on demand, so they stay out of the main bundle.
 const loadDrafts = () => import('./lib/drafts.ts');
 import { proposalFromHash, proposalHash } from './lib/share.ts';
@@ -39,19 +40,20 @@ export function App() {
   const [region, setRegion] = useState<LoadedRegion | null>(null);
   const [rawServices, setRawServices] = useState<unknown>(null);
   const [error, setError] = useState('');
+  const files = regionFiles(); // DATA-017
   useEffect(() => {
     // SVC-006: optional; without it the app runs with no existing services or projects.
-    fetch(asset('data/services-colorado.json')).then((r) => (r.ok ? r.json() : null)).then(setRawServices).catch(() => {});
-    fetch(asset('data/region-colorado.json'))
+    fetch(asset('data/' + files.services)).then((r) => (r.ok ? r.json() : null)).then(setRawServices).catch(() => {});
+    fetch(asset('data/' + files.region))
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<RegionFile>; })
       .then((f) => setRegion(toRegion(f)))
-      .catch((e) => setError(`The Colorado data could not be loaded (${e.message}). Run "npm run data" to download it.`));
+      .catch((e) => setError(`The region data could not be loaded (${e.message}). Run "npm run data" to download it.`));
   }, []);
   // DATA-006, WEB-018: the elevation grid and terrain tiles are optional; without them the app keeps the terrain index.
   const [elevation, setElevation] = useState<LoadedRegion['elevation']>(undefined);
   const [hasTerrain, setHasTerrain] = useState(false);
   useEffect(() => {
-    fetch(asset('data/elevation-colorado.dem'))
+    fetch(asset('data/' + files.elevation))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((b) => decodeElevationFile(new Uint8Array(b), inflate))
       .then(setElevation)
@@ -65,7 +67,7 @@ export function App() {
   // SVC-017: stations come by id and take their names and positions from the region file.
   const services = useMemo<ServicesFile>(() => (region ? readServices(rawServices, region) : EMPTY_SERVICES), [rawServices, region]);
   if (error) return <div className="loading" role="alert">{error}</div>;
-  if (!full) return <div className="loading">Loading Colorado…</div>;
+  if (!full) return <div className="loading">Loading the map…</div>;
   return <Simulator region={full} hasTerrain={hasTerrain} services={services} />;
 }
 
@@ -243,7 +245,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
             <div className="row">
               <button onClick={() => setHist(undo)} disabled={!hist.past.length}>Undo</button>
               <button onClick={() => setHist(redo)} disabled={!hist.future.length}>Redo</button>
-              <button onClick={() => setFitKey((k) => k + 1)}>Show all of Colorado</button>
+              <button onClick={() => setFitKey((k) => k + 1)}>Show all of {region.name}</button>
             </div>
             <p className="small">Pick <b>High speed</b>, <b>Regional</b> or <b>Tram</b> on the map (keys 1, 2, 3), then click towns or stations. {/* KB-007 */}
               Read about {(Object.keys(MODES) as ModeId[]).map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>

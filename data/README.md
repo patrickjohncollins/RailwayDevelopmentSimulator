@@ -17,9 +17,9 @@ Outputs are not committed to git. They are published as a GitHub release named `
 
 ## Run it
 
-On GitHub: **Actions → Build Colorado data → Run workflow**. It takes about 15 to 30 minutes (an estimate).
+On GitHub: **Actions → Build region data → Run workflow**, with the region's id (`colorado`). It takes about 15 to 30 minutes (an estimate).
 
-Locally, with `osmium-tool`, `tippecanoe` and `pmtiles` installed, follow the steps in [`.github/workflows/data-colorado.yml`](../.github/workflows/data-colorado.yml). The converter alone runs with Node:
+Locally, with `osmium-tool`, `tippecanoe` and `pmtiles` installed, follow the steps in [`.github/workflows/data-region.yml`](../.github/workflows/data-region.yml). The converter alone runs with Node:
 
 ```sh
 node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
@@ -36,4 +36,6 @@ node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
 
 ## Adding a region
 
-Copy the workflow, change `REGION`, `REGION_NAME`, `BBOX`, `EXTRACT_URL` and `CENSUS_STATES` (the redistricting data's state folder and file prefix, such as `Colorado:co`, or empty outside the US), and add a `curated/<region>.json`. The curated file can be `{}` to start.
+Add a manifest, `data/regions/<region>.json` (DATA-017), and a curated file, `data/curated/<region>.json`, which can be `{}` to start. The manifest lists the region's areas: for each, its Geofabrik extract and `.poly` outline, and in the US its Census redistricting folder and prefix (such as `Colorado:co`) and its FHWA TMAS FIPS code and postal code. A region of several areas merges their extracts and cuts the basemap to their joined outline (DATA-018). A region over 500,000 km² gets a basemap to zoom 14, and the build stops if any file is over 1.9 GB (DATA-019). After an upload to R2, older releases of the region are deleted, keeping the served one and the one before it (WEB-027).
+
+To serve a region, set `region` and `prefix` in `apps/web/data-release.json`.

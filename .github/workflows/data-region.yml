@@ -1,13 +1,17 @@
-# Builds the Colorado region data from OpenStreetMap, the 2020 US Census, AWS Terrain Tiles and FHWA traffic counts (spec 005 WEB-010, spec 004 DATA-001 to DATA-016, spec 007 CAL-008).
-# Run it by hand: Actions → "Build Colorado data" → Run workflow.
-name: Build Colorado data
+# Builds a region's data from OpenStreetMap, the 2020 US Census, AWS Terrain Tiles and FHWA traffic counts (spec 005 WEB-010, spec 004 DATA-001 to DATA-019, spec 007 CAL-008).
+# The region is described by its manifest, data/regions/<region>.json (DATA-017).
+# Run it by hand: Actions → "Build region data" → Run workflow.
+name: Build region data
 
 on:
   workflow_dispatch:
     inputs:
+      region:
+        description: Region to build, the name of a manifest in data/regions without .json
+        default: colorado
       basemap_maxzoom:
-        description: Highest zoom level of the basemap (lower it if the files are too big)
-        default: '15'
+        description: Highest zoom level of the basemap; leave empty for 15, or 14 for a region over 500,000 km² (DATA-019)
+        default: ''
       terrain_maxzoom:
         description: Highest zoom level of the terrain tiles (DATA-015; 12 keeps the site under 1 GB)
         default: '12'
@@ -20,18 +24,8 @@ permissions:
   contents: write
 
 env:
-  REGION: colorado
-  REGION_NAME: Colorado
-  BBOX: -109.06,36.99,-102.04,41.00
-  EXTRACT_URL: https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf
-  # DATA-013: 2020 redistricting (PL 94-171) state folder and file prefix for Census places, as "Folder:prefix",
-  # comma separated for several states. Leave empty outside the US.
-  CENSUS_STATES: 'Colorado:co'
-  # CAL-008: FHWA TMAS continuous counts for seasonal profiles: the state's FIPS code and the year. Leave empty outside the US.
-  TMAS_STATE: '08'
-  # Each monthly zip holds one volume file per state, named by its postal code, such as 'CO_Jan_2025 (TMAS).VOL'.
-  TMAS_STATE_CODE: 'CO'
-  TMAS_YEAR: '2025'
+  # Checked by the manifest step before use in a file path (DATA-017).
+  MANIFEST: data/regions/${{ inputs.region }}.json
 
 jobs:
   build:
@@ -58,13 +52,39 @@ jobs:
           sudo mv /tmp/pmtiles/pmtiles /usr/local/bin/
           osmium --version | head -1; tippecanoe --version; pmtiles version || true
 
-      - name: Download the OpenStreetMap extract
+      - name: Read the region manifest (DATA-017)
+        env:
+          REGION_INPUT: ${{ inputs.region }}
         run: |
-          mkdir -p build dist
-          curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -o build/region.osm.pbf "$EXTRACT_URL"
-          OSM_DATE=$(osmium fileinfo -g header.option.osmosis_replication_timestamp build/region.osm.pbf)
+          if ! [[ "$REGION_INPUT" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [ ! -f "$MANIFEST" ]; then
+            echo "::error::No manifest data/regions/$REGION_INPUT.json"; exit 1
+          fi
+          node data/scripts/region-manifest.mjs env "$MANIFEST" | tee -a "$GITHUB_ENV"
+
+      - name: Download the OpenStreetMap extracts and outlines, and merge them (DATA-018)
+        run: |
+          mkdir -p build/areas dist
+          I=0; PBFS=""; POLYS=""
+          for URL in $EXTRACT_URLS; do
+            I=$((I + 1))
+            curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -o "build/areas/$I.osm.pbf" "$URL"
+            PBFS="$PBFS build/areas/$I.osm.pbf"
+          done
+          I=0
+          for URL in $OUTLINE_URLS; do
+            I=$((I + 1))
+            curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -o "build/areas/$I.poly" "$URL"
+            POLYS="$POLYS build/areas/$I.poly"
+          done
+          # Geofabrik's extracts of one day share a timestamp; osmium merge does not keep it, so read it from the first.
+          OSM_DATE=$(osmium fileinfo -g header.option.osmosis_replication_timestamp build/areas/1.osm.pbf)
           echo "OSM_DATE=$OSM_DATE" >> "$GITHUB_ENV"
           echo "OSM data as of $OSM_DATE"
+          if [ "$I" -eq 1 ]; then mv build/areas/1.osm.pbf build/region.osm.pbf
+          else osmium merge $PBFS -o build/region.osm.pbf --overwrite && rm $PBFS; fi
+          # DATA-017: the outline is the union of the areas' outlines; the bounding box comes from it.
+          node data/scripts/region-manifest.mjs outline build/outline.geojson $POLYS | tee -a "$GITHUB_ENV"
+          echo "EXTRACT_URL=${EXTRACT_URLS// /, }" >> "$GITHUB_ENV"
 
       - name: Filter railways, stations and places (DATA-001, DATA-002)
         run: |
@@ -157,8 +177,13 @@ jobs:
             -L rail:build/rail.geojsonseq -L stations:build/stations.geojsonseq \
             --drop-densest-as-needed --extend-zooms-if-still-dropping
 
-      - name: Extract the basemap from the latest Protomaps build (WEB-002)
+      - name: Extract the basemap from the latest Protomaps build, cut to the region's outline (WEB-002, DATA-018, DATA-019)
+        env:
+          MAXZOOM_INPUT: ${{ inputs.basemap_maxzoom }}
         run: |
+          MAXZOOM="${MAXZOOM_INPUT:-$BASEMAP_DEFAULT_MAXZOOM}"
+          if ! [[ "$MAXZOOM" =~ ^[0-9]+$ ]]; then echo "::error::basemap_maxzoom must be a number"; exit 1; fi
+          echo "BASEMAP_MAXZOOM=$MAXZOOM" >> "$GITHUB_ENV"
           for i in $(seq 0 9); do
             D=$(date -u -d "-$i day" +%Y%m%d)
             if curl -fsI "https://build.protomaps.com/$D.pmtiles" > /dev/null; then break; fi
@@ -167,7 +192,7 @@ jobs:
           if [ -z "$D" ]; then echo "No Protomaps build found in the last 10 days"; exit 1; fi
           echo "BASEMAP_BUILD=$D" >> "$GITHUB_ENV"
           pmtiles extract "https://build.protomaps.com/$D.pmtiles" dist/basemap.pmtiles \
-            --bbox="$BBOX" --maxzoom="${{ inputs.basemap_maxzoom }}"
+            --region=build/outline.geojson --maxzoom="$MAXZOOM"
 
       - name: Build terrain tiles and the elevation grid (DATA-006, DATA-015)
         run: |
@@ -192,7 +217,7 @@ jobs:
             echo "| Source | Version | Licence |"
             echo "| --- | --- | --- |"
             echo "| OpenStreetMap via Geofabrik ($EXTRACT_URL) | $OSM_DATE | ODbL 1.0, © OpenStreetMap contributors |"
-            echo "| Protomaps basemap build | $BASEMAP_BUILD, max zoom ${{ inputs.basemap_maxzoom }} | ODbL 1.0, © OpenStreetMap contributors; Protomaps schema |"
+            echo "| Protomaps basemap build | $BASEMAP_BUILD, max zoom $BASEMAP_MAXZOOM, cut to the region's outline ($AREA_KM2 km²) | ODbL 1.0, © OpenStreetMap contributors; Protomaps schema |"
             if [ -n "$CENSUS_STATES" ]; then echo "| US Census 2020 redistricting data (PL 94-171) places and POP100, $CENSUS_STATES | 2020 | Public domain |"; fi
             echo "| AWS Terrain Tiles, terrarium, zoom 5 to ${{ inputs.terrain_maxzoom }} (https://registry.opendata.aws/terrain-tiles) | retrieved $(date -u +%Y-%m-%d) | 3DEP data courtesy of the U.S. Geological Survey; other sources per https://github.com/tilezen/joerd/blob/master/docs/attribution.md (DATA-016) |"
             node -e "for (const f of require('./build/services-$REGION.json').feeds) console.log('| ' + f.name + ' GTFS (' + f.url + '), rail only, in services-$REGION.json | timetable for ' + f.day + ', downloaded ' + f.downloaded + ' | ' + f.label + ' (' + f.terms + '). Not under the project licences (SVC-007) |')"
@@ -214,6 +239,18 @@ jobs:
             echo "No raw GTFS feed is published (SVC-007). The project's code is AGPL-3.0; user proposals are CC BY-SA 4.0 and are not part of this release."
           } | tee dist/SOURCES.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$REGION_GZ" -gt 2097152 ]; then echo "::warning::region-$REGION.json is over 2 MB gzipped (WEB-010)"; fi
+
+      - name: Check file sizes (DATA-019)
+        run: |
+          TOTAL=0; TOO_BIG=""
+          for f in dist/*; do
+            B=$(stat -c %s "$f"); TOTAL=$((TOTAL + B))
+            # GitHub refuses release files of 2 GiB or more.
+            if [ "$B" -gt 1900000000 ]; then TOO_BIG="$TOO_BIG $(basename "$f")"; fi
+          done
+          echo "Release total: $((TOTAL / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$TOO_BIG" ]; then echo "::error::Over 1.9 GB, the limit per release file:$TOO_BIG. Lower basemap_maxzoom or terrain_maxzoom"; exit 1; fi
+          if [ "$TOTAL" -gt 4000000000 ]; then echo "::warning::The release is over 4 GB, so three releases no longer fit in R2's 10 GB free tier (WEB-027)"; fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -245,3 +282,7 @@ jobs:
           if [ -z "$R2_ACCOUNT_ID" ]; then echo "::warning::R2 secrets are not set, so the data was not uploaded to R2"; exit 0; fi
           PREFIX=$(bash data/scripts/upload-r2.sh dist "$TAG")
           echo "Uploaded to R2 under \`$PREFIX/\`. To serve it, set \`prefix\` in apps/web/data-release.json to \`$PREFIX\`." >> "$GITHUB_STEP_SUMMARY"
+          # WEB-027: delete this region's older releases, keeping the served one, the one before it and this upload.
+          SERVED=$(node -p "require('./apps/web/data-release.json').prefix")
+          DELETED=$(bash data/scripts/prune-r2.sh "$REGION" "$SERVED" "$PREFIX")
+          echo "Deleted from R2: ${DELETED:-nothing}" | tr '\n' ' ' >> "$GITHUB_STEP_SUMMARY"
