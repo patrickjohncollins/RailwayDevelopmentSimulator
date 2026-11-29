@@ -1,10 +1,8 @@
-// SHR-005: the Colorado drafts in docs/proposals/colorado, offered in the Open menu beside the samples.
+// SHR-005: the Colorado draft in docs/proposals/colorado, offered in the proposal list (UI-024).
 import { sanitizeProposal, type Proposal, type Region } from '@rds/engine';
-import summit from '../../../../docs/proposals/colorado/summit-county.json' with { type: 'json' };
-import mountains from '../../../../docs/proposals/colorado/central-mountains.json' with { type: 'json' };
 import statewide from '../../../../docs/proposals/colorado/colorado-statewide.json' with { type: 'json' };
 
-const DRAFTS: unknown[] = [summit, mountains, statewide];
+const DRAFTS: unknown[] = [statewide];
 
 export const DRAFT_NAMES: string[] = DRAFTS.map((d) => String((d as { name: string }).name));
 

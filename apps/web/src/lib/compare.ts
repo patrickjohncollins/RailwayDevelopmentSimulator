@@ -7,7 +7,7 @@ import { linePath } from './bends.ts';
 export const OVERLAY_COLORS = ['#7b3fa0', '#c2185b', '#6d4c41', '#8d6e00', '#00838f', '#5e35b1', '#ad1457', '#4e342e', '#827717', '#006064'];
 export const overlayColor = (i: number): string => OVERLAY_COLORS[i % OVERLAY_COLORS.length];
 
-/** UI-024: an entry in the proposal list: samples, Colorado drafts, real-world proposals and saved ones. */
+/** UI-024: an entry in the proposal list: the Colorado draft, real-world proposals and saved ones. */
 export interface ListEntry { key: string; group: string; name: string; color: string }
 export interface Overlay { key: string; name: string; color: string; lines: Line[] }
 

@@ -3,7 +3,6 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
-import { SAMPLE_NAMES, sampleProposal } from './lib/samples.ts';
 // SHR-005: the Colorado drafts load on demand, so they stay out of the main bundle.
 const loadDrafts = () => import('./lib/drafts.ts');
 import { proposalFromHash, proposalHash } from './lib/share.ts';
@@ -109,7 +108,6 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [shown, setShown] = useState<string[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const list = useMemo(() => proposalList([
-    { group: 'Samples', prefix: 's', names: SAMPLE_NAMES },
     { group: 'Colorado drafts', prefix: 'd', names: drafts?.DRAFT_NAMES ?? [] },
     { group: 'Real-world proposals', prefix: 'p', names: services.projects.map((pr) => (isProposed(pr) ? pr.name : null)) }, // SHR-005, decision 0042
     { group: 'Saved in this browser', prefix: 'u', names: saved.map((x) => x.name) },
@@ -117,7 +115,6 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const entryProposal = useCallback((key: string): Proposal | null => {
     const i = +key.slice(1);
     try {
-      if (key[0] === 's') return sampleProposal(i, region);
       if (key[0] === 'd') return drafts ? drafts.draftProposal(i, region) : null;
       if (key[0] === 'p') { const pr = services.projects[i]; return pr ? projectProposal(pr, PALETTE[pr.mode][0]) : null; }
       return saved[i] ? sanitizeProposal(saved[i], region) : null;
@@ -370,7 +367,6 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         </div>}
       </aside>
       {welcome && <Welcome onStart={() => { load(blank()); setTab('lines'); closeWelcome(); }}
-        onSample={() => { load(sampleProposal(0, region)); setActive('s0'); setTab('results'); closeWelcome(); }}
         onDraft={() => openDraft(-1, () => { setTab('results'); closeWelcome(); })} onClose={closeWelcome} />}
     </div>
   );
@@ -425,13 +421,13 @@ function DrawBanner({ tool, line, onDone, onUndo }: { tool: Tool; line?: Line; o
 }
 
 /** UI-019: the first-run screen. */
-function Welcome({ onStart, onSample, onDraft, onClose }: { onStart(): void; onSample(): void; onDraft(): void; onClose(): void }) {
+function Welcome({ onStart, onDraft, onClose }: { onStart(): void; onDraft(): void; onClose(): void }) {
   return <div className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-h">
     <div className="welcomebox">
       <button className="x" aria-label="Close" onClick={onClose}>×</button>
       <h2 id="welcome-h">Build Colorado's railway</h2>
       <p>Draw high speed, regional and tram lines on a real map. See what they cost, how long trips take and who would ride, then share your proposal.</p>
-      <div className="row"><button className="primary" onClick={onStart}>Start drawing</button><button className="linkish" onClick={onSample}>See an example proposal</button><button className="linkish" onClick={onDraft}>Open the Colorado statewide draft</button></div>
+      <div className="row"><button className="primary" onClick={onStart}>Start drawing</button><button className="linkish" onClick={onDraft}>Open the Colorado statewide draft</button></div>
       <p className="small">Every cost and ridership figure is a placeholder estimate from the project's open specs, not an engineering study.</p>
     </div>
   </div>;

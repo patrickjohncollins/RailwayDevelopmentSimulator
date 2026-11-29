@@ -112,7 +112,7 @@ Status: Implemented · Verification: manual
 The map SHALL show a strip along its top edge with the three figures a player watches while building: daily riders (the change the proposal makes, SVC-009, with a sign), capital cost, and lifetime cost per trip with its grade (SIM-015). It has no budget or goals since decision 0041. Activating the strip SHALL open the Results tab (UI-014). The strip SHALL announce changes to assistive technology as one short sentence, and SHALL NOT replace the full figures in the Results tab (constitution 9). Before any line has two stations it SHALL say "Draw a line to see results".
 
 Acceptance:
-- Given the I-70 sample is open, then the strip shows riders, the capital cost and the cost per trip with its grade.
+- Given the Colorado statewide draft is open, then the strip shows riders, the capital cost and the cost per trip with its grade.
 
 ### UI-014 Tabbed side panel
 Status: Implemented · Verification: manual
@@ -148,7 +148,7 @@ The user's lines SHALL be the strongest marks on the map: cased, at least 4 px w
 ### UI-019 First-run screen
 Status: Implemented · Verification: manual
 
-The app SHALL open on a blank proposal, with no lines, unless the address holds a shared proposal (WEB-011), which it SHALL open instead (decision 0047). On a first visit with no shared proposal in the address, the app SHALL also show a welcome screen. It SHALL offer a button that starts a blank proposal with the map in view, a link that opens the sample proposal, a link that opens the Colorado statewide draft (SHR-005), and a close button. Closing it any way SHALL record in browser storage that it was seen, so it does not come back; if storage is blocked it MAY show again. The Learn tab SHALL offer a way to show it again.
+The app SHALL open on a blank proposal, with no lines, unless the address holds a shared proposal (WEB-011), which it SHALL open instead (decision 0047). On a first visit with no shared proposal in the address, the app SHALL also show a welcome screen. It SHALL offer a button that starts a blank proposal with the map in view, a link that opens the Colorado statewide draft (SHR-005), and a close button. Closing it any way SHALL record in browser storage that it was seen, so it does not come back; if storage is blocked it MAY show again. The Learn tab SHALL offer a way to show it again.
 
 ### UI-020 Phone bottom sheet
 Status: Implemented · Verification: manual
@@ -174,10 +174,10 @@ While a line tool is active or a line is being drawn, a banner on the map SHALL 
 ### UI-024 Several proposals on the map
 Status: Implemented · Verification: test
 
-The Share tab SHALL list every proposal the app can open (SHR-005): the samples, the Colorado drafts, the real-world proposals and those saved in the browser, grouped in that order. Each row SHALL have a box that shows or hides that proposal on the map, a swatch of its colour, its name and a way to open it. Each proposal SHALL keep one colour, given by its place in the list, so ticking another does not recolour the rest. Shown proposals SHALL be drawn beneath the open proposal, thinner than it and in their own colour, listed in the legend, and named when clicked. The open proposal SHALL stay the only one that can be edited and the only one scored; shown proposals SHALL NOT change any figure (decision 0046).
+The Share tab SHALL list every proposal the app can open (SHR-005): the Colorado draft, the real-world proposals and those saved in the browser, grouped in that order. Each row SHALL have a box that shows or hides that proposal on the map, a swatch of its colour, its name and a way to open it. Each proposal SHALL keep one colour, given by its place in the list, so ticking another does not recolour the rest. Shown proposals SHALL be drawn beneath the open proposal, thinner than it and in their own colour, listed in the legend, and named when clicked. The open proposal SHALL stay the only one that can be edited and the only one scored; shown proposals SHALL NOT change any figure (decision 0046).
 
 Acceptance:
-- Given the I-70 sample is open, when the user ticks the Colorado statewide draft and the Colfax tram, then both draw on the map in two colours while the scorecard still shows the I-70 sample alone.
+- Given the Colorado statewide draft is open, when the user ticks two real-world proposals, then both draw on the map in two colours while the scorecard still shows the statewide draft alone.
 
 ## Open questions
 
