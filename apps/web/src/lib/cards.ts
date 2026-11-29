@@ -39,9 +39,10 @@ export function stationCard(k: string, proposal: Proposal, R: NetworkResult, reg
     cost += MODES[l.mode].st; // SIM-008: each line pays for its own platform
   });
   if (!st) return null;
-  const trips = R.pairs.reduce((s, p) => s + (skey(p.a) === k || skey(p.b) === k ? p.T : 0), 0);
+  const nk = R.joins?.get(k) ?? k; // SIM-035: a station joined to one of today's services has that station's key
+  const trips = R.pairs.reduce((s, p) => s + (skey(p.a) === nk || skey(p.b) === nk ? p.T : 0), 0);
   const best = lines.reduce((m, x) => (CATCHMENT_KM[x.mode] > CATCHMENT_KM[m] ? x.mode : m), lines[0].mode);
-  return { name: st.name, key: k, lines, trips, transfers: lines.length > 1, cost, catchment: catchment(st, best, region, R.catch.get(k)?.pop), comments: proposal.comments.filter((c) => c.at === st!.name) };
+  return { name: st.name, key: k, lines, trips, transfers: lines.length > 1, cost, catchment: catchment(st, best, region, R.catch.get(nk)?.pop), comments: proposal.comments.filter((c) => c.at === st!.name) };
 }
 
 /** UI-005: the comments pinned to a line. */

@@ -513,6 +513,8 @@ export interface NetworkResult {
   peak: { id: string; n: string; riders: number };
   /** SIM-034: what each boarding station draws, by SIM-009 key. Empty with catchments 'each'. */
   catch: Map<string, StationCatchment>;
+  /** SIM-035: stations joined by position, from their own SIM-009 key to the key of the station they joined. */
+  joins: Map<string, string>;
 }
 
 /** Minimal binary heap for Dijkstra. Ties pop in insertion order, so results are deterministic (SIM-016). */
@@ -552,7 +554,40 @@ function pathLines(prev: Map<string, string>, b: string): number[] {
   return [...used];
 }
 
-export function network(lines: Line[], opt: NetworkOptions, region: Region): NetworkResult {
+/** SIM-035: how far a station without an id may be from a station with one to be joined to it (km). Placeholder. */
+export const JOIN_KM = 0.025;
+const JOIN_CELL = 0.001;
+
+/** SIM-035: a function giving each station the station it is joined to: itself, or a copy holding the id of the nearest id'd station within JOIN_KM. */
+export function stationJoiner(lines: Line[]): (s: Station) => Station {
+  const grid = new Map<string, Station[]>(), seen = new Map<Station, number>();
+  for (const L of lines) for (const s of L.st) if (s.id) {
+    seen.set(s, seen.size); // SIM-016: ties go to the station met first
+    const k = Math.floor(s.lon / JOIN_CELL) + ',' + Math.floor(s.lat / JOIN_CELL);
+    let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(s);
+  }
+  const memo = new Map<Station, Station>();
+  return (s) => {
+    if (s.id || !grid.size) return s;
+    let hit = memo.get(s);
+    if (hit) return hit;
+    const x = Math.floor(s.lon / JOIN_CELL), y = Math.floor(s.lat / JOIN_CELL); // a cell is ≥ 85 m, so the 3 × 3 block covers 25 m
+    let best: Station | undefined, bd = JOIN_KM, bi = Infinity;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const t of grid.get((x + dx) + ',' + (y + dy)) ?? []) {
+      const d = km(s, t), i = seen.get(t)!;
+      if (d < bd || (d === bd && i < bi)) { bd = d; best = t; bi = i; } // ties: first in line order
+    }
+    hit = best ? { ...s, id: best.id } : s;
+    memo.set(s, hit);
+    return hit;
+  };
+}
+
+export function network(lines0: Line[], opt: NetworkOptions, region: Region): NetworkResult {
+  const join = stationJoiner(lines0); // SIM-035: copies, so the proposal itself never changes
+  const lines = lines0.map((L) => (L.st.some((s) => join(s) !== s) ? { ...L, st: L.st.map(join) } : L));
+  const joins = new Map<string, string>();
+  for (const L of lines0) for (const s of L.st) { const j = join(s); if (j !== s && !joins.has(skey(s))) joins.set(skey(s), skey(j)); }
   const cache = stationCache(); // SIM-020
   const A = lines.map((l) => analyzeLine(l, region, cache));
   // SIM-009: expanded graph. "in:k" is the platform before boarding, "k|li" is on line li, "out:k" after alighting.
@@ -679,7 +714,7 @@ export function network(lines: Line[], opt: NetworkOptions, region: Region): Net
   const peak = days.reduce((x, y) => (y.riders > x.riders ? y : x));
   return {
     A, lineRiders, total, capex, opex, revY, recovery: opex ? revY / opex : 0, co2: (carKm * 340 * 0.17) / 1000, perTrip: life, pairs,
-    days, peak: { id: peak.id, n: peak.n, riders: peak.riders }, catch: C,
+    days, peak: { id: peak.id, n: peak.n, riders: peak.riders }, catch: C, joins,
   };
 }
 
