@@ -4,7 +4,8 @@ import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, e
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
 import { SAMPLE_NAMES, sampleProposal } from './lib/samples.ts';
-import { DRAFT_NAMES, draftProposal } from './lib/drafts.ts';
+// SHR-005: the Colorado drafts load on demand, so they stay out of the main bundle.
+const loadDrafts = () => import('./lib/drafts.ts');
 import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
 import { asset, SPIKE_COLORS } from './mapStyle.ts';
@@ -101,6 +102,9 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [msg, setMsg] = useState('');
   const [fitKey, setFitKey] = useState(0);
   const [saved, setSaved] = useState(readStore);
+  const [draftNames, setDraftNames] = useState<string[]>([]);
+  useEffect(() => { loadDrafts().then((m) => setDraftNames(m.DRAFT_NAMES)).catch(() => {}); }, []);
+  const openDraft = (i: number, then?: () => void) => loadDrafts().then((m) => { load(m.draftProposal(i < 0 ? m.DRAFT_NAMES.length - 1 : i, region)); setMsg('Opened.'); then?.(); }).catch(() => setMsg('Could not load the Colorado drafts.'));
   const [importText, setImportText] = useState<string | null>(null);
   const [kb, setKb] = useState<string | null>(null); // KB-006: null shows the simulator, '' the article list, else an article id
   const fareboxArticle = articleForFarebox(ARTICLES);
@@ -289,11 +293,12 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
             <label className="small" htmlFor="open">Open a sample, a Colorado draft or a saved proposal</label>
             <select id="open" value="" onChange={(e) => {
               const v = e.target.value; if (!v) return;
-              load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : v[0] === 'd' ? draftProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
+              if (v[0] === 'd') { openDraft(+v.slice(1)); return; }
+              load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
             }}>
               <option value="">Choose…</option>
               <optgroup label="Samples">{SAMPLE_NAMES.map((n, i) => <option key={n} value={'s' + i}>{n}</option>)}</optgroup>
-              <optgroup label="Colorado drafts">{DRAFT_NAMES.map((n, i) => <option key={n} value={'d' + i}>{n}</option>)}</optgroup>
+              <optgroup label="Colorado drafts">{draftNames.map((n, i) => <option key={n} value={'d' + i}>{n}</option>)}</optgroup>
               {saved.length > 0 && <optgroup label="Saved in this browser">{saved.map((s, i) => <option key={i} value={'u' + i}>{s.name}</option>)}</optgroup>}
             </select>
             <div className="row">
@@ -342,7 +347,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
       </aside>
       {welcome && <Welcome onStart={() => { load(blank()); setTab('lines'); closeWelcome(); }}
         onSample={() => { load(sampleProposal(0, region)); setTab('results'); closeWelcome(); }}
-        onDraft={() => { load(draftProposal(DRAFT_NAMES.length - 1, region)); setTab('results'); closeWelcome(); }} onClose={closeWelcome} />}
+        onDraft={() => openDraft(-1, () => { setTab('results'); closeWelcome(); })} onClose={closeWelcome} />}
     </div>
   );
 }
