@@ -63,3 +63,15 @@ export function lineProfile(st: Station[], segs: Segment[], maxPoints = 600): Li
   });
   return out;
 }
+
+export const ROTATE_STEP = 15, TILT_STEP = 10, MAX_TILT = 60;
+/** WEB-026: the 3D view a key moves to, or null when the key does not rotate or tilt the map. */
+export function viewForKey(key: string, shift: boolean, v: { bearing: number; pitch: number }): { bearing: number; pitch: number } | null {
+  if (!shift && (key === 'n' || key === 'N')) return { bearing: 0, pitch: v.pitch };
+  if (!shift) return null;
+  const turn = key === 'ArrowLeft' ? -ROTATE_STEP : key === 'ArrowRight' ? ROTATE_STEP : 0;
+  const tilt = key === 'ArrowUp' ? TILT_STEP : key === 'ArrowDown' ? -TILT_STEP : 0;
+  if (!turn && !tilt) return null;
+  const bearing = ((v.bearing + turn + 540) % 360) - 180; // keep within -180..180, as MapLibre does
+  return { bearing, pitch: Math.min(MAX_TILT, Math.max(0, v.pitch + tilt)) };
+}

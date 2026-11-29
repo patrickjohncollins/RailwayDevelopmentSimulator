@@ -144,3 +144,16 @@ test('WEB-021 a line profile joins its segments, marks stations and keeps the la
   assert.equal(p.maxGrade, Math.max(...a.segs.map((s) => s.grade)));
   assert.equal(T.lineProfile(line.st, E.analyzeLine(line, region(undefined)).segs), null);
 });
+
+test('WEB-026 Shift and the arrow keys rotate and tilt the 3D map, and N turns it north', async () => {
+  const { viewForKey } = await import('../apps/web/src/lib/terrain.ts');
+  const v = { bearing: 0, pitch: 45 };
+  assert.deepEqual(viewForKey('ArrowRight', true, v), { bearing: 15, pitch: 45 });
+  assert.deepEqual(viewForKey('ArrowLeft', true, v), { bearing: -15, pitch: 45 });
+  assert.deepEqual(viewForKey('ArrowLeft', true, { bearing: -175, pitch: 45 }), { bearing: 170, pitch: 45 });
+  assert.deepEqual(viewForKey('ArrowUp', true, { bearing: 30, pitch: 55 }), { bearing: 30, pitch: 60 });
+  assert.deepEqual(viewForKey('ArrowDown', true, { bearing: 30, pitch: 5 }), { bearing: 30, pitch: 0 });
+  assert.deepEqual(viewForKey('n', false, { bearing: 80, pitch: 40 }), { bearing: 0, pitch: 40 });
+  assert.equal(viewForKey('ArrowLeft', false, v), null); // plain arrows still pan
+  assert.equal(viewForKey('s', false, v), null); // tool keys are untouched
+});

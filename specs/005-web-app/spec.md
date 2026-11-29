@@ -177,7 +177,7 @@ The 20,000 people per column, the 50 pixel height, the 61 column cap, the 6 pixe
 ### WEB-018 Hillshade and 3D terrain
 Status: Implemented · Verification: manual
 
-When the region has terrain tiles (DATA-015), the map SHALL show hillshade from them under the railways at every zoom, and a "3D" control SHALL turn on MapLibre terrain from the same tiles with an exaggeration of 1.5 (placeholder), tilt the map to 45°, and allow tilting up to 60°. Turning 3D off SHALL return the map to north-up and flat, or to the spikes view's tilt while population spikes (WEB-017) are on; turning spikes off while 3D is on SHALL keep a 45° tilt. Drag rotation SHALL stay locked in both modes; on touch screens two-finger drag SHALL tilt only while 3D is on. The terrain credit of DATA-016 SHALL be shown while terrain is drawn. A region without terrain tiles SHALL show no hillshade and no 3D control.
+When the region has terrain tiles (DATA-015), the map SHALL show hillshade from them under the railways at every zoom, and a "3D" control SHALL turn on MapLibre terrain from the same tiles with an exaggeration of 1.5 (placeholder), tilt the map to 45°, and allow tilting up to 60°. Turning 3D off SHALL return the map to north-up and flat, or to the spikes view's tilt while population spikes (WEB-017) are on; turning spikes off while 3D is on SHALL keep a 45° tilt. On the flat map rotation SHALL stay locked and the map north-up; while 3D is on the map SHALL rotate and tilt as WEB-026 describes. The terrain credit of DATA-016 SHALL be shown while terrain is drawn. A region without terrain tiles SHALL show no hillshade and no 3D control.
 
 ### WEB-019 Drawing while tilted
 Status: Implemented · Verification: manual
@@ -214,3 +214,9 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).
 - 2026-11-29: the view-based spike scale is reverted to a fixed scale, and a large place shows as a cluster of columns, one per 20,000 people, instead of one tall column (owner's choice, WEB-017, decision 0045).
 - 2026-11-28: status sweep against the deployed site (part of T020). WEB-002 and WEB-005's map layers were checked when GitHub Pages was retired (WEB-015). On https://railsimulator.pages.dev the attribution reads "© OpenStreetMap contributors" with Protomaps and the terrain credit (WEB-004); the About panel shows the OSM date and the region file is 0.19 MB gzipped (WEB-010); the scorecard, busiest trips, four scenarios, samples, saving, share link and comments are all present (WEB-011). WEB-005's click details, WEB-006's tooltips, WEB-007 and WEB-012's dragging and inserting still need a person to try them on the map.
+
+### WEB-026 Rotating the 3D map
+Status: Implemented · Verification: test
+
+While 3D is on (WEB-018), the map SHALL rotate as well as tilt: right-drag (or Ctrl-drag) rotates and tilts, and on touch screens two fingers twist to rotate and drag up or down to tilt. Shift with the left and right arrow keys SHALL rotate the map by 15°, Shift with the up and down arrow keys SHALL tilt it by 10° within 0° to 60°, and N SHALL turn it back to north, unless the focus is in a text field. A compass button under the zoom buttons SHALL show the map's heading and turn it back to north when pressed, keeping the tilt; it SHALL be hidden on the flat map. Drawing and editing (WEB-019) SHALL work at any heading, since snapping is by screen distance and clicks are with the left button or one finger.
+

@@ -1,5 +1,5 @@
 // The map: basemap, OSM railways, towns, population spikes and the user's proposal, plus drawing and editing (WEB-002 to WEB-007,
-// WEB-012, WEB-017), hillshade and 3D terrain (WEB-018, WEB-019) and tunnels and viaducts (WEB-020).
+// WEB-012, WEB-017), hillshade and 3D terrain (WEB-018, WEB-019, WEB-026) and tunnels and viaducts (WEB-020).
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, MapGeoJSONFeature } from 'maplibre-gl';
@@ -12,7 +12,7 @@ import { addBend, freehandVia, linePath, moveBend, moveStation, removeBend, remo
 import { previewSegment, type Tool } from './lib/preview.ts';
 import { catchment, circle } from './lib/cards.ts';
 import { buildStyle, hillshadeLayer, RAIL_LAYERS, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
-import { lineSlices } from './lib/terrain.ts';
+import { lineSlices, viewForKey } from './lib/terrain.ts';
 import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
@@ -100,12 +100,13 @@ export function MapView(props: Props) {
     const { region } = live.current;
     const map = new maplibregl.Map({
       container: el.current!, style: buildStyle(prefersDark()), bounds: region.bbox as [number, number, number, number],
-      minZoom: 6, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018: right-drag tilts once 3D enables it
+      minZoom: 6, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018, WEB-026: right-drag rotates and tilts once 3D enables it
       attributionControl: false, // SVC-007: added below, and replaced when today's services change
     });
     map.touchZoomRotate.disableRotation();
     map.touchPitch.disable();
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.keyboard.disableRotation(); // WEB-026: Shift and the arrow keys rotate only in 3D
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), 'top-right'); // WEB-026: the compass shows only in 3D (CSS)
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     mapRef.current = map;
     attrRef.current = new maplibregl.AttributionControl({ compact: compactAttribution() }); // UI-022
@@ -368,27 +369,49 @@ export function MapView(props: Props) {
     map.addLayer(hillshadeLayer, before);
     apply3d();
   }
-  /** WEB-018: 3D terrain and tilt on or off. Drag rotation stays locked; the mouse and two fingers only tilt. */
+  /** WEB-018, WEB-026: 3D terrain on or off. In 3D the mouse and two fingers rotate and tilt; the flat map stays north-up. */
   function apply3d() {
     const map = mapRef.current;
     if (!map || !map.getSource('terrain')) return;
     const on = live.current.terrain3d;
-    const dr = map.dragRotate as unknown as { _mouseRotate?: { disable(): void }; _mouseRoll?: { disable(): void } };
+    const dr = map.dragRotate as unknown as { _mouseRoll?: { disable(): void } };
+    map.getContainer().classList.toggle('rot3d', on); // WEB-026: shows the compass
     if (on) {
       map.setTerrain({ source: 'terrain', exaggeration: TERRAIN_EXAGGERATION });
       map.dragRotate.enable();
-      dr._mouseRotate?.disable(); dr._mouseRoll?.disable(); // keep north up: right-drag tilts only
+      dr._mouseRoll?.disable(); // WEB-026: rotate and tilt, but never roll
+      map.touchZoomRotate.enableRotation();
+      map.keyboard.enableRotation(); // WEB-026: with the map focused, MapLibre's own 15° and 10° steps
       map.touchPitch.enable();
       map.easeTo({ pitch: Math.max(TILT_3D, map.getPitch()), bearing: 0 });
     } else {
       map.setTerrain(null);
       map.dragRotate.disable();
+      map.touchZoomRotate.disableRotation();
+      map.keyboard.disableRotation();
       map.touchPitch.disable();
       map.easeTo({ pitch: live.current.spikes ? SPIKE_PITCH : 0, bearing: 0 }); // WEB-017 keeps its own tilt
     }
   }
   useEffect(applyTerrain, [props.hasTerrain]);
   useEffect(apply3d, [props.terrain3d]);
+  // WEB-026: Shift and the arrow keys rotate and tilt the 3D map, and N turns it north.
+  useEffect(() => {
+    if (!props.terrain3d) return;
+    let target: { bearing: number; pitch: number } | null = null; // where the last key press is heading, so quick presses add up
+    const onKey = (e: KeyboardEvent) => {
+      const map = mapRef.current;
+      if (!map || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
+      if ((e.target as HTMLElement).getAttribute?.('role') === 'tab') return; // UI-014: arrow keys belong to the tab list
+      const v = viewForKey(e.key, e.shiftKey, map.isMoving() && target ? target : { bearing: map.getBearing(), pitch: map.getPitch() });
+      if (!v || (e.key !== 'n' && e.key !== 'N' && e.target instanceof Node && map.getCanvasContainer().contains(e.target))) return; // the focused map handles its own arrows
+      e.preventDefault();
+      target = v;
+      map.easeTo({ ...v, duration: 300 });
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [props.terrain3d]);
 
   function drawProposal() {
     const map = mapRef.current;

@@ -226,7 +226,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         {card?.kind === 'service' && proposal.lines[card.li] && <ServiceWindow line={proposal.lines[card.li]} region={region} onClose={() => setCard(null)}
           onChange={(f) => edit((p) => { p.lines[card.li] = f(p.lines[card.li]); return p; })} />}
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
-          title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
+          title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag to rotate and tilt, or Shift and the arrow keys; on a phone, twist or drag with two fingers'}>{terrain3d ? '2D' : '3D'}</button>}
         <Legend spikes={spikes} onSpikes={setSpikes} existing={existing} planned={plannedOn} shown={overlays} />
       </div>
       <aside className={'panel' + (kb !== null ? ' reading' : '')} aria-label="Proposal panel">
