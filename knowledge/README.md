@@ -21,7 +21,7 @@ Article text in this folder is licensed [CC BY-SA 4.0](https://creativecommons.o
    ---
    ```
 
-   `modes` lists the modes the article covers (`hsr`, `reg`, `tram`). `requirements` lists the requirement IDs the article informs. Both may be empty, but each ID must exist in a spec.
+   `modes` lists the modes the article covers (`hsr`, `reg`, `tram`, `brt`). `requirements` lists the requirement IDs the article informs. Both may be empty, but each ID must exist in a spec.
 3. Write in plain words. Lead each section with its point, then give the numbers in a table with units.
 4. End with `## Sources`: at least two `https` links to pages you actually read (KB-002). Mark numbers you calculated from sources as derived, and call any number the engine uses without a source a placeholder.
 5. Link another article with `[text](kb:article-id)`.

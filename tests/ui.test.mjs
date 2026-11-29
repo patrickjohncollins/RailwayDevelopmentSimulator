@@ -9,8 +9,9 @@ const R = E.COLORADO;
 const at = (n) => { const p = R.places.find((x) => x.n === n); return { id: p.id, name: n, lon: p.lon, lat: p.lat }; };
 const line = (mode, st) => ({ name: 'Test', mode, hw: 30, hours: 18, st });
 
-test('UI-001 every tool has a key, and keys pick tools', () => {
-  assert.deepEqual(TOOLS.map((t) => t.id), ['select', 'hsr', 'reg', 'tram', 'station', 'bend', 'remove']);
+test('UI-001 SIM-037 every tool has a key, and keys pick tools', () => {
+  assert.deepEqual(TOOLS.map((t) => t.id), ['select', 'hsr', 'reg', 'tram', 'brt', 'station', 'bend', 'remove']);
+  assert.equal(toolForKey('4'), 'brt', 'SIM-037');
   assert.equal(toolForKey('2'), 'reg');
   assert.equal(toolForKey('v'), 'select');
   assert.equal(toolForKey('S'), 'station');
@@ -55,7 +56,7 @@ test('UI-003 warnings name the value and the limit, and stay on the committed li
 import { catchment, circle, stationCard, CATCHMENT_KM } from '../apps/web/src/lib/cards.ts';
 
 test('UI-006 SIM-034 the catchment counts towns whose centre is inside the mode radius', () => {
-  assert.deepEqual(CATCHMENT_KM, { tram: 1, reg: 3, hsr: 10 });
+  assert.deepEqual(CATCHMENT_KM, { tram: 1, brt: 1, reg: 3, hsr: 10 });
   const d = at('Denver'), place = R.places.find((p) => p.n === 'Denver');
   const c = catchment(d, 'hsr', R);
   const expect = R.places.filter((t) => E.km(d, t) <= 10);
