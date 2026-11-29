@@ -94,6 +94,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | 0031 | [A second, contrasting region](0031-a-second-contrasting-region.md) | medium | Switzerland or the Netherlands |
 | 0032 | [Global data architecture](0032-global-data-architecture.md) | large, design first | – |
 | 0038 | [Connecting Colorado at three scales](0038-connecting-colorado-at-three-scales.md) | medium | Adopt the three drafts in docs/proposals/colorado as reference proposals: Summit trams, then I-70 Mountain Rail, then a statewide network with Front Range high speed and city trams; I-70 as hourly regional rail with a base tunnel under the Continental Divide from Bakerville to Silverthorne, rather than high speed or a line over Loveland Pass |
+| 0048 | [Improve the Colorado statewide draft](0048-improve-the-statewide-draft.md) | – | Greeley regional every 30 minutes, instead of hourly; Drop the Roaring Fork and Western Slope line, which drew 660 riders a day for $3.0B; Drop the Colfax tram, since East Colfax BRT in the baseline already carries its riders; Run the Summit County lines as bus rapid transit instead of trams, and start the Snake River line at Frisco because I-70 rail serves Copper Mountain; End I-70 Mountain Rail at Eagle County Airport, without Gypsum and Glenwood Canyon |
 
 ¹ Made in the project chat; this record is its first written account.
 

@@ -3,11 +3,11 @@
   "author": "Patrick, drafted with Claude",
   "lines": [
     {
-      "name": "Blue River tram",
-      "mode": "tram",
+      "name": "Blue River BRT",
+      "mode": "brt",
       "hw": 15,
       "hours": 18,
-      "color": "#178a5c",
+      "color": "#c25e00",
       "st": [
         {"name":"Breckenridge","lon":-106.04655,"lat":39.48291,"via":[[-106.052,39.5],[-106.063,39.518]]},
         {"name":"Farmers Korner","lon":-106.075,"lat":39.535,"via":[[-106.082,39.552]]},
@@ -17,13 +17,12 @@
       ]
     },
     {
-      "name": "Tenmile and Snake River tram",
-      "mode": "tram",
+      "name": "Snake River BRT",
+      "mode": "brt",
       "hw": 15,
       "hours": 18,
-      "color": "#2aa876",
+      "color": "#a34a7a",
       "st": [
-        {"name":"Copper Mountain","lon":-106.151,"lat":39.501,"via":[[-106.1425,39.51],[-106.145,39.52],[-106.1375,39.5275],[-106.1425,39.54],[-106.1275,39.565],[-106.1075,39.575]]},
         {"name":"Frisco","lon":-106.09283,"lat":39.57686,"via":[[-106.078,39.592],[-106.068,39.612],[-106.058,39.624]]},
         {"name":"Dillon","lon":-106.0433,"lat":39.63027,"via":[[-106.02,39.626],[-105.995,39.613]]},
         {"name":"Keystone","lon":-105.97009,"lat":39.60728}
@@ -47,9 +46,7 @@
         {"name":"Avon","lon":-106.52224,"lat":39.63428,"via":[[-106.53,39.6375],[-106.5375,39.635],[-106.55,39.64],[-106.555,39.6375],[-106.57,39.6375],[-106.5825,39.6425],[-106.5875,39.64]]},
         {"name":"Edwards","lon":-106.59396,"lat":39.64412,"via":[[-106.5975,39.6475],[-106.595,39.65],[-106.6025,39.6525],[-106.615,39.65],[-106.64,39.66],[-106.6475,39.6725],[-106.65,39.685],[-106.66,39.695],[-106.6625,39.6925],[-106.68,39.7025],[-106.6875,39.705],[-106.6875,39.7025],[-106.6975,39.7125],[-106.7075,39.7125],[-106.7425,39.695],[-106.75,39.685],[-106.75,39.6875],[-106.785,39.6725],[-106.8,39.67]]},
         {"name":"Eagle","lon":-106.82787,"lat":39.65477,"via":[[-106.835,39.65],[-106.8425,39.6525],[-106.875,39.645],[-106.915,39.6475]]},
-        {"name":"Eagle County Airport","lon":-106.917,"lat":39.643,"via":[[-106.925,39.64],[-106.9425,39.6425]]},
-        {"name":"Gypsum","lon":-106.95171,"lat":39.64693,"via":[[-106.965868,39.649644],[-106.972526,39.649858],[-106.989184,39.650072],[-106.995842,39.647786],[-107.0125,39.6455],[-107.02,39.64475],[-107.0325,39.644],[-107.05,39.64825],[-107.06,39.6475],[-107.0675,39.6404],[-107.0825,39.6383],[-107.0925,39.6337],[-107.1025,39.6291],[-107.1075,39.6245],[-107.1225,39.6215],[-107.1325,39.616],[-107.1425,39.613],[-107.1475,39.61],[-107.1575,39.60675],[-107.17,39.601]]},
-        {"name":"Glenwood Springs","lon":-107.32317,"lat":39.54802}
+        {"name":"Eagle County Airport","lon":-106.917,"lat":39.643}
       ]
     },
     {
@@ -72,46 +69,13 @@
     {
       "name": "Greeley regional",
       "mode": "reg",
-      "hw": 60,
+      "hw": 30,
       "hours": 18,
       "color": "#5a8fd6",
       "st": [
         {"name":"Greeley","lon":-104.70913,"lat":40.42331,"via":[[-104.78,40.1]]},
         {"name":"Brighton","lon":-104.81108,"lat":39.98372,"via":[[-104.92,39.85]]},
         {"name":"Denver Union Station","lon":-105.00075,"lat":39.75363}
-      ]
-    },
-    {
-      "name": "Roaring Fork and Western Slope",
-      "mode": "reg",
-      "hw": 60,
-      "hours": 18,
-      "color": "#2c6e9e",
-      "st": [
-        {"name":"Aspen","lon":-106.82356,"lat":39.19111,"via":[[-106.86,39.215],[-106.87,39.2275],[-106.87,39.2375],[-106.89,39.2675],[-106.885,39.275],[-106.895,39.2875],[-106.9325,39.3],[-106.9375,39.315],[-106.955,39.3275],[-106.99,39.3325],[-107.02,39.36],[-107.0225,39.3575],[-107.0275,39.37]]},
-        {"name":"Basalt","lon":-107.03282,"lat":39.36887,"via":[[-107.035,39.365],[-107.0775,39.3675],[-107.0975,39.385],[-107.1375,39.405],[-107.1975,39.405]]},
-        {"name":"Carbondale","lon":-107.21124,"lat":39.40056,"via":[[-107.2225,39.4125],[-107.255,39.4325],[-107.2775,39.4725],[-107.2875,39.4775],[-107.3025,39.4925],[-107.31,39.51],[-107.315,39.5125],[-107.3225,39.525],[-107.3275,39.54]]},
-        {"name":"Glenwood Springs","lon":-107.32317,"lat":39.54802,"via":[[-107.345,39.56],[-107.3625,39.56],[-107.3675,39.5625],[-107.4,39.5575],[-107.4375,39.575],[-107.465,39.57],[-107.4675,39.575],[-107.475,39.575],[-107.495,39.565],[-107.5225,39.57],[-107.5275,39.5675],[-107.53,39.5725]]},
-        {"name":"New Castle","lon":-107.53496,"lat":39.57148,"via":[[-107.5425,39.575],[-107.5375,39.5725],[-107.5425,39.5675],[-107.575,39.55],[-107.59,39.55],[-107.6,39.545],[-107.63,39.54],[-107.68,39.54],[-107.69,39.535],[-107.75,39.535],[-107.765,39.5275],[-107.78,39.5275],[-107.785,39.53]]},
-        {"name":"Rifle","lon":-107.78312,"lat":39.5347,"via":[[-107.785,39.53],[-107.795,39.525],[-107.805,39.525],[-107.8175,39.52],[-107.8375,39.52],[-107.855,39.5125],[-107.865,39.5075],[-107.8825,39.4875],[-107.9,39.5],[-107.92,39.4925],[-107.935,39.4975],[-107.9875,39.4725],[-108.015,39.4725]]},
-        {"name":"Parachute","lon":-108.05296,"lat":39.45369,"via":[[-108.065,39.4325],[-108.1025,39.395],[-108.1325,39.38],[-108.155,39.36],[-108.175,39.35],[-108.255,39.2675],[-108.26,39.2575],[-108.2575,39.2425],[-108.2725,39.235],[-108.26,39.225],[-108.2575,39.21],[-108.2825,39.195],[-108.285,39.18],[-108.3,39.17],[-108.3225,39.135],[-108.3225,39.1175],[-108.3425,39.115],[-108.3575,39.1075],[-108.3925,39.105],[-108.475,39.07]]},
-        {"name":"Grand Junction","lon":-108.57059,"lat":39.06459}
-      ]
-    },
-    {
-      "name": "Colfax Avenue tram",
-      "mode": "tram",
-      "hw": 8,
-      "hours": 20,
-      "color": "#178a5c",
-      "st": [
-        {"name":"Colfax and Wadsworth","lon":-105.08143,"lat":39.73669},
-        {"name":"Colfax and Sheridan","lon":-105.05322,"lat":39.73513},
-        {"name":"Civic Center","lon":-104.987,"lat":39.74},
-        {"name":"Capitol Hill","lon":-104.958,"lat":39.74},
-        {"name":"Colorado Boulevard","lon":-104.941,"lat":39.74},
-        {"name":"Colfax and Yosemite","lon":-104.884,"lat":39.74},
-        {"name":"Anschutz Medical Campus","lon":-104.827,"lat":39.7402}
       ]
     },
     {
@@ -157,5 +121,10 @@
       ]
     }
   ],
-  "comments": [{"who":"Claude","at":"Blue River tram","text":"Follows CO 9 and the Dillon Reservoir shore. The model prices mountain tram at about $74M per km (placeholder costs), so this is worth building only as the feeder for I-70 rail."},{"who":"Claude","at":"Tenmile and Snake River tram","text":"Shares Frisco to Dillon with the Blue River tram, so that stretch has a tram every 7 to 8 minutes. Copper Mountain to Frisco runs up Tenmile Canyon beside the bike path."},{"who":"Claude","at":"I-70 Mountain Rail","text":"Georgetown to Silverthorne assumes a base tunnel under the Continental Divide from Bakerville, about 30 km in the model. Vail Pass is drawn on the surface and comes out as long viaducts; a tunnel there is the obvious alternative to test."},{"who":"Claude","at":"I-70 Mountain Rail","text":"Glenwood Canyon is drawn by hand along I-70 and the river because the elevation grid is too coarse to see the canyon floor; its tunnel and viaduct figures are overstated."},{"who":"Claude","at":"Colfax Avenue tram","text":"RTD is building East Colfax Bus Rapid Transit on this street (under construction since 2024, first section open in 2026), and it is in the baseline (SVC-018). Scored against it, this tram adds almost no riders; it is worth testing only as a replacement for the BRT."},{"who":"Claude","at":"Front Range high speed","text":"Mostly beside the BNSF and Joint Line freight corridors. Compare with the Colorado Connector (Front Range Passenger Rail) project, which runs regional trains on existing track."},{"who":"Claude","at":"Greeley regional","text":"Uses the UP Greeley Subdivision. Brighton gives an interchange with nothing yet; an N Line extension would."},{"who":"Claude","at":"Roaring Fork and Western Slope","text":"Aspen to Glenwood reuses the old Rio Grande branch, now the Rio Grande Trail, so the trail would need to move beside it. Glenwood to Grand Junction runs beside the UP main line used by the California Zephyr."}]
+  "comments": [{"who":"Claude","at":"Blue River BRT","text":"Follows CO 9 and the Dillon Reservoir shore. Bus rapid transit instead of a tram: in the model it carries almost as many riders for about a third of the cost, because these are small towns where a tram has little to fill it. Feeds I-70 rail at Frisco and Silverthorne."},
+    {"who":"Claude","at":"Snake River BRT","text":"Shares Frisco to Dillon with the Blue River BRT, so that stretch has a bus every 7 to 8 minutes. Copper Mountain is left to I-70 rail, which already stops there."},
+    {"who":"Claude","at":"I-70 Mountain Rail","text":"Georgetown to Silverthorne assumes a base tunnel under the Continental Divide from Bakerville, about 30 km in the model. Vail Pass is drawn on the surface and comes out as long viaducts; a tunnel there is the obvious alternative to test."},
+    {"who":"Claude","at":"I-70 Mountain Rail","text":"Ends at Eagle County Airport. Gypsum and Glenwood Canyon cost $1.5B in the model and added about 400 riders a day; the canyon is also where the elevation grid is too coarse to trust."},
+    {"who":"Claude","at":"Front Range high speed","text":"Mostly beside the BNSF and Joint Line freight corridors. Compare with the Colorado Connector (Front Range Passenger Rail) project, which runs regional trains on existing track."},
+    {"who":"Claude","at":"Greeley regional","text":"Uses the UP Greeley Subdivision. Brighton gives an interchange with nothing yet; an N Line extension would. Every 30 minutes: in the model that adds about 4,000 riders a day and lowers the cost per trip."}]
 }
