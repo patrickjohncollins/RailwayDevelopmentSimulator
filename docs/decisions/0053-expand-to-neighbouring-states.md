@@ -22,6 +22,9 @@ How should the model grow from Colorado to the states around it: Wyoming, Nebras
 - **Rejected:** A separate region per state, which cannot score a line that crosses a border until proposals are keyed by coordinates (decision 0032)
 - **Chosen:** Build a region manifest and a generic multi-state data build first, then add states: Wyoming, then Utah, New Mexico and Arizona, then Kansas, Nebraska and Oklahoma
 - **Rejected:** Add all seven states in one build, which leaves no point to check sizes, build time and the engine's speed before they grow tenfold
+- **Chosen:** A new region, `colorado-neighbours` ("Colorado and Wyoming" to start), that gains each state in turn, while `colorado` stays buildable on its own; the site moves to it only when its data build is served
+- **Rejected:** Growing the `colorado` region itself, whose name and file names would then be wrong
+- **Chosen:** One curated file per state, joined by the build, so states share their visitor multipliers, ranges and projects across regions
 - **Chosen:** Basemap to zoom 14 for large regions, clipped to the states' outline, with a size guard per release file
 - **Chosen:** Keep only the served release and the one before it in R2, deleting older ones after each upload
 - **Chosen:** A coarser elevation grid for large regions, the finest spacing that keeps it to 8 million points (step 2)
@@ -30,7 +33,7 @@ How should the model grow from Colorado to the states around it: Wyoming, Nebras
 
 ## Consequences
 
-The steps are one pull request each, reported between steps: (1) region manifest and multi-state build (DATA-017 to DATA-019, WEB-027, CAL-009); (2) elevation in the browser (WEB-028); (3) the states, each with its curated file. Every local transit feed's terms are checked before its derived data is published (SVC-001). Amtrak is already in the national feed. No data build that publishes runs until Patrick asks for it.
+The steps are one pull request each, reported between steps: (1) region manifest and multi-state build (DATA-017 to DATA-019, WEB-027, CAL-009); (2) elevation in the browser (WEB-028); (3) the states, each with its curated file. Every local transit feed's terms are checked before its derived data is published (SVC-001). Amtrak is already in the national feed. No data build that publishes runs until Patrick asks for it. Until CAL-009 is built, every state in the region takes Colorado's fitted seasonal profiles.
 
 All seven states make the region about seven times Colorado's land area. Estimated sizes, scaled from the Colorado release of 27 November 2026 and not measured: about 3 to 3.5 GB per release at zoom 14, against 0.7 GB today. Nothing in the ridership model is calibrated on Colorado yet, so no fit is lost; the seasonal profiles and visitor multipliers are per state.
 

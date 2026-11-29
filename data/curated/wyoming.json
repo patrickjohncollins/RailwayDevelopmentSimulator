@@ -1,0 +1,40 @@
+{
+  "region": "wyoming",
+  "note": "Hand-curated inputs for Wyoming that OpenStreetMap does not provide. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Wyoming has no passenger rail today and no local rail transit feed; Amtrak's national feed is listed in colorado.json.",
+  "gtfs": [],
+  "projects": [
+    {
+      "name": "Front Range rail, Fort Collins to Cheyenne",
+      "status": "proposed",
+      "mode": "reg",
+      "note": "Extension north of the Colorado Connector studied by WYDOT and pursued by the City of Cheyenne's Passenger Rail Commission; no service plan or funding. Headway and hours are placeholders",
+      "source": "https://www.dot.state.wy.us/files/live/sites/wydot/files/shared/Planning/Passenger%20Rail%20Interim%20Report.pdf",
+      "stops": ["Fort Collins", "Cheyenne"]
+    }
+  ],
+  "visitors": {
+    "Cheyenne": 0.2,
+    "Laramie": 0.3,
+    "Jackson": 4,
+    "Teton Village": 6,
+    "Cody": 1.5,
+    "Thermopolis": 1,
+    "Pinedale": 1,
+    "Sheridan": 0.3
+  },
+  "profiles": {
+    "Cheyenne": "commute",
+    "Laramie": "commute",
+    "Casper": "commute",
+    "Jackson": "resort",
+    "Teton Village": "resort"
+  },
+  "ranges": [
+    [-105.35, 42.0, 0.15, 0.6, 0.5, "Laramie Mountains"],
+    [-106.3, 41.3, 0.2, 0.3, 0.7, "Medicine Bow Mountains"],
+    [-109.45, 43.0, 0.25, 0.45, 0.9, "Wind River Range"],
+    [-110.8, 43.75, 0.08, 0.3, 0.9, "Teton Range"],
+    [-107.2, 44.4, 0.25, 0.5, 0.7, "Bighorn Mountains"],
+    [-109.9, 44.3, 0.3, 0.4, 0.8, "Absaroka Range"]
+  ]
+}

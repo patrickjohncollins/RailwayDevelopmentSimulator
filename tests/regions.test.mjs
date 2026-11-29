@@ -12,14 +12,40 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const manifests = readdirSync(join(root, 'data/regions')).filter((f) => f.endsWith('.json'));
 const read = (f) => JSON.parse(readFileSync(join(root, 'data/regions', f), 'utf8'));
 
-test('DATA-017 every region manifest is valid, named after its id, and has a curated file', () => {
+test('DATA-017 every region manifest is valid, named after its id, and its areas\' curated files exist', () => {
   assert.ok(manifests.length > 0);
   for (const f of manifests) {
     const m = read(f);
     assert.deepEqual(checkManifest(m), [], f);
     assert.equal(f, `${m.id}.json`);
-    JSON.parse(readFileSync(join(root, 'data/curated', `${m.id}.json`), 'utf8'));
+    for (const a of m.areas) if (a.curated) JSON.parse(readFileSync(join(root, 'data/curated', `${a.curated}.json`), 'utf8'));
   }
+});
+
+test('DATA-017 the areas\' curated files are joined, feeds once and the first area winning', async () => {
+  const { mergeCurated } = await import('../data/scripts/merge-curated.mjs');
+  const co = JSON.parse(readFileSync(join(root, 'data/curated/colorado.json'), 'utf8'));
+  const wy = JSON.parse(readFileSync(join(root, 'data/curated/wyoming.json'), 'utf8'));
+  const { curated, clashes } = mergeCurated('colorado-neighbours', [co, wy, { gtfs: [co.gtfs[0]], visitors: { Denver: 9 } }]);
+  assert.equal(curated.region, 'colorado-neighbours');
+  assert.equal(curated.gtfs.length, co.gtfs.length);
+  assert.equal(curated.projects.length, co.projects.length + wy.projects.length);
+  assert.equal(curated.visitors.Denver, co.visitors.Denver);
+  assert.equal(curated.visitors.Jackson, 4);
+  assert.equal(curated.ranges.length, co.ranges.length + wy.ranges.length);
+  assert.deepEqual(clashes, ['visitors.Denver']);
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
+  assert.doesNotMatch(workflow, /data\/curated\/\$REGION/);
+  assert.match(workflow, /merge-curated\.mjs "\$REGION" build\/curated\.json \$CURATED_FILES/);
+});
+
+test('DATA-017 the Colorado and Wyoming region joins both states, with a curated Cheyenne link', () => {
+  const m = read('colorado-neighbours.json');
+  assert.deepEqual(m.areas.map((a) => a.name), ['Colorado', 'Wyoming']);
+  assert.equal(buildEnv(m).CENSUS_STATES, 'Colorado:co,Wyoming:wy');
+  const wy = JSON.parse(readFileSync(join(root, 'data/curated/wyoming.json'), 'utf8'));
+  assert.deepEqual(wy.gtfs, []);
+  assert.ok(wy.projects.some((p) => p.stops.includes('Cheyenne') && p.stops.includes('Fort Collins')));
 });
 
 test('DATA-017 a bad manifest is refused before any download', () => {
@@ -34,7 +60,7 @@ test('DATA-017 the build settings come from the manifest, joining every area', (
   const co = read('colorado.json');
   assert.deepEqual(buildEnv(co), {
     REGION: 'colorado', REGION_NAME: 'Colorado', EXTRACT_URLS: co.areas[0].extract, OUTLINE_URLS: co.areas[0].outline,
-    CENSUS_STATES: 'Colorado:co', TMAS_STATE: '08', TMAS_STATE_CODE: 'CO', TMAS_YEAR: '2025',
+    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATE: '08', TMAS_STATE_CODE: 'CO', TMAS_YEAR: '2025',
   });
   const two = { ...co, id: 'two', name: 'Two', areas: [co.areas[0], { name: 'Wyoming', extract: 'https://e.org/wyoming-latest.osm.pbf', outline: 'https://e.org/wyoming.poly', census: 'Wyoming:wy' }] };
   const env = buildEnv(two);
