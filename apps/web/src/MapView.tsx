@@ -105,7 +105,7 @@ export function MapView(props: Props) {
     });
     map.touchZoomRotate.disableRotation();
     map.touchPitch.disable();
-    map.keyboard.disableRotation(); // WEB-026: Shift and the arrow keys are handled below, only in 3D
+    map.keyboard.disableRotation(); // WEB-026: Shift and the arrow keys rotate only in 3D
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), 'top-right'); // WEB-026: the compass shows only in 3D (CSS)
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     mapRef.current = map;
@@ -381,12 +381,14 @@ export function MapView(props: Props) {
       map.dragRotate.enable();
       dr._mouseRoll?.disable(); // WEB-026: rotate and tilt, but never roll
       map.touchZoomRotate.enableRotation();
+      map.keyboard.enableRotation(); // WEB-026: with the map focused, MapLibre's own 15° and 10° steps
       map.touchPitch.enable();
       map.easeTo({ pitch: Math.max(TILT_3D, map.getPitch()), bearing: 0 });
     } else {
       map.setTerrain(null);
       map.dragRotate.disable();
       map.touchZoomRotate.disableRotation();
+      map.keyboard.disableRotation();
       map.touchPitch.disable();
       map.easeTo({ pitch: live.current.spikes ? SPIKE_PITCH : 0, bearing: 0 }); // WEB-017 keeps its own tilt
     }
@@ -401,7 +403,7 @@ export function MapView(props: Props) {
       if (!map || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if ((e.target as HTMLElement).getAttribute?.('role') === 'tab') return; // UI-014: arrow keys belong to the tab list
       const v = viewForKey(e.key, e.shiftKey, { bearing: map.getBearing(), pitch: map.getPitch() });
-      if (!v) return;
+      if (!v || (e.key !== 'n' && e.key !== 'N' && map.getCanvasContainer().contains(e.target as Node))) return; // the focused map handles its own arrows
       e.preventDefault();
       map.easeTo({ ...v, duration: 300 });
     };
