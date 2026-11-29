@@ -32,21 +32,21 @@ Acceptance:
 ### SIM-002 Mode parameters
 Status: Implemented · Verification: test
 
-The engine SHALL define three modes with these parameters:
+The engine SHALL define four modes with these parameters (bus rapid transit since decision 0043, SIM-037):
 
-| Parameter | High speed (`hsr`) | Regional (`reg`) | Tram (`tram`) |
-| --- | --- | --- | --- |
-| Top speed, km/h | 300 | 130 | 50 |
-| Maximum grade | 3.5% | 3.0% | 7.0% |
-| New build, $M per km | 60 | 20 | 30 |
-| Upgrade of an existing corridor, $M per km | 30 | 6 | 30 |
-| Station, $M each | 150 | 25 | 3 |
-| Train, $M each | 40 | 12 | 4.5 |
-| Operating cost, $ per train-km | 45 | 25 | 12 |
-| Stop penalty (braking and acceleration), min | 4 | 2.5 | 0.6 |
-| Dwell per station, min | 2 | 1 | 0.4 |
-| Curvature factor (track length / straight distance) | 1.05 | 1.12 | 1.15 |
-| Default headway, min | 30 | 60 | 10 |
+| Parameter | High speed (`hsr`) | Regional (`reg`) | Tram (`tram`) | Bus rapid transit (`brt`) |
+| --- | --- | --- | --- | --- |
+| Top speed, km/h | 300 | 130 | 50 | 50 |
+| Maximum grade | 3.5% | 3.0% | 7.0% | 10% |
+| New build, $M per km | 60 | 20 | 30 | 10 |
+| Upgrade of an existing corridor, $M per km | 30 | 6 | 30 | 10 |
+| Station, $M each | 150 | 25 | 3 | 1.5 |
+| Train (bus for BRT), $M each | 40 | 12 | 4.5 | 1.2 |
+| Operating cost, $ per train-km | 45 | 25 | 12 | 8 |
+| Stop penalty (braking and acceleration), min | 4 | 2.5 | 0.6 | 0.6 |
+| Dwell per station, min | 2 | 1 | 0.4 | 0.4 |
+| Curvature factor (track length / straight distance) | 1.05 | 1.12 | 1.15 | 1.15 |
+| Default headway, min | 30 | 60 | 10 | 8 |
 
 ### SIM-003 Segment sampling
 Status: Implemented · Verification: test
@@ -367,3 +367,14 @@ Acceptance:
 
 - Should ridership include induced demand for trips not made today, or only trips shifted from cars?
 - How should seasonal demand (ski season versus summer) be represented: one average day or several? Spec 007 proposes representative day types (CAL-003, CAL-004).
+
+### SIM-037 Bus rapid transit
+Status: Implemented · Verification: test
+
+Bus rapid transit (`brt`, SIM-002) SHALL be an urban mode alongside tram: buses in their own lanes with stations, off-board fares and level boarding, as the ITDP BRT Standard's basics describe. Every rule this spec gives trams for urban service SHALL apply to it: an existing-corridor share of 0 (SIM-003), speed equal to top speed (SIM-005), skipping pairs under 15 km served only by urban modes (SIM-011), local riders (SIM-013), the local fare (SIM-014) and catchments shared among urban stops (SIM-034). A BRT line's local riders SHALL be 0.8 times a tram line's with the same stops, headway and hours. Its parameters and the 0.8 are placeholders (decision 0044).
+
+Acceptance:
+- On the same stops, a BRT line costs less to build than a tram line and carries fewer local riders.
+- A BRT line's segments never reuse an existing rail corridor.
+
+Background: GAO-12-811 puts dedicated-lane BRT at $2M to $10M per mile and finds US BRT usually carries fewer riders than rail. Recent US lines cost $4M to $19M per mile (Oregon Metro case studies, 2024). East Colfax BRT is $255M for 8.5 miles and 28 stations, with buses every 4 minutes and 29,600 daily trips forecast, and an operating cost of $19.5M a year (FTA project profile), about $8 per bus-km. Cleveland's HealthLine went from 9,000 to 16,000 daily riders (NACTO).

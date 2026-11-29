@@ -67,6 +67,13 @@ export function projectProposal(p: Project, color: string): Proposal {
   return { name: p.name.slice(0, 80), author: 'Real-world project', lines: [line], comments: [{ who: 'Railway Development Simulator', at: line.name, text }] };
 }
 
+/** SVC-018: the baseline is today's services plus projects under construction, which run at their stated headway and hours, priced as existing (SVC-008). */
+export function baselineLines(f: ServicesFile): Line[] {
+  const built = f.projects.filter((p) => p.status === 'construction' && p.st.length > 1)
+    .map((p): Line => ({ name: p.name, mode: p.mode, hw: p.hw, hours: p.hours, st: p.st.map((s) => ({ ...s })), base: { hw: p.hw, hours: p.hours } }));
+  return [...f.lines, ...built];
+}
+
 export interface Change { total: number; capex: number; opex: number; revY: number; recovery: number; co2: number; perTrip: number }
 
 /** SVC-009: what the proposal changes: the full network minus today's services alone. */

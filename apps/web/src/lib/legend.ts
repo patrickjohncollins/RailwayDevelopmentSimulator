@@ -17,6 +17,7 @@ export function legendGroups(o: { existing: { name: string; color?: string }[]; 
     { label: 'High speed', swatch: `linear-gradient(${MODES.hsr.col} 0 35%,#fff 35% 65%,${MODES.hsr.col} 65%)` }, // UI-018: centre stripe
     { label: 'Regional', swatch: solid(MODES.reg.col) },
     { label: 'Tram', swatch: `linear-gradient(transparent 0 30%,${MODES.tram.col} 30% 70%,transparent 70%)` },
+    { label: 'Bus rapid transit', swatch: `linear-gradient(transparent 0 30%,${MODES.brt.col} 30% 70%,transparent 70%)` }, // SIM-037
     { label: 'In tunnel', swatch: dashed(MODES.reg.col + '88', 6, 4) },
   ] });
   if (o.existing.length) {

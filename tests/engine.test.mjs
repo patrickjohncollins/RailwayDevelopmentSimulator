@@ -33,6 +33,7 @@ test('SIM-002 mode parameters match the spec table', () => {
       hsr: [300, 0.035, 60, 30, 150, 40, 45, 4, 2, 1.05, 30],
       reg: [130, 0.03, 20, 6, 25, 12, 25, 2.5, 1, 1.12, 60],
       tram: [50, 0.07, 30, 30, 3, 4.5, 12, 0.6, 0.4, 1.15, 10],
+      brt: [50, 0.1, 10, 10, 1.5, 1.2, 8, 0.6, 0.4, 1.15, 8],
     },
   );
 });
@@ -195,6 +196,18 @@ test('SIM-013 tram local riders scale with frequency', () => {
   const stops = [[-105.05, 39.74], [-105.0, 39.74], [-104.95, 39.74]].map(([lon, lat], i) => ({ name: 's' + i, lon, lat }));
   const tram = (hw) => E.network([{ name: 't', mode: 'tram', hw, hours: 18, st: stops }]).total;
   close(tram(5) / tram(20), Math.sqrt(10 / 5) / Math.sqrt(10 / 20), 1e-9);
+});
+
+test('SIM-037 SIM-002 bus rapid transit is an urban mode: cheaper than tram, fewer local riders, no rail corridors', () => {
+  const stops = [[-105.05, 39.74], [-105.0, 39.74], [-104.95, 39.74]].map(([lon, lat], i) => ({ name: 's' + i, lon, lat }));
+  const on = (mode) => ({ name: 'L', mode, hw: 8, hours: 18, st: stops });
+  const tram = E.network([on('tram')]), brt = E.network([on('brt')]);
+  assert.ok(brt.capex < tram.capex / 2, 'BRT costs well under half a tram on the same stops');
+  close(brt.total / tram.total, 0.8, 1e-9, 'local riders are 0.8 of a tram\'s');
+  assert.equal(E.seg(T('den'), T('cas'), 'brt').ex, 0, 'BRT never reuses a rail corridor');
+  close(E.seg(T('den'), T('aur'), 'brt').v, MODES.brt.vmax, 1e-9, 'speed is the top speed, as for tram');
+  assert.equal(E.isUrban('brt'), true);
+  assert.equal(E.isUrban('reg'), false);
 });
 
 test('SIM-014 high speed fares are 50% higher than regional for the same trip', () => {

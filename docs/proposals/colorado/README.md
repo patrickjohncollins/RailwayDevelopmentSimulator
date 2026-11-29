@@ -5,12 +5,12 @@ Three draft proposals that connect Colorado's communities by rail, each building
 | Scale | File | Lines | New riders per day | Build cost | Lifetime cost per trip | Grade |
 | --- | --- | --- | --- | --- | --- | --- |
 | Summit County | [summit-county.json](summit-county.json) | 2 trams | 1,300 | $4.4B | $403 | F |
-| Summit and its neighbours | [central-mountains.json](central-mountains.json) | 2 trams, I-70 Mountain Rail | 6,300 | $17.3B | $326 | F |
-| Colorado | [colorado-statewide.json](colorado-statewide.json) | 9 lines | 127,000 | $39.5B | $33 | D |
+| Summit and its neighbours | [central-mountains.json](central-mountains.json) | 2 trams, I-70 Mountain Rail | 7,100 | $17.3B | $289 | F |
+| Colorado | [colorado-statewide.json](colorado-statewide.json) | 9 lines | 99,600 | $39.5B | $43 | D |
 
 Open them in the simulator from [links.md](links.md). Files use the current proposal format (SHR-001) with one station per text line. Like every proposal, they store copied coordinates only (decision 0035) and are CC BY-SA 4.0 (decision 0036).
 
-**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, seasons on (CAL-004), shared catchments (SIM-034), and today's services as the baseline: "new riders" is the whole network's riders with the proposal minus without it.
+**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, as the baseline (SVC-018, decision 0044) (the BRT reaches the app with the next data build after this commit): "new riders" is the whole network's riders with the proposal minus without it.
 
 ## Summit County
 
@@ -41,16 +41,18 @@ Following the brief (high speed between cities, regional rail between towns, tra
 
 | Line | Mode | Route | km | Time | Build cost | Riders per day |
 | --- | --- | --- | --- | --- | --- | --- |
-| Front Range high speed | High speed, every 30 min | Fort Collins, Loveland, Longmont, Boulder, Denver Union Station, Castle Rock, Colorado Springs, Pueblo | 291 | 1 h 41 | $15.4B | 77,900 |
-| Greeley regional | Regional, hourly | Greeley, Brighton, Denver Union Station, on the UP Greeley Subdivision | 90 | 48 min | $0.9B | 7,400 |
+| Front Range high speed | High speed, every 30 min | Fort Collins, Loveland, Longmont, Boulder, Denver Union Station, Castle Rock, Colorado Springs, Pueblo | 291 | 1 h 41 | $15.4B | 79,600 |
+| Greeley regional | Regional, hourly | Greeley, Brighton, Denver Union Station, on the UP Greeley Subdivision | 90 | 48 min | $0.9B | 7,600 |
 | Roaring Fork and Western Slope | Regional, hourly | Aspen, Basalt, Carbondale, Glenwood Springs, New Castle, Rifle, Parachute, Grand Junction | 236 | 2 h 20 | $3.0B | 660 |
-| Colfax Avenue tram | Tram, every 8 min | Lakewood (Wadsworth) to Anschutz Medical Campus along Colfax | 25 | 36 min | $1.3B | 33,300 |
-| Colorado Springs tram | Tram, every 10 min | Manitou Springs, Old Colorado City, downtown, Citadel | 16 | 24 min | $1.0B | 7,600 |
+| Colfax Avenue tram | Tram, every 8 min | Lakewood (Wadsworth) to Anschutz Medical Campus along Colfax | 25 | 36 min | $1.3B | 15,400, but none new (see below) |
+| Colorado Springs tram | Tram, every 10 min | Manitou Springs, Old Colorado City, downtown, Citadel | 16 | 24 min | $1.0B | 7,700 |
 | College Avenue tram | Tram, every 10 min | Old Town Fort Collins to Harmony Road | 8 | 15 min | $0.3B | 2,100 |
 | Boulder tram | Tram, every 10 min | Pearl Street, the university, Boulder Junction | 5 | 9 min | $0.2B | 1,500 |
 | I-70 Mountain Rail and the Summit trams | as above | | | | $17.3B | 9,400 |
 
-With the cities connected, the mountain lines pick up riders too (I-70 rises from 5,400 to 7,600 a day), and cost per trip falls from $326 to $33 with fares covering 84% of running costs. The Front Range line and the Colfax tram carry most of the riders. Scored on its own, the Front Range line is a C ($20 a trip) and the Colfax tram an A ($4) (overstated: RTD is building East Colfax Bus Rapid Transit on the same street, the tram would replace it, and the model has no buses); the mountain lines are F at $268 to $890 a trip, which is what keeps the network at D.
+With the cities connected, the mountain lines pick up riders too (I-70 rises to 7,700 a day), and cost per trip falls from $289 to $43 with fares covering 80% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are F at $259 to $890 a trip, which is what keeps the network at D.
+
+**The Colfax tram adds nothing over the BRT.** RTD is building East Colfax Bus Rapid Transit on the same street, every 4 minutes, and it is in the baseline. The tram still carries 15,400 riders a day, but almost all of them would have taken the buses: on its own it changes the network's riders by about −1,200 a day. The small loss is a model artefact: shared catchments (SIM-034) split people between nearby stops by walking time alone, so the every-8-minutes tram takes people from the every-4-minutes BRT. Before the BRT was in the baseline the tram scored an A ($4 a trip) on 28,000 new riders. A tram on Colfax is worth testing only as a replacement for the BRT, which the model cannot yet express (SHR-015).
 
 Tested and left out, because the model gives them very few riders for their cost: the Moffat line extended to Steamboat Springs and Craig (174 a day, $8.3B), Pueblo to Avon through the Arkansas Valley and over Tennessee Pass (350 a day, $5.5B), and Pueblo to Trinidad (170 a day, $2.4B). These run on existing or dormant track, so they are better tested as extra trips on existing services (SHR-015) once proposals can change those.
 
