@@ -5,11 +5,8 @@ import { layers, namedFlavor } from '@protomaps/basemaps';
 export const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
 const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>';
 
-export const RAIL_COLORS = {
-  main: '#13242e', branch: '#4d5d66', light_rail: '#7a3fa0', tram: '#b0306a', subway: '#2a59a8',
-  disused: '#a8551b', abandoned: '#a8551b', heritage: '#6b4a2b', other: '#8a8f93',
-  construction: '#d97706', proposed: '#0e7490', // SVC-014
-};
+import { RAIL_COLORS, railColors, townColors, type RailColors } from './lib/colors.ts';
+export { RAIL_COLORS };
 
 export const SPIKE_COLORS = { counted: '#c2410c', est: '#9aa0a6' };
 
@@ -18,7 +15,7 @@ const tunnel: ExpressionSpecification = ['all', ['has', 'tunnel'], ['!=', ['get'
 const kind = (...k: string[]): ExpressionSpecification => ['all', ['!', tunnel], ['in', ['get', 'kind'], ['literal', k]]];
 const width = (z6: number, z14: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 6, z6, 14, z14];
 
-function railLayers(): LayerSpecification[] {
+function railLayers(RAIL_COLORS: RailColors, dark: boolean): LayerSpecification[] {
   const line = (id: string, filter: ExpressionSpecification, paint: Record<string, unknown>, minzoom = 0): LayerSpecification =>
     ({ id, type: 'line', source: 'rail', 'source-layer': 'rail', minzoom, filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint } as LayerSpecification);
   return [
@@ -42,15 +39,19 @@ function railLayers(): LayerSpecification[] {
     }),
     {
       id: 'stations', type: 'circle', source: 'rail', 'source-layer': 'stations', minzoom: 9,
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 14, 5], 'circle-color': '#ffffff', 'circle-stroke-color': RAIL_COLORS.main, 'circle-stroke-width': 1.5 },
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 14, 5], 'circle-color': dark ? '#0d1c24' : '#ffffff', 'circle-stroke-color': RAIL_COLORS.main, 'circle-stroke-width': 1.5 },
     },
     {
       id: 'station-labels', type: 'symbol', source: 'rail', 'source-layer': 'stations', minzoom: 11,
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true },
-      paint: { 'text-color': RAIL_COLORS.main, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+      paint: { 'text-color': RAIL_COLORS.main, 'text-halo-color': dark ? '#0d1c24' : '#ffffff', 'text-halo-width': 1.5 },
     },
   ];
 }
+
+/** UI-018: below zoom 8, places under this many people are hidden (placeholder). */
+export const SMALL_TOWN_POP = 5000;
+const SMALL_TOWNS_LATER = (v: number): ExpressionSpecification => ['step', ['zoom'], ['case', ['>=', ['get', 'pop'], SMALL_TOWN_POP], v, 0], 8, v];
 
 /** Every OSM railway layer, for hit testing. */
 export const RAIL_LAYERS = ['rail-main', 'rail-branch', 'rail-urban', 'rail-tunnel', 'rail-disused', 'rail-heritage', 'rail-abandoned', 'rail-siding', 'rail-other'];
@@ -68,8 +69,10 @@ export const hillshadeLayer: LayerSpecification = {
 /** Absolute URL for a file served next to the app, so it works from any path the site is served at. */
 export const asset = (path: string) => new URL(path, document.baseURI).href;
 
-export function buildStyle(): StyleSpecification {
-  const base = layers('protomaps', namedFlavor('light'), { lang: 'en' }).filter((l) => !('layout' in l && l.layout && 'icon-image' in l.layout));
+/** WEB-002; UI-022: the light or dark basemap, chosen from the system theme when the map opens. */
+export function buildStyle(dark = false): StyleSpecification {
+  const C = railColors(dark), T = townColors(dark);
+  const base = layers('protomaps', namedFlavor(dark ? 'dark' : 'light'), { lang: 'en' }).filter((l) => !('layout' in l && l.layout && 'icon-image' in l.layout));
   return {
     version: 8,
     glyphs: asset('fonts/') + '{fontstack}/{range}.pbf',
@@ -86,22 +89,24 @@ export function buildStyle(): StyleSpecification {
     },
     layers: [
       ...base,
-      ...railLayers(),
+      ...railLayers(C, dark),
       // SVC-016: curated projects, dashed in their mode colour over a casing coloured by status.
-      { id: 'project-casing', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'status'], 'construction', RAIL_COLORS.construction, 'funded', '#ffffff', '#e8eef0'], 'line-width': 7, 'line-opacity': 0.9 } },
+      { id: 'project-casing', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'status'], 'construction', C.construction, 'funded', '#ffffff', '#e8eef0'], 'line-width': 7, 'line-opacity': 0.9 } },
       { id: 'project-lines', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-dasharray': [2, 1.2] } },
-      { id: 'project-stations', type: 'circle', source: 'projects', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
+      { id: 'project-stations', type: 'circle', source: 'projects', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': T.fill, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
       // SVC-010: today's services, beneath the user's lines and thinner than them.
       { id: 'existing-lines', type: 'line', source: 'existing', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 4], 'line-opacity': 0.85 } },
       { id: 'existing-stations', type: 'circle', source: 'existing', filter: ['==', ['geometry-type'], 'Point'], minzoom: 8, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
-      { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], 20, 2.5, 850, 10], 'circle-color': '#ffffff', 'circle-stroke-color': '#13242e', 'circle-stroke-width': 1.2, 'circle-opacity': 0.9 } },
-      { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': '#13242e', 'text-halo-color': '#fbfbf2', 'text-halo-width': 1.8 } },
+      { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], 20, 2.5, 850, 10], 'circle-color': T.fill, 'circle-stroke-color': T.stroke, 'circle-stroke-width': 1.2, 'circle-opacity': SMALL_TOWNS_LATER(0.9), 'circle-stroke-opacity': SMALL_TOWNS_LATER(1) } },
+      { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.8, 'text-opacity': SMALL_TOWNS_LATER(1) } },
       // WEB-017: heights from the ground (base 0), so columns stand on terrain if it is added later.
       { id: 'spikes', type: 'fill-extrusion', source: 'spikes', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['case', ['get', 'est'], SPIKE_COLORS.est, SPIKE_COLORS.counted], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.85 } },
       // WEB-020: a segment is drawn as its runs; viaducts get a dark casing, tunnels a dashed, faded line of their own.
       { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'run'], 'viaduct'], '#13242e', '#ffffff'], 'line-width': ['+', ['get', 'width'], ['case', ['==', ['get', 'run'], 'viaduct'], 5, 3]] } },
       { id: 'proposal-tunnels', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'run'], 'tunnel']], paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.25, 0.5], 'line-dasharray': [1.2, 0.8] } },
       { id: 'proposal-lines', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.5, 1] } },
+      // UI-018: high speed carries a light centre stripe, so modes differ by shape as well as colour.
+      { id: 'proposal-hsr-stripe', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel'], ['==', ['get', 'mode'], 'hsr']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-opacity': ['case', ['get', 'dim'], 0.5, 0.95] } },
       // UI-006: catchment circle around the cursor while placing stations.
       { id: 'catchment-fill', type: 'fill', source: 'catchment', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.08 } },
       { id: 'catchment-edge', type: 'line', source: 'catchment', paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } },
