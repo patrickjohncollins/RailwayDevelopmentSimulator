@@ -16,7 +16,7 @@ A browser-based sandbox where anyone can sketch how the world's rail networks co
 6. **Score and iterate** using capital cost, riders, cost per trip, farebox recovery and CO2 avoided.
 7. **Share** the proposal, invite comments, and let others fork it.
 
-Game elements: challenge scenarios with budgets and goals, grades, and later phased construction and badges.
+Game elements: grades, and later phased construction and badges. Challenge scenarios with budgets and goals were tried in the prototype and removed (decision 0041).
 
 ## Sharing and discussion
 

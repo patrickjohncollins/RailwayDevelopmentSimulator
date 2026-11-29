@@ -16,7 +16,7 @@ In scope:
 - a static web app with a MapLibre GL map and self-hosted vector tiles for Colorado;
 - real OSM railways, stations and towns, and corridor reuse measured against real track;
 - the simulation engine as a TypeScript package shared by the app and the tests;
-- the drawing, scorecard, scenario, saving and share-code features of specs 002 and 003, on the new map;
+- the drawing, scorecard, saving and share-code features of specs 002 and 003, on the new map;
 - a reproducible data build for Colorado.
 
 Out of scope for phase 1:
@@ -95,10 +95,10 @@ A documented script SHALL build the region's data from public sources:
 
 Large outputs SHALL NOT be committed to git. They SHALL be published as files on the static host, as release assets, or in the project's object storage (WEB-023), with the OSM data date shown in the app's About panel.
 
-### WEB-011 Scenarios, scorecard and proposals
+### WEB-011 Scorecard and proposals
 Status: Implemented · Verification: manual
 
-The app SHALL include the scorecard and busiest trips (MAP-008), the scenarios (MAP-009), local saving and samples (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link. On the real map, a scenario goal to connect two towns SHALL count as met when one connected part of the network has a station within 3 km of each town.
+The app SHALL include the scorecard and busiest trips (MAP-008), local saving, samples and the Colorado drafts (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link.
 
 ### WEB-012 Line editing
 Status: Accepted · Verification: manual

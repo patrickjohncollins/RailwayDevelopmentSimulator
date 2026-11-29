@@ -109,15 +109,15 @@ The map SHOULD animate trains along each proposed line, spaced by its headway an
 ### UI-013 Heads-up strip
 Status: Implemented · Verification: manual
 
-The map SHALL show a strip along its top edge with the four figures a player watches while building: daily riders (the change the proposal makes, SVC-009, with a sign), capital cost against the scenario budget, lifetime cost per trip with its grade (SIM-015), and the scenario's goals as one mark each, filled when met. Capital over budget SHALL show in the warning colour and in words ("over budget"). Activating the strip SHALL open the Results tab (UI-014). The strip SHALL announce changes to assistive technology as one short sentence, and SHALL NOT replace the full figures in the Results tab (constitution 9). Before any line has two stations it SHALL say "Draw a line to see results".
+The map SHALL show a strip along its top edge with the three figures a player watches while building: daily riders (the change the proposal makes, SVC-009, with a sign), capital cost, and lifetime cost per trip with its grade (SIM-015). It has no budget or goals since decision 0041. Activating the strip SHALL open the Results tab (UI-014). The strip SHALL announce changes to assistive technology as one short sentence, and SHALL NOT replace the full figures in the Results tab (constitution 9). Before any line has two stations it SHALL say "Draw a line to see results".
 
 Acceptance:
-- Given the I-70 sample, when the app opens, then the strip shows riders, "$19B of $8.0B" in the warning colour, the cost per trip with its grade, and 2 of 5 goals filled.
+- Given the I-70 sample, when the app opens, then the strip shows riders, the capital cost and the cost per trip with its grade.
 
 ### UI-014 Tabbed side panel
 Status: Implemented · Verification: manual
 
-The side panel SHALL open with the app's name and the scenario chooser, then four tabs: **Lines** (undo, redo, show all of the region, how to draw, the list of the proposal's lines, today's services and planned projects), **Results** (UI-016, UI-017, the scorecard of MAP-008 and the scenario goals), **Share** (name, save, open, link, import, comments) and **Learn** (the knowledge base, map and model settings, and data credits). The tabs SHALL follow the WAI-ARIA tab pattern (arrow keys move between tabs). Each line in the Lines tab SHALL be one row showing its colour, name, mode, length, end-to-end time, headway, riders and capital cost, and a warning mark when it has warnings; choosing it selects the line and opens its line card (UI-005).
+The side panel SHALL open with the app's name, then four tabs: **Lines** (undo, redo, show all of the region, how to draw, the list of the proposal's lines, today's services and planned projects), **Results** (UI-016, UI-017, the scorecard of MAP-008), **Share** (name, save, open, link, import, comments) and **Learn** (the knowledge base, map and model settings, and data credits). The tabs SHALL follow the WAI-ARIA tab pattern (arrow keys move between tabs). Each line in the Lines tab SHALL be one row showing its colour, name, mode, length, end-to-end time, headway, riders and capital cost, and a warning mark when it has warnings; choosing it selects the line and opens its line card (UI-005).
 
 ### UI-015 Grouped legend
 Status: Implemented · Verification: test
@@ -148,7 +148,7 @@ The user's lines SHALL be the strongest marks on the map: cased, at least 4 px w
 ### UI-019 First-run screen
 Status: Implemented · Verification: manual
 
-On a first visit with no shared proposal in the address (WEB-011), the app SHALL show a welcome screen instead of opening on a scored sample. It SHALL offer each scenario (MAP-009) as a card with its budget and goals, a button that starts a blank proposal in the chosen scenario with the map in view, a link that opens the sample proposal, and a close button. Closing it any way SHALL record in browser storage that it was seen, so it does not come back; if storage is blocked it MAY show again. The Learn tab SHALL offer a way to show it again.
+On a first visit with no shared proposal in the address (WEB-011), the app SHALL show a welcome screen instead of opening on a scored sample. It SHALL offer a button that starts a blank proposal with the map in view, a link that opens the sample proposal, a link that opens the Colorado statewide draft (SHR-005), and a close button. Closing it any way SHALL record in browser storage that it was seen, so it does not come back; if storage is blocked it MAY show again. The Learn tab SHALL offer a way to show it again.
 
 ### UI-020 Phone bottom sheet
 Status: Implemented · Verification: manual

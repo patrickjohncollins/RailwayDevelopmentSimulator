@@ -42,7 +42,7 @@ test('SIM-021 bend points on the last station are ignored', () => {
 });
 
 test('SHR-001 SHR-003 SIM-021 bend points survive a share code, and bad ones are dropped', () => {
-  const p = { name: 'P', author: '', scen: 'sandbox', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, st: [{ ...A, via: [[0.2, 0.1], [0.3, 0.1]] }, B] }] };
+  const p = { name: 'P', author: '', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, st: [{ ...A, via: [[0.2, 0.1], [0.3, 0.1]] }, B] }] };
   const back = E.sanitizeProposal(E.decodeProposal(E.encodeProposal(p)), region());
   assert.deepEqual(back.lines[0].st[0].via, [[0.2, 0.1], [0.3, 0.1]]);
   assert.equal(back.lines[0].st[1].via, undefined, 'no via key when there are none');

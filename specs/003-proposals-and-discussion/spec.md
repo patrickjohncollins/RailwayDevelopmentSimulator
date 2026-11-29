@@ -12,7 +12,7 @@ A proposal is the unit people share and discuss, like a pull request on the worl
 ### SHR-001 Proposal format
 Status: Implemented · Verification: test
 
-A proposal SHALL be a JSON object with `name`, `author`, `scen` (scenario id), `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat`, an optional `id` (a town, or an OSM station on the real map), optional `via` bend points to the next station (SIM-021) and an optional `pass: true` for a station trains pass (SIM-033). Inside the app a line MAY also carry `base`, the timetable of an existing service (SVC-008); it is never kept on import (SHR-003). The format has no version field yet.
+A proposal SHALL be a JSON object with `name`, `author`, `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat`, an optional `id` (a town, or an OSM station on the real map), optional `via` bend points to the next station (SIM-021) and an optional `pass: true` for a station trains pass (SIM-033). Inside the app a line MAY also carry `base`, the timetable of an existing service (SVC-008); it is never kept on import (SHR-003). The format has no version field yet. Proposals made before decision 0041 also carry `scen`, a scenario id; it SHALL be ignored, so their share codes still open.
 
 ### SHR-002 Share codes
 Status: Implemented · Verification: test
@@ -26,7 +26,7 @@ Importing a proposal from someone else SHALL validate and limit it:
 - reject input that is not an object with a `lines` array;
 - drop lines with an unknown mode and stations with non-numeric or out-of-range coordinates;
 - clamp headway to 2 to 240 minutes and service hours to 1 to 24;
-- accept only `#rrggbb` colors, and only a scenario id of 1 to 20 lowercase letters or digits, otherwise `sandbox`;
+- accept only `#rrggbb` colors, and drop any `scen` field (decision 0041);
 - keep a station's `id` only if the current region has a place with that id;
 - keep `pass` only when it is exactly `true`, and drop any line's `base` (SVC-008);
 - keep at most 20 bend points per station, dropping any with non-numeric or out-of-range coordinates;
@@ -41,7 +41,7 @@ All user-supplied text (names, comments) SHALL be rendered as escaped text, neve
 ### SHR-005 Local save
 Status: Implemented · Verification: manual
 
-The user SHALL be able to save proposals in the browser and reopen them, and to open the built-in samples. Saving SHALL fail gracefully when browser storage is unavailable.
+The user SHALL be able to save proposals in the browser and reopen them, and to open the built-in samples and the Colorado drafts in `docs/proposals/colorado` (decision 0038). Saving SHALL fail gracefully when browser storage is unavailable.
 
 ### SHR-006 Anchored comments
 Status: Implemented · Verification: manual
@@ -92,7 +92,7 @@ A published proposal SHALL be a public GitHub repository owned by its author, ho
 Status: Draft · Verification: test
 
 A proposal in a repository (format version 2, decision 0027) SHALL be a folder of UTF-8 JSON files:
-- `proposal.json`: `format` (`2`), `name`, `region`, `scen`, `parents` (a list of `{repo, sha}`), and `credits` (a list of authors);
+- `proposal.json`: `format` (`2`), `name`, `region`, `parents` (a list of `{repo, sha}`), and `credits` (a list of authors);
 - `lines/<line id>.json`: one file per new line, with the fields of SHR-001 plus `id`, and stations with an `id` (SHR-025);
 - `changes/<baseline line id>.json`: one file per existing service the proposal changes (SHR-015);
 - `comments/<comment id>.json`: one file per anchored comment (SHR-006).

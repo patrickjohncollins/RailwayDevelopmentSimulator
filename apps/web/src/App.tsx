@@ -3,8 +3,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
-import { SCENARIOS, townsConnected, type Goal } from './lib/scenarios.ts';
 import { SAMPLE_NAMES, sampleProposal } from './lib/samples.ts';
+import { DRAFT_NAMES, draftProposal } from './lib/drafts.ts';
 import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
 import { asset, SPIKE_COLORS } from './mapStyle.ts';
@@ -32,7 +32,7 @@ async function inflate(b: Uint8Array): Promise<Uint8Array> {
   const s = new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
-const blank = (scen = 'sandbox'): Proposal => ({ name: 'My proposal', author: '', scen, lines: [], comments: [] });
+const blank = (): Proposal => ({ name: 'My proposal', author: '', lines: [], comments: [] });
 
 export function App() {
   const [region, setRegion] = useState<LoadedRegion | null>(null);
@@ -81,7 +81,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [terrain3d, setTerrain3d] = useState(false);
   const fromHash = useMemo(() => proposalFromHash(location.hash, region), [region]);
   const [welcome, setWelcome] = useState(() => !fromHash && !seenWelcome()); // UI-019
-  const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? (welcome ? blank('i70') : sampleProposal(0, region))));
+  const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? (welcome ? blank() : sampleProposal(0, region))));
   const proposal = hist.present;
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
@@ -120,7 +120,6 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
     edit((p) => { p.lines.push(projectLine(pr, PALETTE[pr.mode][n % 3])); return p; });
     setSel(proposal.lines.length); setMsg(`Added “${pr.name}” to your proposal. It is costed like any new line.`);
   };
-  const scen = SCENARIOS.find((s) => s.id === proposal.scen) ?? SCENARIOS[0];
 
   const finish = useCallback(() => {
     setDrawing((d) => {
@@ -164,13 +163,6 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   };
   const openTab = (t: Tab) => { setTab(t); setKb(null); if (narrow() && sheet === 'peek') setSheet('half'); };
 
-  const goals = scen.goals.map((g) => {
-    if ('link' in g) return { ok: townsConnected(live, region, g.link[0], g.link[1]), text: `Connect ${g.link[0]} to ${g.link[1]}` };
-    if ('riders' in g) return { ok: C.total >= g.riders, text: `At least ${fmt(g.riders)} riders a day` };
-    return { ok: live.some((l) => l.mode === 'tram'), text: 'Build at least one tram line' };
-  });
-  if (scen.goals.length) goals.push({ ok: C.capex <= scen.budget, text: `Stay within ${money(scen.budget)}` });
-  const pct = C.capex / scen.budget;
   const stationNames = [...new Set(proposal.lines.flatMap((l) => l.st.map((s) => s.name)))];
   const before = beforeAfter(R, B); // UI-016
   const trips = tripChanges(R, B), allTrips = busiest(R); // UI-017
@@ -194,7 +186,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
         {hover && <div className={'tip' + (hover.html.warn ? ' warn' : '')} style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i} className={l.startsWith('⚠') ? 'w' : undefined}>{l}</div>)}</div>}
-        <Hud live={live.length > 0} change={!!B} riders={C.total} capex={C.capex} budget={scen.budget} perTrip={C.perTrip} goals={goals} onOpen={() => openTab('results')} />
+        <Hud live={live.length > 0} change={!!B} riders={C.total} capex={C.capex} perTrip={C.perTrip} onOpen={() => openTab('results')} />
         <Toolbar tool={tool} onPick={pickTool} />
         <DrawBanner tool={tool} line={drawing >= 0 ? proposal.lines[drawing] : undefined} onDone={finish} onUndo={undoStation} />
         {card?.kind === 'station' && <StationCardView k={card.key} proposal={proposal} R={R} region={region} onClose={() => setCard(null)} onLine={(li) => { setSel(li); setCard({ kind: 'line', li }); }} />}
@@ -216,10 +208,6 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         {kb !== null && <Knowledge articles={ARTICLES} id={kb} onOpen={setKb} onClose={() => setKb(null)} />}
         <header className="sec head">
           <h1>Railway Development Simulator</h1>
-          <label className="small" htmlFor="scen">Scenario</label>
-          <select id="scen" value={scen.id} onChange={(e) => edit((p) => ({ ...p, scen: e.target.value }))}>
-            {SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
         </header>
         <Tabs tab={tab} onTab={openTab} />
 
@@ -263,15 +251,13 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
                 <div className="small">{live.length ? `Lifetime cost ${C.perTrip < 0 ? 'covered by fares' : '$' + C.perTrip.toFixed(2) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div></div>
             </div>
             <p className="small">The grade comes from lifetime cost per trip: {GRADE_BANDS.map(([g, t]) => `${g} ${t}`).join(', ')}.</p>
-            <div className="row spread"><span>Capital cost <b className="num">{money(C.capex)}</b></span><span className="small">budget {money(scen.budget)}{pct > 1 ? ', over budget' : ''}</span></div>
-            <div className={'meter' + (pct > 1 ? ' over' : '')}><i style={{ width: `${Math.min(100, pct * 100)}%` }} /></div>
+            <div className="row spread"><span>Capital cost <b className="num">{money(C.capex)}</b></span></div>
             <div className="kpis">
               <div>{B ? 'Extra operating cost' : 'Operating cost'}<b>{money(C.opex)} / yr</b></div><div>{B ? 'Extra fare revenue' : 'Fare revenue'}<b>{money(C.revY)} / yr</b></div>
               <div>Farebox recovery{fareboxArticle && <> <button className="kblink" onClick={() => setKb(fareboxArticle.id)} title={`Read: ${fareboxArticle.title}`} aria-label="What farebox recovery means">?</button></>}<b>{Math.round(C.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(C.co2)} t / yr</b></div>
             </div>
             {seasons && live.length > 0 && <details className="small"><summary>Busiest: {R.peak.n.toLowerCase()}, {fmt(R.peak.riders)} riders on the whole network</summary>
               <ul>{R.days.map((d) => <li key={d.id}>{d.n}: {fmt(d.riders)} riders a day, {d.days} days a year</li>)}</ul></details>}
-            {goals.length > 0 && <><h2 className="mt">Goals</h2><ul className="goals">{goals.map((g, i) => <li key={i} className={g.ok ? 'ok' : 'no'}>{g.ok ? '✓' : '○'} {g.text}</li>)}</ul></>}
           </section>
           <section className="sec">
             <div className="spread"><h2>Busiest trips</h2>
@@ -300,17 +286,18 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               <input aria-label="Proposal name" value={proposal.name} onChange={(e) => edit((p) => ({ ...p, name: e.target.value.slice(0, 80) }))} />
               <button onClick={() => { const a = readStore().filter((s) => s.name !== proposal.name); a.push(proposal); setMsg(writeStore(a) ? `Saved “${proposal.name}” in this browser.` : 'This browser blocked saving. Use Copy link instead.'); setSaved(readStore()); }}>Save</button>
             </div>
-            <label className="small" htmlFor="open">Open a sample or a saved proposal</label>
+            <label className="small" htmlFor="open">Open a sample, a Colorado draft or a saved proposal</label>
             <select id="open" value="" onChange={(e) => {
               const v = e.target.value; if (!v) return;
-              load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
+              load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : v[0] === 'd' ? draftProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
             }}>
               <option value="">Choose…</option>
               <optgroup label="Samples">{SAMPLE_NAMES.map((n, i) => <option key={n} value={'s' + i}>{n}</option>)}</optgroup>
+              <optgroup label="Colorado drafts">{DRAFT_NAMES.map((n, i) => <option key={n} value={'d' + i}>{n}</option>)}</optgroup>
               {saved.length > 0 && <optgroup label="Saved in this browser">{saved.map((s, i) => <option key={i} value={'u' + i}>{s.name}</option>)}</optgroup>}
             </select>
             <div className="row">
-              <button onClick={() => { load(blank(proposal.scen)); setMsg('Blank proposal started.'); }}>Start blank</button>
+              <button onClick={() => { load(blank()); setMsg('Blank proposal started.'); }}>Start blank</button>
               <button onClick={share}>Copy link</button>
               <button onClick={() => setImportText(importText === null ? '' : null)}>Import code</button>
             </div>
@@ -353,24 +340,23 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           </section>
         </div>}
       </aside>
-      {welcome && <Welcome current={scen.id} onStart={(id) => { load(blank(id)); setTab('lines'); closeWelcome(); }}
-        onSample={() => { load(sampleProposal(0, region)); setTab('results'); closeWelcome(); }} onClose={closeWelcome} />}
+      {welcome && <Welcome onStart={() => { load(blank()); setTab('lines'); closeWelcome(); }}
+        onSample={() => { load(sampleProposal(0, region)); setTab('results'); closeWelcome(); }}
+        onDraft={() => { load(draftProposal(DRAFT_NAMES.length - 1, region)); setTab('results'); closeWelcome(); }} onClose={closeWelcome} />}
     </div>
   );
 }
 
 /** UI-013: the figures a player watches, along the top of the map. */
-function Hud({ live, change, riders, capex, budget, perTrip, goals, onOpen }: { live: boolean; change: boolean; riders: number; capex: number; budget: number; perTrip: number; goals: { ok: boolean; text: string }[]; onOpen(): void }) {
-  const over = capex > budget, met = goals.filter((g) => g.ok).length;
-  const said = live ? `${change && riders > 0 ? 'Plus ' : ''}${fmt(riders)} riders a day, ${money(capex)} of ${money(budget)}${over ? ', over budget' : ''}, grade ${grade(perTrip)}${goals.length ? `, ${met} of ${goals.length} goals met` : ''}.` : 'Draw a line to see results.';
+function Hud({ live, change, riders, capex, perTrip, onOpen }: { live: boolean; change: boolean; riders: number; capex: number; perTrip: number; onOpen(): void }) {
+  const said = live ? `${change && riders > 0 ? 'Plus ' : ''}${fmt(riders)} riders a day, ${money(capex)} to build, grade ${grade(perTrip)}.` : 'Draw a line to see results.';
   return <button className="hud" onClick={onOpen} aria-label={`Results: ${said} Open the Results tab`}>
     <span className="sr" aria-live="polite">{said}</span>
     {!live ? <span className="hudcell"><small>Results</small><b>Draw a line to see results</b></span> : <>
       <span className="hudcell"><small>Riders{change && <span className="wide"> added</span>}</small><b className={riders > 0 ? 'up' : undefined}>{change && riders > 0 ? '+' : ''}{fmt(riders)}<em>/day</em></b></span>
-      <span className="hudcell"><small>Capital{over && <span className="wide">, over budget</span>}</small><b className={over ? 'over' : undefined}>{money(capex)}<em> of {money(budget)}</em></b></span>
+      <span className="hudcell"><small>Capital</small><b>{money(capex)}</b></span>
       <span className="hudcell"><small>Cost<span className="wide"> per trip</span></small><b><span className="gr">{grade(perTrip)}</span>{perTrip < 0 ? 'fares cover it' : '$' + perTrip.toFixed(0)}</b></span>
     </>}
-    {goals.length > 0 && <span className="hudcell goalsmall"><small>Goals {met}/{goals.length}</small><span className="chips">{goals.map((g, i) => <i key={i} className={g.ok ? 'on' : undefined} title={g.text} />)}</span></span>}
   </button>;
 }
 
@@ -409,22 +395,14 @@ function DrawBanner({ tool, line, onDone, onUndo }: { tool: Tool; line?: Line; o
   </div>;
 }
 
-/** UI-019: the first-run screen, one card per scenario. */
-function Welcome({ current, onStart, onSample, onClose }: { current: string; onStart(id: string): void; onSample(): void; onClose(): void }) {
-  const [pick, setPick] = useState(SCENARIOS.some((s) => s.id === current) ? current : SCENARIOS[1].id);
-  const goalText = (g: Goal) => ('link' in g ? `Connect ${g.link[0]} to ${g.link[1]}` : 'riders' in g ? `${fmt(g.riders)} riders a day` : 'Build a tram line');
+/** UI-019: the first-run screen. */
+function Welcome({ onStart, onSample, onDraft, onClose }: { onStart(): void; onSample(): void; onDraft(): void; onClose(): void }) {
   return <div className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-h">
     <div className="welcomebox">
       <button className="x" aria-label="Close" onClick={onClose}>×</button>
       <h2 id="welcome-h">Build Colorado's railway</h2>
-      <p>Draw high speed, regional and tram lines on a real map. See what they cost, how long trips take and who would ride. Pick a challenge to start.</p>
-      <div className="cards" role="radiogroup" aria-label="Challenge">
-        {SCENARIOS.map((s) => <button key={s.id} role="radio" aria-checked={pick === s.id} className="cc" onClick={() => setPick(s.id)}>
-          <b>{s.name.split(':')[0]}</b><span className="small">Budget {money(s.budget)}</span>
-          <span className="small">{s.goals.length ? s.goals.map(goalText).join(' · ') : 'No goals. Just build.'}</span>
-        </button>)}
-      </div>
-      <div className="row"><button className="primary" onClick={() => onStart(pick)}>Start drawing</button><button className="linkish" onClick={onSample}>See an example proposal</button></div>
+      <p>Draw high speed, regional and tram lines on a real map. See what they cost, how long trips take and who would ride, then share your proposal.</p>
+      <div className="row"><button className="primary" onClick={onStart}>Start drawing</button><button className="linkish" onClick={onSample}>See an example proposal</button><button className="linkish" onClick={onDraft}>Open the Colorado statewide draft</button></div>
       <p className="small">Every cost and ridership figure is a placeholder estimate from the project's open specs, not an engineering study.</p>
     </div>
   </div>;
