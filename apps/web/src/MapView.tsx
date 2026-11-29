@@ -61,6 +61,14 @@ const TILT_3D = 45, MAX_DRAW_PITCH = 50; // WEB-018, WEB-019: 3D starts at 45°;
 const TILT_HINT = { title: 'Tilt the map down to draw', lines: [`Drawing works up to ${MAX_DRAW_PITCH}° of tilt`] };
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(1) + 'B' : '$' + Math.round(m) + 'M');
 const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram'];
+/** UI-022: the basemap follows the system theme when the map opens. */
+const prefersDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+const compactAttribution = () => innerWidth < 900; // UI-022: placeholder breakpoint, matches UI-020
+/** UI-006: the model's people first, then town centres inside the circle, in words when there are none. */
+const catchmentLines = (c: { radius: number; covered: number; towns: number; model: number }) => [
+  `About ${fmt(c.model)} people for a station here (model)`,
+  c.towns ? `${fmt(c.covered)} people in ${c.towns} ${c.towns === 1 ? 'town' : 'towns'} centred within ${c.radius} km` : `No town centre within ${c.radius} km`,
+];
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 /** UI-006: the mode whose catchment the cursor shows, or null when no station is being placed. */
 function placingMode(P: Props): ModeId | null {
@@ -69,6 +77,7 @@ function placingMode(P: Props): ModeId | null {
   if (P.tool === 'station' && P.sel >= 0) return P.proposal.lines[P.sel]?.mode ?? null;
   return null;
 }
+const OSM_DIMMED = 0.45; // UI-018: placeholder
 const EDIT_LAYERS = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'];
 
 export function MapView(props: Props) {
@@ -82,13 +91,14 @@ export function MapView(props: Props) {
   type Drag = { kind: 'free'; li: number; pts: { lon: number; lat: number }[] } | { kind: 'station'; li: number; si: number; x: number; y: number } | { kind: 'press'; li: number; x: number; y: number }
     | { kind: 'bend'; li: number; si: number; bi: number; line: Line; moved: boolean };
   const drag = useRef<Drag | null>(null);
+  const osmOpacity = useRef(new Map<string, number>()); // UI-018: each OSM layer's own opacity
 
   // Create the map once.
   useEffect(() => {
     if (!protocolAdded) { maplibregl.addProtocol('pmtiles', new Protocol().tile); protocolAdded = true; }
     const { region } = live.current;
     const map = new maplibregl.Map({
-      container: el.current!, style: buildStyle(), bounds: region.bbox as [number, number, number, number],
+      container: el.current!, style: buildStyle(prefersDark()), bounds: region.bbox as [number, number, number, number],
       minZoom: 6, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018: right-drag tilts once 3D enables it
       attributionControl: false, // SVC-007: added below, and replaced when today's services change
     });
@@ -97,7 +107,7 @@ export function MapView(props: Props) {
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     mapRef.current = map;
-    attrRef.current = new maplibregl.AttributionControl({ compact: false });
+    attrRef.current = new maplibregl.AttributionControl({ compact: compactAttribution() }); // UI-022
     map.addControl(attrRef.current);
 
     map.on('load', () => {
@@ -168,7 +178,7 @@ export function MapView(props: Props) {
       if (pm && map.getPitch() <= MAX_DRAW_PITCH) { // UI-006
         const at = candidates(e.point).station, c = catchment(at, pm, P.region);
         csrc?.setData({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [circle(at, c.radius)] }, properties: { color: MODES[pm].col } });
-        reach = [`Within ${c.radius} km: ${fmt(c.covered)} people in ${c.towns} ${c.towns === 1 ? 'town' : 'towns'}`];
+        reach = catchmentLines(c); // UI-006
       } else csrc?.setData({ type: 'FeatureCollection', features: [] });
       if (P.drawing >= 0 && map.getPitch() > MAX_DRAW_PITCH) { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
       if (P.drawing >= 0) {
@@ -407,6 +417,11 @@ export function MapView(props: Props) {
     });
     (map.getSource('projects') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: pf });
     for (const id of ['rail-construction', 'rail-proposed']) map.setLayoutProperty(id, 'visibility', planned ? 'visible' : 'none');
+    // UI-018: while today's services are drawn, OpenStreetMap railways step back so the services read above them.
+    for (const id of RAIL_LAYERS) {
+      if (!osmOpacity.current.has(id)) osmOpacity.current.set(id, (map.getPaintProperty(id, 'line-opacity') as number | undefined) ?? 1);
+      map.setPaintProperty(id, 'line-opacity', osmOpacity.current.get(id)! * (existing.length ? OSM_DIMMED : 1));
+    }
   }
   useEffect(drawServices, [props.existing, props.projects, props.planned]);
 
@@ -416,7 +431,7 @@ export function MapView(props: Props) {
     const map = mapRef.current;
     if (!map || !attrRef.current) return;
     map.removeControl(attrRef.current);
-    attrRef.current = new maplibregl.AttributionControl({ compact: false, ...(servicesCredit ? { customAttribution: servicesCredit } : {}) });
+    attrRef.current = new maplibregl.AttributionControl({ compact: compactAttribution(), ...(servicesCredit ? { customAttribution: servicesCredit } : {}) });
     map.addControl(attrRef.current);
   }, [servicesCredit]);
 
@@ -489,11 +504,11 @@ function setFeatures(map: maplibregl.Map, proposal: Proposal, sel: number, regio
   const features: Feature[] = [];
   proposal.lines.forEach((l0, li) => {
     const l = override && override.li === li ? override.line : l0, st = l.st;
-    const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' ? 3.5 : l.mode === 'hsr' ? 6 : 5;
+    const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' ? 4 : l.mode === 'hsr' ? 7 : 5.5, mode = l.mode; // UI-018
     const dim = sel >= 0 && sel !== li;
     if (st.length > 1 && region.elevation) { // WEB-020: draw each segment as its surface, tunnel and viaduct runs
-      for (const r of lineSlices(st, analyzeLine(l, region).segs)) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords }, properties: { li, color, width, dim, run: r.kind } });
-    } else if (st.length > 1) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(st) }, properties: { li, color, width, dim } });
+      for (const r of lineSlices(st, analyzeLine(l, region).segs)) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords }, properties: { li, color, width, dim, mode, run: r.kind } });
+    } else if (st.length > 1) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(st) }, properties: { li, color, width, dim, mode } });
     st.forEach((s, si) => {
       features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { kind: 'station', li, si, color, mode: l.mode, name: s.name } });
       if (li === sel && si < st.length - 1) (s.via ?? []).forEach((q, bi) => features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: q }, properties: { kind: 'bend', li, si, bi, color } }));

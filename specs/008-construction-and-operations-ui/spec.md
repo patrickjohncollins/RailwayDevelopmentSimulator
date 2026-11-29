@@ -1,6 +1,6 @@
 # 008 Construction and operations interface
 
-Status: Implemented in part (UI-001 to UI-008 are built; UI-009 to UI-012 are Draft)
+Status: Implemented in part (UI-001 to UI-008 and UI-013 to UI-022 are built; UI-009 to UI-012 are Draft)
 Owner: Patrick
 Related: constitution principles 2, 4, 5, 6 and 9; specs 001 (SIM-003 to SIM-008, SIM-012), 002 (MAP-003 to MAP-008, MAP-012), 003 (SHR-001, SHR-002), 005 (WEB-012, WEB-014, WEB-016), 007 (CAL-004)
 
@@ -8,7 +8,7 @@ Related: constitution principles 2, 4, 5, 6 and 9; specs 001 (SIM-003 to SIM-008
 
 Building a line should feel like a game: pick a tool, see what the next click costs and whether it works before committing, then click anything on the map to learn about it. This spec borrows interaction patterns from the train game OpenTTD (construction tool bar, cost preview, errors at the cursor, station and vehicle windows, catchment highlight, orders and timetables) and adapts them to a planning tool on a real map.
 
-Background: the "What to borrow from OpenTTD's interface" note (28 Nov 2026).
+Background: the "What to borrow from OpenTTD's interface" note (28 Nov 2026) and the "Railway Simulator UI Review" (29 Nov 2026), which also drew on Mini Metro, Cities: Skylines, Transport Fever 2, NIMBY Rails, Remix and Conveyal. UI-013 to UI-022 come from that review.
 
 ## Scope
 
@@ -17,7 +17,9 @@ In scope:
 - previews and warnings at the cursor while drawing;
 - station and line cards opened from the map;
 - a catchment preview while placing a station;
-- a service window per line for its operating plan.
+- a service window per line for its operating plan;
+- the layout around the map: a heads-up strip, a tabbed side panel, a bottom sheet on phones, a grouped legend and a first-run screen;
+- results that separate today's network from what the proposal changes.
 
 Out of scope:
 - OpenTTD's art, graphics, sounds, window style or any other part of its look; only interaction ideas are borrowed;
@@ -26,14 +28,14 @@ Out of scope:
 
 ## Parameter status
 
-The 600 px breakpoint, the 250 ms hover delay, the minimum station spacings (UI-003) and the catchment radii are **placeholders** until checked with users or cited sources.
+The 600 px and 900 px breakpoints, the bottom sheet heights (UI-020), the town population cut-off at low zoom (UI-018), the 250 ms hover delay, the minimum station spacings (UI-003) and the catchment radii are **placeholders** until checked with users or cited sources.
 
 ## Requirements
 
 ### UI-001 Map tool bar
 Status: Implemented · Verification: manual
 
-The web app SHALL show a tool bar on the map with these tools and keys: Select (V), High speed line (1), Regional line (2), Tram line (3), Add station (S), Bend point (B) and Remove (Delete). The active tool SHALL stay active until another is chosen or Escape returns to Select. Keys SHALL be ignored while a text field has focus. Under 600 px wide (placeholder) the tool bar SHALL sit along the bottom edge (MAP-012). Every tool SHALL have a visible label or tooltip naming it and its key (WEB-014). With a line tool, a click starts a new line of that mode; Enter finishes it and the next click starts another. Add station, Bend point and Remove work on the selected line: Add station inserts a station where the line is clicked or adds one at its end, Bend point adds a bend where the line is clicked, and Remove deletes the station or bend point clicked, each as one undoable step. With no line selected, a click on a line selects it.
+The web app SHALL show a tool bar on the map with these tools and keys: Select (V), High speed line (1), Regional line (2), Tram line (3), Add station (S), Bend point (B) and Remove (Delete). The active tool SHALL stay active until another is chosen or Escape returns to Select. Keys SHALL be ignored while a text field has focus. From 900 px wide the tool bar SHALL be a column along the map's left edge, so the top edge is free for the heads-up strip (UI-013); under 900 px wide (placeholder) it SHALL be a row along the bottom of the map, above the bottom sheet (UI-020). The side panel SHALL NOT repeat the line tools (UI-014). Every tool SHALL have a visible label or tooltip naming it and its key (WEB-014). With a line tool, a click starts a new line of that mode; Enter finishes it and the next click starts another. Add station, Bend point and Remove work on the selected line: Add station inserts a station where the line is clicked or adds one at its end, Bend point adds a bend where the line is clicked, and Remove deletes the station or bend point clicked, each as one undoable step. With no line selected, a click on a line selects it.
 
 Acceptance:
 - Given the Select tool, when the user presses 2, then the Regional line tool is active and the next map click starts a regional line.
@@ -67,12 +69,12 @@ Acceptance:
 ### UI-005 Line card
 Status: Implemented · Verification: manual
 
-Clicking a line that is not selected, with the Select tool, SHALL select it and open a line card showing its mode, length, stations, end-to-end time, daily riders, capital cost, operating cost per year, trains needed, headway and round trip time (SIM-008), its stations in order, each opening its station card, its limit warnings (UI-003) and comments pinned to it. The segment table and height profile stay in the side panel (MAP-007). A button to open the service window (UI-007) is added with UI-007. The card follows the one-card rule of UI-004.
+Clicking a line that is not selected, with the Select tool, SHALL select it and open a line card showing its mode, length, stations, end-to-end time, daily riders, capital cost, operating cost per year, trains needed, headway and round trip time (SIM-008), its stations in order, each opening its station card, its limit warnings summarised (UI-021) and comments pinned to it. The line card is the one home for a line (UI-014): it SHALL also hold the line's editable name, its height profile (WEB-021), its segment table (MAP-007) and buttons to open the service window (UI-007), add stations at the end, remove the last station and delete the line. Choosing a line in the side panel's list SHALL open its card. The card follows the one-card rule of UI-004.
 
 ### UI-006 Catchment preview
 Status: Implemented · Verification: test
 
-While drawing a line, with a line tool, or with the Add station tool and a line selected, the app SHALL draw a circle of the mode's catchment radius around the point a click would place, and state the people in towns whose centre lies inside it and how many towns that is. The station card SHALL also show the people the ridership model gives that station from its shared catchment (SIM-034), so the two can be compared. The people a station alone would draw at a point are the SIM-012 urban kernel there. Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
+While drawing a line, with a line tool, or with the Add station tool and a line selected, the app SHALL draw a circle of the mode's catchment radius around the point a click would place, and state first the people the ridership model would give a station alone at that point (the SIM-012 urban kernel), then the people in towns whose centre lies inside the circle and how many towns that is. When no town centre is inside, it SHALL say so in words ("no town centre within 3 km") rather than "0 people", because a point inside a large town is often more than the radius from that town's centre. The station card SHALL also show the people the ridership model gives that station from its shared catchment (SIM-034), so the two can be compared. Radii are placeholders: 1 km for tram, 3 km for regional and 10 km for high speed.
 
 ### UI-007 Service window
 Status: Implemented · Verification: test
@@ -104,8 +106,71 @@ Status: Draft · Verification: manual
 
 The map SHOULD animate trains along each proposed line, spaced by its headway and moving at the engine's modelled speeds. Animation is visual only: it SHALL NOT change any result (SIM-016) and SHALL stop when the user prefers reduced motion.
 
+### UI-013 Heads-up strip
+Status: Implemented · Verification: manual
+
+The map SHALL show a strip along its top edge with the four figures a player watches while building: daily riders (the change the proposal makes, SVC-009, with a sign), capital cost against the scenario budget, lifetime cost per trip with its grade (SIM-015), and the scenario's goals as one mark each, filled when met. Capital over budget SHALL show in the warning colour and in words ("over budget"). Activating the strip SHALL open the Results tab (UI-014). The strip SHALL announce changes to assistive technology as one short sentence, and SHALL NOT replace the full figures in the Results tab (constitution 9). Before any line has two stations it SHALL say "Draw a line to see results".
+
+Acceptance:
+- Given the I-70 sample, when the app opens, then the strip shows riders, "$19B of $8.0B" in the warning colour, the cost per trip with its grade, and 2 of 5 goals filled.
+
+### UI-014 Tabbed side panel
+Status: Implemented · Verification: manual
+
+The side panel SHALL open with the app's name and the scenario chooser, then four tabs: **Lines** (undo, redo, show all of the region, how to draw, the list of the proposal's lines, today's services and planned projects), **Results** (UI-016, UI-017, the scorecard of MAP-008 and the scenario goals), **Share** (name, save, open, link, import, comments) and **Learn** (the knowledge base, map and model settings, and data credits). The tabs SHALL follow the WAI-ARIA tab pattern (arrow keys move between tabs). Each line in the Lines tab SHALL be one row showing its colour, name, mode, length, end-to-end time, headway, riders and capital cost, and a warning mark when it has warnings; choosing it selects the line and opens its line card (UI-005).
+
+### UI-015 Grouped legend
+Status: Implemented · Verification: test
+
+The map legend SHALL group its entries as: **Your proposal** (high speed, regional, tram, and tunnel runs); **Today's services**, when shown (SVC-010), with one entry per distinct line colour naming the lines drawn in it by their short names where they have them ("W Line"), at most 12 entries plus "and N more"; **Planned**, when shown (SVC-014, SVC-016); and **Railway map (OpenStreetMap)** with an entry for every style the map draws, including tram and subway. No two entries in different groups SHALL use the same swatch. The legend SHALL collapse to a single "Legend" button and SHALL start collapsed under 900 px wide (placeholder). Swatches SHALL be readable in light and dark themes (UI-022).
+
+Acceptance:
+- Given today's services are on, when the legend opens, then RTD's lines appear in their own colours under Today's services, and Tram and Subway appear under Railway map.
+
+### UI-016 Today, with the proposal, and the change
+Status: Implemented · Verification: test
+
+When today's services are included (SVC-010), the Results tab SHALL open with three figures side by side: average daily riders on today's network, on the network with the proposal, and the change between them (SVC-009). The change SHALL be the same number the heads-up strip shows. Without today's services the tab SHALL show only the proposal's own riders. The Results tab SHALL list the proposal's changes, one row each: a new line names its mode and station count; once SHR-015 adds changes to existing services, each SHALL be listed by its action. The grade SHALL be explained in words with its thresholds (SIM-015).
+
+### UI-017 Busiest trips: your changes or the whole network
+Status: Implemented · Verification: test
+
+The busiest trips list (MAP-008) SHALL have two views. **Your changes**, the default when today's services are included, SHALL list the station pairs whose daily trips the proposal increases most, each with the trips added and the rail and car times with the proposal. **Whole network** SHALL list the busiest pairs on the full network, labelled as including today's services. Pairs SHALL be matched in either direction by station key (SIM-009). Without today's services, only the whole-network view SHALL show, and it is then the proposal's own trips.
+
+Acceptance:
+- Given today's services and a proposal that adds no trips between two RTD stations, when the user opens Your changes, then that pair does not appear.
+
+### UI-018 Map hierarchy
+Status: Implemented · Verification: manual
+
+The user's lines SHALL be the strongest marks on the map: cased, at least 4 px wide, drawn above every other railway. High speed SHALL also carry a light centre stripe and tram SHALL be drawn thinner, so modes differ by shape as well as colour. While today's services are shown, OpenStreetMap railways SHALL be drawn at reduced opacity so the services read above them. Below zoom 8, town circles and names for places under 5,000 people (placeholder) SHALL be hidden.
+
+### UI-019 First-run screen
+Status: Implemented · Verification: manual
+
+On a first visit with no shared proposal in the address (WEB-011), the app SHALL show a welcome screen instead of opening on a scored sample. It SHALL offer each scenario (MAP-009) as a card with its budget and goals, a button that starts a blank proposal in the chosen scenario with the map in view, a link that opens the sample proposal, and a close button. Closing it any way SHALL record in browser storage that it was seen, so it does not come back; if storage is blocked it MAY show again. The Learn tab SHALL offer a way to show it again.
+
+### UI-020 Phone bottom sheet
+Status: Implemented · Verification: manual
+
+Under 900 px wide (placeholder) the map SHALL fill the screen and the side panel SHALL become a sheet along the bottom with three heights: peek (the tab bar only), half (50% of the screen) and full (88%), placeholders. A handle SHALL cycle the heights and say which is next; choosing a tab from peek SHALL open the sheet to half. The tool bar (UI-001) and the drawing banner (UI-023) SHALL sit above the sheet. The map SHALL never be scrolled out of view, so a finger on the map always pans the map.
+
+### UI-021 Grouped grade warnings
+Status: Implemented · Verification: test
+
+A line's grade warnings (UI-003) SHALL be summarised in one sentence: the number of segments too steep for the mode's limit and the total tunnel and viaduct needed, for example "6 segments too steep for the regional limit of 3.0%: needs 98.9 km of tunnel". The per-segment warnings SHALL stay available behind a disclosure. Station spacing warnings SHALL stay listed one by one. The cursor preview (UI-002, UI-003) is unchanged.
+
+### UI-022 Theme-aware map and colours
+Status: Implemented · Verification: manual
+
+When the system prefers a dark theme as the app opens, the basemap SHALL use a dark style, and railway, town and label colours SHALL switch to variants that keep WCAG 2.2 AA contrast for text (WEB-014). Interface colours SHALL come from the app's colour tokens, never from literal colours that work in one theme only. Numbers that update SHALL use tabular figures. Attribution SHALL stay visible (MAP-002) and SHALL use MapLibre's compact control under 900 px wide.
+
+### UI-023 Drawing banner on the map
+Status: Implemented · Verification: manual
+
+While a line tool is active or a line is being drawn, a banner on the map SHALL say what the next click does, the line's name and station count, and the keys that finish and undo, with Done and Undo station buttons (MAP-005). It replaces the hint in the side panel.
+
 ## Open questions
 
-- Should the tool bar replace the mode buttons in the side panel, or should both stay?
 - Is one pinned card enough, or should a user be able to compare two stations side by side?
 - Should limit warnings (UI-003) lower the scorecard grade, or only inform?

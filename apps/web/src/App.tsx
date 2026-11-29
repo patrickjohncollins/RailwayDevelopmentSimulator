@@ -1,15 +1,17 @@
-// The web app (spec 005): map on the left, a legend-style panel on the right.
+// The web app (spec 005): the map with a heads-up strip and tool bar, and a tabbed panel beside it (a bottom sheet on phones, UI-020).
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
-import { SCENARIOS, townsConnected } from './lib/scenarios.ts';
+import { SCENARIOS, townsConnected, type Goal } from './lib/scenarios.ts';
 import { SAMPLE_NAMES, sampleProposal } from './lib/samples.ts';
 import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
-import { asset, RAIL_COLORS, SPIKE_COLORS } from './mapStyle.ts';
+import { asset, SPIKE_COLORS } from './mapStyle.ts';
 import { removeLastStation } from './lib/bends.ts';
-import { TOOLS, lineWarnings, toolForKey, type Tool } from './lib/preview.ts';
+import { TOOLS, lineWarnings, toolForKey, warningSummary, type Tool } from './lib/preview.ts';
+import { beforeAfter, busiest, proposalChanges, tripChanges, GRADE_BANDS } from './lib/results.ts';
+import { legendGroups } from './lib/legend.ts';
 import { lineComments, stationCard } from './lib/cards.ts';
 import { setStop, timeDistance } from './lib/service.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
@@ -66,21 +68,35 @@ export function App() {
   return <Simulator region={full} hasTerrain={hasTerrain} services={services} />;
 }
 
+type Tab = 'lines' | 'results' | 'share' | 'learn';
+const TABS: { id: Tab; label: string }[] = [{ id: 'lines', label: 'Lines' }, { id: 'results', label: 'Results' }, { id: 'share', label: 'Share' }, { id: 'learn', label: 'Learn' }];
+type Sheet = 'peek' | 'half' | 'full';
+const NEXT_SHEET: Record<Sheet, Sheet> = { peek: 'half', half: 'full', full: 'peek' };
+const WELCOMED = 'rds-web-welcomed'; // UI-019
+const seenWelcome = () => { try { return localStorage.getItem(WELCOMED) === '1'; } catch { return false; } };
+const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches; // UI-015, UI-020: placeholder breakpoint
+const LINE_TOOL = (t: Tool): t is ModeId => t === 'hsr' || t === 'reg' || t === 'tram';
+
 function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; hasTerrain: boolean; services: ServicesFile }) {
   const [terrain3d, setTerrain3d] = useState(false);
-  const [hist, setHist] = useState<History<Proposal>>(() => start(proposalFromHash(location.hash, region) ?? sampleProposal(0, region)));
+  const fromHash = useMemo(() => proposalFromHash(location.hash, region), [region]);
+  const [welcome, setWelcome] = useState(() => !fromHash && !seenWelcome()); // UI-019
+  const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? (welcome ? blank('i70') : sampleProposal(0, region))));
   const proposal = hist.present;
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
   const [tool, setTool] = useState<Tool>('select'); // UI-001
   type Card = { kind: 'station'; key: string } | { kind: 'line'; li: number } | { kind: 'service'; li: number } | null;
   const [card, setCard] = useState<Card>(null); // UI-004, UI-005: one card at a time
+  const [tab, setTab] = useState<Tab>('lines'); // UI-014
+  const [sheet, setSheet] = useState<Sheet>('peek'); // UI-020
   const [ski, setSki] = useState(true);
   const [seasons, setSeasons] = useState(true); // WEB-022
   const [spikes, setSpikes] = useState(false);
   const [spikeTop, setSpikeTop] = useState<{ n: string; pop: number } | null>(null);
   const [existingOn, setExistingOn] = useState(true); // SVC-010: on by default
   const [plannedOn, setPlannedOn] = useState(true); // SVC-016: on by default
+  const [tripView, setTripView] = useState<'changes' | 'all'>('changes'); // UI-017
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [msg, setMsg] = useState('');
   const [fitKey, setFitKey] = useState(0);
@@ -90,7 +106,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const fareboxArticle = articleForFarebox(ARTICLES);
 
   const edit = useCallback((f: (p: Proposal) => Proposal) => setHist((h) => push(h, f(structuredClone(h.present)))), []);
-  const load = (p: Proposal) => { setHist(start(p)); setSel(p.lines.length ? 0 : -1); setDrawing(-1); };
+  const load = (p: Proposal) => { setHist(start(p)); setSel(p.lines.length ? 0 : -1); setDrawing(-1); setCard(null); };
 
   const live = useMemo(() => proposal.lines.filter((l) => l.st.length > 1), [proposal]);
   // SVC-008, SVC-009: today's services run underneath the proposal; headline figures are the change they make.
@@ -98,6 +114,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const B = useMemo(() => (existing.length ? network(existing, { ski, seasons }, region) : null), [existing, ski, seasons, region]);
   const R = useMemo(() => network([...existing, ...live], { ski, seasons }, region), [existing, live, ski, seasons, region]);
   const C = change(R, B), off = existing.length;
+  const ridersOf = (l: Line) => (live.indexOf(l) >= 0 ? R.lineRiders[off + live.indexOf(l)] : 0);
   const adopt = (pi: number) => {
     const pr = services.projects[pi], n = proposal.lines.filter((l) => l.mode === pr.mode).length;
     edit((p) => { p.lines.push(projectLine(pr, PALETTE[pr.mode][n % 3])); return p; });
@@ -112,19 +129,21 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
     });
     setHover(null);
   }, [edit]);
+  const undoStation = () => edit((p) => { p.lines[drawing].st.pop(); return p; });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
+      if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || welcome) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); setHist((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement).getAttribute?.('role') === 'tab') return; // UI-014: arrow keys belong to the tab list
       if (e.key === 'Escape' && card && drawing < 0) { setCard(null); return; } // UI-004: Escape closes the card first
       if (e.key === 'Escape') { finish(); setTool('select'); return; } // UI-001: Escape returns to Select
       const t = toolForKey(e.key);
       if (t) { e.preventDefault(); pickTool(t); return; }
       if (drawing < 0) return;
       if (e.key === 'Enter') finish();
-      if (e.key === 'Backspace') { e.preventDefault(); edit((p) => { p.lines[drawing].st.pop(); return p; }); }
+      if (e.key === 'Backspace') { e.preventDefault(); undoStation(); }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
@@ -134,14 +153,16 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const pickTool = (t: Tool) => {
     if (drawing >= 0 && proposal.lines[drawing]?.mode !== t) finish();
     setTool(t);
+    if (LINE_TOOL(t) && narrow()) setSheet('peek'); // UI-020: make room on the map to draw
   };
   /** UI-001: a click with a line tool starts a new line of that mode at s. */
   const startLine = (s: Station) => {
-    if (tool !== 'hsr' && tool !== 'reg' && tool !== 'tram') return;
+    if (!LINE_TOOL(tool)) return;
     const mode: ModeId = tool, n = proposal.lines.filter((l) => l.mode === mode).length;
     edit((p) => { p.lines.push({ name: `${MODES[mode].n} line ${n + 1}`, mode, hw: MODES[mode].hw, hours: 18, color: PALETTE[mode][n % 3], st: [s] }); return p; });
     setSel(proposal.lines.length); setDrawing(proposal.lines.length);
   };
+  const openTab = (t: Tab) => { setTab(t); setKb(null); if (narrow() && sheet === 'peek') setSheet('half'); };
 
   const goals = scen.goals.map((g) => {
     if ('link' in g) return { ok: townsConnected(live, region, g.link[0], g.link[1]), text: `Connect ${g.link[0]} to ${g.link[1]}` };
@@ -151,6 +172,9 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   if (scen.goals.length) goals.push({ ok: C.capex <= scen.budget, text: `Stay within ${money(scen.budget)}` });
   const pct = C.capex / scen.budget;
   const stationNames = [...new Set(proposal.lines.flatMap((l) => l.st.map((s) => s.name)))];
+  const before = beforeAfter(R, B); // UI-016
+  const trips = tripChanges(R, B), allTrips = busiest(R); // UI-017
+  const view = B ? tripView : 'all';
 
   const share = async () => {
     const url = location.href.split('#')[0] + proposalHash(proposal);
@@ -158,9 +182,11 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
     try { await navigator.clipboard.writeText(url); setMsg('Link copied. Anyone who opens it sees this proposal.'); }
     catch { setImportText(encodeProposal(proposal)); setMsg('Copy the share code from the box below.'); }
   };
+  const closeWelcome = () => { setWelcome(false); try { localStorage.setItem(WELCOMED, '1'); } catch { /* UI-019: may show again */ } };
+  const selectLine = (i: number) => { setSel(i); setCard({ kind: 'line', li: i }); if (narrow()) setSheet('peek'); };
 
   return (
-    <div className="app">
+    <div className={'app sheet-' + sheet}>
       <div className="mapwrap">
         <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} onSpikeScale={setSpikeTop} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine} onCard={setCard}
           existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt}
@@ -168,186 +194,240 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
         {hover && <div className={'tip' + (hover.html.warn ? ' warn' : '')} style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i} className={l.startsWith('⚠') ? 'w' : undefined}>{l}</div>)}</div>}
+        <Hud live={live.length > 0} change={!!B} riders={C.total} capex={C.capex} budget={scen.budget} perTrip={C.perTrip} goals={goals} onOpen={() => openTab('results')} />
         <Toolbar tool={tool} onPick={pickTool} />
+        <DrawBanner tool={tool} line={drawing >= 0 ? proposal.lines[drawing] : undefined} onDone={finish} onUndo={undoStation} />
         {card?.kind === 'station' && <StationCardView k={card.key} proposal={proposal} R={R} region={region} onClose={() => setCard(null)} onLine={(li) => { setSel(li); setCard({ kind: 'line', li }); }} />}
-        {card?.kind === 'line' && proposal.lines[card.li] && <LineCardView line={proposal.lines[card.li]} proposal={proposal} region={region}
-          riders={live.indexOf(proposal.lines[card.li]) >= 0 ? R.lineRiders[off + live.indexOf(proposal.lines[card.li])] : 0} onClose={() => setCard(null)}
-          onStation={(k) => setCard({ kind: 'station', key: k })} onService={() => setCard({ kind: 'service', li: (card as { li: number }).li })} />}
+        {card?.kind === 'line' && proposal.lines[card.li] && <LineCardView line={proposal.lines[card.li]} li={card.li} proposal={proposal} region={region}
+          riders={ridersOf(proposal.lines[card.li])} onClose={() => setCard(null)} onLearn={setKb}
+          onStation={(k) => setCard({ kind: 'station', key: k })} onService={() => setCard({ kind: 'service', li: (card as { li: number }).li })}
+          onChange={(f) => edit((p) => { p.lines[card.li] = f(p.lines[card.li]); return p; })}
+          onExtend={() => { const i = card.li; setSel(i); setDrawing(i); setTool(proposal.lines[i].mode); setCard(null); }}
+          onDelete={() => { const i = card.li; edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); setCard(null); }} />}
         {card?.kind === 'service' && proposal.lines[card.li] && <ServiceWindow line={proposal.lines[card.li]} region={region} onClose={() => setCard(null)}
           onChange={(f) => edit((p) => { p.lines[card.li] = f(p.lines[card.li]); return p; })} />}
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
-        <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing.length > 0} planned={plannedOn} />
+        <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing} planned={plannedOn} />
       </div>
-      <aside className={'panel' + (kb !== null ? ' reading' : '')}>
+      <aside className={'panel' + (kb !== null ? ' reading' : '')} aria-label="Proposal panel">
+        {/* UI-020: the handle cycles the sheet's heights on phones */}
+        <button className="handle" onClick={() => setSheet(NEXT_SHEET[sheet])} aria-label={sheet === 'full' ? 'Lower the panel' : 'Raise the panel'}><i /></button>
         {kb !== null && <Knowledge articles={ARTICLES} id={kb} onOpen={setKb} onClose={() => setKb(null)} />}
-        <section className="sec">
+        <header className="sec head">
           <h1>Railway Development Simulator</h1>
-          <p className="sub">Draw high speed, regional and tram lines on a real map of Colorado. Costs, timetables and riders update as you draw.</p>
           <label className="small" htmlFor="scen">Scenario</label>
           <select id="scen" value={scen.id} onChange={(e) => edit((p) => ({ ...p, scen: e.target.value }))}>
             {SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-        </section>
+        </header>
+        <Tabs tab={tab} onTab={openTab} />
 
-        <section className="sec" aria-live="polite">
-          <div className="score">
-            <div className="grade" title="Grade from lifetime cost per trip">{live.length ? grade(C.perTrip) : '–'}</div>
-            <div><div className="small">{B ? (seasons ? 'Extra average daily riders' : 'Extra daily riders') : seasons ? 'Average daily riders' : 'Daily riders'}</div><div className="big">{B && C.total > 0 ? '+' : ''}{fmt(C.total)}</div>
-              <div className="small">{live.length ? `Lifetime cost ${C.perTrip < 0 ? 'covered by fares' : '$' + C.perTrip.toFixed(2) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div>
-              {B && <div className="small">{fmt(R.total)} a day on the whole network, {fmt(B.total)} on today's services</div>}</div>
-          </div>
-          <div className="row spread"><span>Capital cost <b>{money(C.capex)}</b></span><span className="small">budget {money(scen.budget)}</span></div>
-          <div className={'meter' + (pct > 1 ? ' over' : '')}><i style={{ width: `${Math.min(100, pct * 100)}%` }} /></div>
-          <div className="kpis">
-            <div>{B ? 'Extra operating cost' : 'Operating cost'}<b>{money(C.opex)} / yr</b></div><div>{B ? 'Extra fare revenue' : 'Fare revenue'}<b>{money(C.revY)} / yr</b></div>
-            <div>Farebox recovery{fareboxArticle && <> <button className="kblink" onClick={() => setKb(fareboxArticle.id)} title={`Read: ${fareboxArticle.title}`} aria-label="What farebox recovery means">?</button></>}<b>{Math.round(C.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(C.co2)} t / yr</b></div>
-          </div>
-          {seasons && live.length > 0 && <details className="small"><summary>Busiest: {R.peak.n.toLowerCase()}, {fmt(R.peak.riders)} riders</summary>
-            <ul>{R.days.map((d) => <li key={d.id}>{d.n}: {fmt(d.riders)} riders a day, {d.days} days a year</li>)}</ul></details>}
-          {goals.length > 0 && <ul className="goals">{goals.map((g, i) => <li key={i} className={g.ok ? 'ok' : 'no'}>{g.ok ? '✓' : '○'} {g.text}</li>)}</ul>}
-        </section>
+        {tab === 'lines' && <div role="tabpanel" id="tab-lines" aria-labelledby="tabbtn-lines">
+          <section className="sec">
+            <div className="row">
+              <button onClick={() => setHist(undo)} disabled={!hist.past.length}>Undo</button>
+              <button onClick={() => setHist(redo)} disabled={!hist.future.length}>Redo</button>
+              <button onClick={() => setFitKey((k) => k + 1)}>Show all of Colorado</button>
+            </div>
+            <p className="small">Pick <b>High speed</b>, <b>Regional</b> or <b>Tram</b> on the map (keys 1, 2, 3), then click towns or stations. {/* KB-007 */}
+              Read about {(Object.keys(MODES) as ModeId[]).map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>
+          </section>
+          <section className="sec">
+            <h2>Your lines</h2>
+            {!proposal.lines.length && <p className="small">No lines yet. Pick a line tool on the map, then click on the map.</p>}
+            <ul className="lines">{proposal.lines.map((l, i) => <LineRow key={i} line={l} sel={sel === i} riders={ridersOf(l)} region={region} onOpen={() => selectLine(i)} />)}</ul>
+            {sel >= 0 && drawing < 0 && <p className="small">Drag a station of the selected line to move it. Click on the selected line to add a station there.</p>}
+          </section>
+          <section className="sec">
+            <h2>Today's services and what's coming</h2>
+            {/* SVC-010, SVC-016 */}
+            <label className="row check"><input type="checkbox" checked={existingOn} onChange={(e) => setExistingOn(e.target.checked)} disabled={!services.lines.length} /> Include today's rail services ({services.lines.length} lines)</label>
+            <label className="row check"><input type="checkbox" checked={plannedOn} onChange={(e) => setPlannedOn(e.target.checked)} /> Show lines under construction and planned</label>
+            {!services.lines.length && <p className="small">Today's services are not in this data build yet.</p>}
+            {existing.length > 0 && <p className="small">Your lines connect to today's services, which run underneath them at no capital cost. Results show what your proposal adds.</p>}
+            {plannedOn && services.projects.length > 0 && <ul className="goals">{services.projects.map((p, i) => <li key={i}>{p.name}: {STATUS_LABEL[p.status].toLowerCase()}{p.opens ? `, ${p.opens}` : ''} <button className="link" onClick={() => adopt(i)}>Add to my proposal</button></li>)}</ul>}
+          </section>
+        </div>}
 
-        <section className="sec">
-          <h2>Build a new line</h2>
-          <div className="modes">
-            {(Object.keys(MODES) as ModeId[]).map((m) => (
-              <button key={m} className="mode" aria-pressed={tool === m} onClick={() => pickTool(m)}>
-                <b><i className="sw" style={{ background: MODES[m].col }} />{MODES[m].n}</b>
-                <small>{m === 'hsr' ? 'Cities, 300 km/h' : m === 'reg' ? 'Towns, 130 km/h' : 'Streets, 50 km/h'}</small>
-              </button>))}
-          </div>
-          {/* KB-007 */}
-          <p className="small kbmodes">Read about {(Object.keys(MODES) as ModeId[]).map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}</p>
-          {drawing < 0 && (tool === 'hsr' || tool === 'reg' || tool === 'tram') && <div className="hint">Click the map to start a {MODES[tool].n.toLowerCase()} line. Escape returns to Select.</div>}
-          {drawing >= 0 && proposal.lines[drawing] && (
-            <div className="hint">Drawing <b>{proposal.lines[drawing].name}</b>: click stations, towns or anywhere on the map ({proposal.lines[drawing].st.length} so far). Enter or Done finishes, Backspace undoes, Escape finishes and returns to Select.
-              <div className="row"><button onClick={finish}>Done</button><button onClick={() => edit((p) => { p.lines[drawing].st.pop(); return p; })}>Undo station</button></div></div>)}
-          <div className="row" style={{ marginTop: 10 }}>
-            <button onClick={() => setHist(undo)} disabled={!hist.past.length}>Undo</button>
-            <button onClick={() => setHist(redo)} disabled={!hist.future.length}>Redo</button>
-            <button onClick={() => setFitKey((k) => k + 1)}>Show all of Colorado</button>
-          </div>
-        </section>
+        {tab === 'results' && <div role="tabpanel" id="tab-results" aria-labelledby="tabbtn-results">
+          {before && <section className="sec"><div className="before" aria-label="Average daily riders">
+            <div><small>Today</small><b>{fmt(before.today)}</b></div>
+            <div><small>With your proposal</small><b>{fmt(before.withProposal)}</b></div>
+            <div><small>Change</small><b className={before.change > 0 ? 'up' : undefined}>{before.change > 0 ? '+' : ''}{fmt(before.change)}</b></div>
+          </div><p className="small">{seasons ? 'Average daily riders over the year' : 'Daily riders'} on rail in the region. The change is what your proposal adds (SVC-009).</p></section>}
+          <section className="sec">
+            <div className="score">
+              <div className="grade" aria-label={`Grade ${live.length ? grade(C.perTrip) : 'not yet'}`}>{live.length ? grade(C.perTrip) : '–'}</div>
+              <div><div className="small">{B ? (seasons ? 'Extra average daily riders' : 'Extra daily riders') : seasons ? 'Average daily riders' : 'Daily riders'}</div><div className="big num">{B && C.total > 0 ? '+' : ''}{fmt(C.total)}</div>
+                <div className="small">{live.length ? `Lifetime cost ${C.perTrip < 0 ? 'covered by fares' : '$' + C.perTrip.toFixed(2) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div></div>
+            </div>
+            <p className="small">The grade comes from lifetime cost per trip: {GRADE_BANDS.map(([g, t]) => `${g} ${t}`).join(', ')}.</p>
+            <div className="row spread"><span>Capital cost <b className="num">{money(C.capex)}</b></span><span className="small">budget {money(scen.budget)}{pct > 1 ? ', over budget' : ''}</span></div>
+            <div className={'meter' + (pct > 1 ? ' over' : '')}><i style={{ width: `${Math.min(100, pct * 100)}%` }} /></div>
+            <div className="kpis">
+              <div>{B ? 'Extra operating cost' : 'Operating cost'}<b>{money(C.opex)} / yr</b></div><div>{B ? 'Extra fare revenue' : 'Fare revenue'}<b>{money(C.revY)} / yr</b></div>
+              <div>Farebox recovery{fareboxArticle && <> <button className="kblink" onClick={() => setKb(fareboxArticle.id)} title={`Read: ${fareboxArticle.title}`} aria-label="What farebox recovery means">?</button></>}<b>{Math.round(C.recovery * 100)}%</b></div><div>CO2 avoided<b>{fmt(C.co2)} t / yr</b></div>
+            </div>
+            {seasons && live.length > 0 && <details className="small"><summary>Busiest: {R.peak.n.toLowerCase()}, {fmt(R.peak.riders)} riders on the whole network</summary>
+              <ul>{R.days.map((d) => <li key={d.id}>{d.n}: {fmt(d.riders)} riders a day, {d.days} days a year</li>)}</ul></details>}
+            {goals.length > 0 && <><h2 className="mt">Goals</h2><ul className="goals">{goals.map((g, i) => <li key={i} className={g.ok ? 'ok' : 'no'}>{g.ok ? '✓' : '○'} {g.text}</li>)}</ul></>}
+          </section>
+          <section className="sec">
+            <div className="spread"><h2>Busiest trips</h2>
+              {B && <div className="seg" role="group" aria-label="Which trips">
+                <button aria-pressed={view === 'changes'} onClick={() => setTripView('changes')}>Your changes</button>
+                <button aria-pressed={view === 'all'} onClick={() => setTripView('all')}>Whole network</button></div>}</div>
+            {view === 'changes'
+              ? (trips.length ? <table><thead><tr><th>Trip</th><th>added / day</th><th>rail</th><th>car</th></tr></thead><tbody>
+                {trips.map((x, i) => <tr key={i}><td>{x.a} to {x.b}</td><td>+{fmt(x.added)}</td><td>{Math.round(x.tRail)} min</td><td>{Math.round(x.tCar)} min</td></tr>)}
+              </tbody></table> : <p className="small">Your lines add no trips yet. Trips show once a line has stations at least 6 km apart.</p>)
+              : (allTrips.length ? <><table><thead><tr><th>Trip</th><th>per day</th><th>rail</th><th>car</th></tr></thead><tbody>
+                {allTrips.map((x, i) => <tr key={i}><td>{x.a.name} to {x.b.name}</td><td>{fmt(x.T)}</td><td>{Math.round(x.tRail)} min</td><td>{Math.round(x.tCar)} min</td></tr>)}
+              </tbody></table>{B && <p className="small">Includes today's services.</p>}</> : <p className="small">Trips show here once a line has stations at least 6 km apart.</p>)}
+          </section>
+          <section className="sec">
+            <h2>Changes in this proposal</h2>
+            {proposal.lines.length ? <ul className="chg">{proposalChanges(proposal.lines).map((c) => <li key={c.li}><span className="badge new">new</span><button className="linkish" onClick={() => selectLine(c.li)}>{c.text}</button></li>)}</ul>
+              : <p className="small">No changes yet.</p>}
+          </section>
+        </div>}
 
-        <section className="sec">
-          <h2>Your lines</h2>
-          {!proposal.lines.length && <p className="small">No lines yet. Pick a mode above, then click on the map.</p>}
-          {proposal.lines.map((l, i) => <LineCard key={i} line={l} i={i} sel={sel === i} riders={live.indexOf(l) >= 0 ? R.lineRiders[off + live.indexOf(l)] : 0}
-            region={region} onSelect={() => setSel(sel === i ? -1 : i)}
-            onChange={(f) => edit((p) => { p.lines[i] = f(p.lines[i]); return p; })}
-            onDelete={() => { edit((p) => { p.lines.splice(i, 1); return p; }); setSel(-1); setDrawing(-1); setCard(null); }}
-            onExtend={() => { setSel(i); setDrawing(i); setTool(l.mode); }} onLearn={setKb} onService={() => setCard({ kind: 'service', li: i })} />)}
-          {sel >= 0 && drawing < 0 && <p className="small">Drag a station of the selected line to move it. Click on the selected line to add a station there.</p>}
-        </section>
+        {tab === 'share' && <div role="tabpanel" id="tab-share" aria-labelledby="tabbtn-share">
+          <section className="sec">
+            <h2>Proposal</h2>
+            <div className="row nowrap">
+              <input aria-label="Proposal name" value={proposal.name} onChange={(e) => edit((p) => ({ ...p, name: e.target.value.slice(0, 80) }))} />
+              <button onClick={() => { const a = readStore().filter((s) => s.name !== proposal.name); a.push(proposal); setMsg(writeStore(a) ? `Saved “${proposal.name}” in this browser.` : 'This browser blocked saving. Use Copy link instead.'); setSaved(readStore()); }}>Save</button>
+            </div>
+            <label className="small" htmlFor="open">Open a sample or a saved proposal</label>
+            <select id="open" value="" onChange={(e) => {
+              const v = e.target.value; if (!v) return;
+              load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
+            }}>
+              <option value="">Choose…</option>
+              <optgroup label="Samples">{SAMPLE_NAMES.map((n, i) => <option key={n} value={'s' + i}>{n}</option>)}</optgroup>
+              {saved.length > 0 && <optgroup label="Saved in this browser">{saved.map((s, i) => <option key={i} value={'u' + i}>{s.name}</option>)}</optgroup>}
+            </select>
+            <div className="row">
+              <button onClick={() => { load(blank(proposal.scen)); setMsg('Blank proposal started.'); }}>Start blank</button>
+              <button onClick={share}>Copy link</button>
+              <button onClick={() => setImportText(importText === null ? '' : null)}>Import code</button>
+            </div>
+            {importText !== null && <div>
+              <textarea aria-label="Share code" value={importText} onChange={(e) => setImportText(e.target.value)} placeholder="Paste a share code or link from someone else" />
+              <button onClick={() => {
+                try { const t = importText.includes('#p=') ? importText.slice(importText.indexOf('#p=')) : '#p=' + importText.trim(); const p = proposalFromHash(t, region) ?? sanitizeProposal(decodeProposal(importText), region); load(p); setMsg('Imported.'); setImportText(null); }
+                catch { setMsg('That code could not be read.'); }
+              }}>Load it</button></div>}
+            <p className="small" role="status">{msg}</p>
+          </section>
+          <Discussion proposal={proposal} anchors={['General', ...proposal.lines.map((l) => l.name), ...stationNames]}
+            onAdd={(c) => edit((p) => ({ ...p, comments: [...p.comments, c] }))} />
+        </div>}
 
-        <section className="sec">
-          <h2>Busiest trips</h2>
-          {R.pairs.length ? <table><thead><tr><th>Trip</th><th>per day</th><th>rail</th><th>car</th></tr></thead><tbody>
-            {[...R.pairs].sort((a, b) => b.T - a.T).slice(0, 6).map((x, i) => <tr key={i}><td>{x.a.name} to {x.b.name}</td><td>{fmt(x.T)}</td><td>{Math.round(x.tRail)} min</td><td>{Math.round(x.tCar)} min</td></tr>)}
-          </tbody></table> : <p className="small">Trips show here once a line has stations at least 6 km apart.</p>}
-        </section>
-
-        <section className="sec">
-          <h2>Proposal</h2>
-          <div className="row nowrap">
-            <input aria-label="Proposal name" value={proposal.name} onChange={(e) => edit((p) => ({ ...p, name: e.target.value.slice(0, 80) }))} />
-            <button onClick={() => { const a = readStore().filter((s) => s.name !== proposal.name); a.push(proposal); setMsg(writeStore(a) ? `Saved “${proposal.name}” in this browser.` : 'This browser blocked saving. Use Copy link instead.'); setSaved(readStore()); }}>Save</button>
-          </div>
-          <label className="small" htmlFor="open">Open a sample or a saved proposal</label>
-          <select id="open" value="" onChange={(e) => {
-            const v = e.target.value; if (!v) return;
-            load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
-          }}>
-            <option value="">Choose…</option>
-            <optgroup label="Samples">{SAMPLE_NAMES.map((n, i) => <option key={n} value={'s' + i}>{n}</option>)}</optgroup>
-            {saved.length > 0 && <optgroup label="Saved in this browser">{saved.map((s, i) => <option key={i} value={'u' + i}>{s.name}</option>)}</optgroup>}
-          </select>
-          <div className="row">
-            <button onClick={() => { load(blank(proposal.scen)); setMsg('Blank proposal started.'); }}>Start blank</button>
-            <button onClick={share}>Copy link</button>
-            <button onClick={() => setImportText(importText === null ? '' : null)}>Import code</button>
-          </div>
-          {importText !== null && <div>
-            <textarea aria-label="Share code" value={importText} onChange={(e) => setImportText(e.target.value)} placeholder="Paste a share code or link from someone else" />
-            <button onClick={() => {
-              try { const t = importText.includes('#p=') ? importText.slice(importText.indexOf('#p=')) : '#p=' + importText.trim(); const p = proposalFromHash(t, region) ?? sanitizeProposal(decodeProposal(importText), region); load(p); setMsg('Imported.'); setImportText(null); }
-              catch { setMsg('That code could not be read.'); }
-            }}>Load it</button></div>}
-          <p className="small" role="status">{msg}</p>
-        </section>
-
-        <Discussion proposal={proposal} anchors={['General', ...proposal.lines.map((l) => l.name), ...stationNames]}
-          onAdd={(c) => edit((p) => ({ ...p, comments: [...p.comments, c] }))} />
-
-        <section className="sec">
-          <h2>Today's services and what's coming</h2>
-          {/* SVC-010, SVC-016 */}
-          <label className="row check"><input type="checkbox" checked={existingOn} onChange={(e) => setExistingOn(e.target.checked)} disabled={!services.lines.length} /> Include today's rail services ({services.lines.length} lines)</label>
-          <label className="row check"><input type="checkbox" checked={plannedOn} onChange={(e) => setPlannedOn(e.target.checked)} /> Show lines under construction and planned</label>
-          {!services.lines.length && <p className="small">Today's services are not in this data build yet.</p>}
-          {existing.length > 0 && <p className="small">Your lines connect to today's services, which run underneath them at no capital cost. Riders, costs and the grade above are what your proposal adds.</p>}
-          {plannedOn && services.projects.length > 0 && <ul className="goals">{services.projects.map((p, i) => <li key={i}>{p.name}: {STATUS_LABEL[p.status].toLowerCase()}{p.opens ? `, ${p.opens}` : ''} <button className="link" onClick={() => adopt(i)}>Add to my proposal</button></li>)}</ul>}
-        </section>
-
-        <section className="sec">
-          <h2>Knowledge base</h2>
-          <p className="small">Cited articles on how railways are built and run, and where the simulator's numbers come from.</p>
-          <ul className="kblist">{ARTICLES.map((a) => <li key={a.id}><button className="kblink" onClick={() => setKb(a.id)}>{a.title}</button></li>)}</ul>
-        </section>
-
-        <section className="sec">
-          <h2>Map and assumptions</h2>
-          <label className="row check"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasonal demand: five typical days, with ski traffic on winter weekends</label>
-          {!seasons && <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>}
-          <label className="row check"><input type="checkbox" checked={spikes} onChange={(e) => setSpikes(e.target.checked)} /> Show population as spikes on a tilted map</label>
-          <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate. {region.profileSource
-            ? `Seasonal profiles are fitted from ${region.profileSource.counters} FHWA traffic counters (${region.profileSource.year ?? 'latest year'}); which towns get which profile is still a placeholder. `
-            : 'Seasonal profiles are placeholders. '}{region.elevation
-            ? 'Grades, tunnels and viaducts come from real elevation sampled every 100 m along each line, with a simple track model that cannot move sideways: use bend points to follow valleys.'
-            : 'Terrain is approximated from mountain ranges because the elevation data is not loaded.'}</p>
-          <h2>About the data</h2>
-          <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}, public domain, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. {(hasTerrain || region.elevation) && <>Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey. </>}{region.profileSource && <>Seasonal profiles: FHWA traffic counts, a US government work. </>}<a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
-          {/* SVC-007, SVC-010: each agency's data under its own terms, never the project's licences */}
-          {services.feeds.map((f) => <p className="small" key={f.id}>{f.name} services: {f.label} (<a href={f.terms} target="_blank" rel="noopener">terms</a>), timetable for {f.day ? `${f.day.slice(0, 4)}-${f.day.slice(4, 6)}-${f.day.slice(6)}` : 'an unknown day'}.</p>)}
-          {services.feeds.length > 0 && <p className="small">These timetables are unofficial: they are not provided or endorsed by {services.feeds.map((f) => f.name).join(' or ')}, and are not under this project's licences. Check each agency's own timetable before you travel.</p>}
-        </section>
+        {tab === 'learn' && <div role="tabpanel" id="tab-learn" aria-labelledby="tabbtn-learn">
+          <section className="sec">
+            <h2>Knowledge base</h2>
+            <p className="small">Cited articles on how railways are built and run, and where the simulator's numbers come from.</p>
+            <ul className="kblist">{ARTICLES.map((a) => <li key={a.id}><button className="kblink" onClick={() => setKb(a.id)}>{a.title}</button></li>)}</ul>
+            <button onClick={() => setWelcome(true)}>Show the welcome screen</button>
+          </section>
+          <section className="sec">
+            <h2>Map and assumptions</h2>
+            <label className="row check"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasonal demand: five typical days, with ski traffic on winter weekends</label>
+            {!seasons && <label className="row check"><input type="checkbox" checked={ski} onChange={(e) => setSki(e.target.checked)} /> Weekend ski traffic on I-70 (car trips 35% slower)</label>}
+            <label className="row check"><input type="checkbox" checked={spikes} onChange={(e) => setSpikes(e.target.checked)} /> Show population as spikes on a tilted map</label>
+            <p className="small">Costs and ridership use the formulas in the project's specs. Every parameter is a placeholder, not an engineering estimate. {region.profileSource
+              ? `Seasonal profiles are fitted from ${region.profileSource.counters} FHWA traffic counters (${region.profileSource.year ?? 'latest year'}); which towns get which profile is still a placeholder. `
+              : 'Seasonal profiles are placeholders. '}{region.elevation
+              ? 'Grades, tunnels and viaducts come from real elevation sampled every 100 m along each line, with a simple track model that cannot move sideways: use bend points to follow valleys.'
+              : 'Terrain is approximated from mountain ranges because the elevation data is not loaded.'}</p>
+          </section>
+          <section className="sec">
+            <h2>About the data</h2>
+            <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}, public domain, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. {(hasTerrain || region.elevation) && <>Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey. </>}{region.profileSource && <>Seasonal profiles: FHWA traffic counts, a US government work. </>}<a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
+            {/* SVC-007, SVC-010: each agency's data under its own terms, never the project's licences */}
+            {services.feeds.map((f) => <p className="small" key={f.id}>{f.name} services: {f.label} (<a href={f.terms} target="_blank" rel="noopener">terms</a>), timetable for {f.day ? `${f.day.slice(0, 4)}-${f.day.slice(4, 6)}-${f.day.slice(6)}` : 'an unknown day'}.</p>)}
+            {services.feeds.length > 0 && <p className="small">These timetables are unofficial: they are not provided or endorsed by {services.feeds.map((f) => f.name).join(' or ')}, and are not under this project's licences. Check each agency's own timetable before you travel.</p>}
+          </section>
+        </div>}
       </aside>
+      {welcome && <Welcome current={scen.id} onStart={(id) => { load(blank(id)); setTab('lines'); closeWelcome(); }}
+        onSample={() => { load(sampleProposal(0, region)); setTab('results'); closeWelcome(); }} onClose={closeWelcome} />}
     </div>
   );
 }
 
-function LineCard({ line: l, i, sel, riders, region, onSelect, onChange, onDelete, onExtend, onLearn, onService }: {
-  line: Line; i: number; sel: boolean; riders: number; region: LoadedRegion;
-  onSelect(): void; onChange(f: (l: Line) => Line): void; onDelete(): void; onExtend(): void; onLearn(id: string): void; onService(): void;
-}) {
-  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, dem = !!region.elevation;
-  const profile = sel && dem ? lineProfile(l.st, a.segs) : null; // WEB-021
-  return (
-    <div className={'line' + (sel ? ' sel' : '')} style={{ ['--lc' as string]: color }}>
-      <button className="linehead" onClick={onSelect} aria-expanded={sel}>
-        <span className="top"><span><i className="sw" style={{ background: color }} />{l.name}</span><span>{fmt(riders)} / day</span></span>
-        <span className="meta">{MODES[l.mode].n} · {a.len.toFixed(0)} km · {l.st.length} stations · {Math.round(a.time)} min end to end · every {l.hw} min · {money(a.capex)}</span>
-      </button>
-      {sel && <div className="detail">
-        <label htmlFor={`ln${i}`}>Line name</label>
-        <input id={`ln${i}`} value={l.name} onChange={(e) => onChange((x) => ({ ...x, name: e.target.value.slice(0, 60) }))} />
-        <div className="row nowrap">
-          <div><label htmlFor={`hw${i}`}>Train every</label>
-            <select id={`hw${i}`} value={l.hw} onChange={(e) => onChange((x) => ({ ...x, hw: +e.target.value }))}>{[5, 8, 10, 15, 20, 30, 60, 120].map((v) => <option key={v} value={v}>{v} min</option>)}</select></div>
-          <div><label htmlFor={`hr${i}`}>Service hours</label>
-            <select id={`hr${i}`} value={l.hours} onChange={(e) => onChange((x) => ({ ...x, hours: +e.target.value }))}>{[12, 16, 18, 20, 24].map((v) => <option key={v} value={v}>{v} h / day</option>)}</select></div>
-        </div>
-        {profile && <Profile p={profile} color={color} maxGrade={MODES[l.mode].grade} />}
-        <div className="scroll"><table><thead><tr><th>Segment</th><th>km</th><th>min</th><th>grade</th><th>tunnel</th>{dem && <th>viaduct</th>}<th>cost</th></tr></thead><tbody>
-          {a.segs.map((s, j) => <tr key={j}><td>{l.st[j].name} to {l.st[j + 1].name}{s.ex > 0.4 && <span className="small"> (existing corridor)</span>}</td><td>{s.len.toFixed(0)}</td><td>{s.time.toFixed(0)}</td><td>{(s.grade * 100).toFixed(1)}%</td><td>{s.tunnel ? s.tunnel.toFixed(1) + ' km' : '–'}</td>{dem && <td>{s.viaduct ? s.viaduct.toFixed(1) + ' km' : '–'}</td>}<td>{money(s.cost)}</td></tr>)}
-        </tbody></table></div>
-        {lineWarnings(l, a.segs).map((w, j) => { const k = articleForWarning(ARTICLES, w.text, l.mode); return <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}{k && <> <button className="kblink" onClick={() => onLearn(k.id)}>Why?</button></>}</p>; }) /* UI-003, KB-007 */}
-        <p className="small">Round trip {Math.round(a.rt)} min, needs {a.fleet} trains ({money(a.trains)}). Stations {money(a.stations)}, track and structures {money(a.civil)}.</p>
-        <div className="row"><button onClick={onService}>Service plan</button><button onClick={onExtend}>Add stations at the end</button><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button onClick={onDelete}>Delete line</button></div>
-      </div>}
+/** UI-013: the figures a player watches, along the top of the map. */
+function Hud({ live, change, riders, capex, budget, perTrip, goals, onOpen }: { live: boolean; change: boolean; riders: number; capex: number; budget: number; perTrip: number; goals: { ok: boolean; text: string }[]; onOpen(): void }) {
+  const over = capex > budget, met = goals.filter((g) => g.ok).length;
+  const said = live ? `${change && riders > 0 ? 'Plus ' : ''}${fmt(riders)} riders a day, ${money(capex)} of ${money(budget)}${over ? ', over budget' : ''}, grade ${grade(perTrip)}${goals.length ? `, ${met} of ${goals.length} goals met` : ''}.` : 'Draw a line to see results.';
+  return <button className="hud" onClick={onOpen} aria-label={`Results: ${said} Open the Results tab`}>
+    <span className="sr" aria-live="polite">{said}</span>
+    {!live ? <span className="hudcell"><small>Results</small><b>Draw a line to see results</b></span> : <>
+      <span className="hudcell"><small>Riders{change && <span className="wide"> added</span>}</small><b className={riders > 0 ? 'up' : undefined}>{change && riders > 0 ? '+' : ''}{fmt(riders)}<em>/day</em></b></span>
+      <span className="hudcell"><small>Capital{over && <span className="wide">, over budget</span>}</small><b className={over ? 'over' : undefined}>{money(capex)}<em> of {money(budget)}</em></b></span>
+      <span className="hudcell"><small>Cost<span className="wide"> per trip</span></small><b><span className="gr">{grade(perTrip)}</span>{perTrip < 0 ? 'fares cover it' : '$' + perTrip.toFixed(0)}</b></span>
+    </>}
+    {goals.length > 0 && <span className="hudcell goalsmall"><small>Goals {met}/{goals.length}</small><span className="chips">{goals.map((g, i) => <i key={i} className={g.ok ? 'on' : undefined} title={g.text} />)}</span></span>}
+  </button>;
+}
+
+/** UI-014: the panel's four tabs, with arrow-key movement (WAI-ARIA tabs). */
+function Tabs({ tab, onTab }: { tab: Tab; onTab(t: Tab): void }) {
+  const key = (e: React.KeyboardEvent, i: number) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const t = TABS[(i + d + TABS.length) % TABS.length];
+    onTab(t.id); document.getElementById('tabbtn-' + t.id)?.focus();
+  };
+  return <div className="tabs" role="tablist" aria-label="Panel">
+    {TABS.map((t, i) => <button key={t.id} id={'tabbtn-' + t.id} role="tab" aria-selected={tab === t.id} aria-controls={'tab-' + t.id} tabIndex={tab === t.id ? 0 : -1} onClick={() => onTab(t.id)} onKeyDown={(e) => key(e, i)}>{t.label}</button>)}
+  </div>;
+}
+
+/** UI-014: one row per line; choosing it opens the line card. */
+function LineRow({ line: l, sel, riders, region, onOpen }: { line: Line; sel: boolean; riders: number; region: LoadedRegion; onOpen(): void }) {
+  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, w = warningSummary(l, a.segs), warn = !!w.text || w.spacing.length > 0;
+  return <li><button className={'linerow' + (sel ? ' sel' : '')} onClick={onOpen} aria-current={sel || undefined} style={{ ['--lc' as string]: color }}>
+    <i className="bar" />
+    <span className="lr-main"><b>{l.name}{warn && <span className="warnmark" title={w.text ?? w.spacing[0]?.text}> ⚠</span>}</b>
+      <span className="small">{MODES[l.mode].n} · {a.len.toFixed(0)} km · {Math.round(a.time)} min · every {l.hw} min</span></span>
+    <span className="lr-num"><b>{fmt(riders)}</b><span className="small">/ day · {money(a.capex)}</span></span>
+  </button></li>;
+}
+
+/** UI-023: what the next click does, on the map, while a line tool is active. */
+function DrawBanner({ tool, line, onDone, onUndo }: { tool: Tool; line?: Line; onDone(): void; onUndo(): void }) {
+  if (!line && !LINE_TOOL(tool)) return null;
+  return <div className="banner" role="status">
+    {line ? <><span><b>{line.name}</b>: {line.st.length} {line.st.length === 1 ? 'station' : 'stations'}. Click towns, stations or anywhere. Enter finishes, Backspace undoes.</span>
+      <span className="row"><button onClick={onDone}>Done</button><button onClick={onUndo}>Undo station</button></span></>
+      : <span>Click the map to start a {MODES[tool as ModeId].n.toLowerCase()} line. Escape returns to Select.</span>}
+  </div>;
+}
+
+/** UI-019: the first-run screen, one card per scenario. */
+function Welcome({ current, onStart, onSample, onClose }: { current: string; onStart(id: string): void; onSample(): void; onClose(): void }) {
+  const [pick, setPick] = useState(SCENARIOS.some((s) => s.id === current) ? current : SCENARIOS[1].id);
+  const goalText = (g: Goal) => ('link' in g ? `Connect ${g.link[0]} to ${g.link[1]}` : 'riders' in g ? `${fmt(g.riders)} riders a day` : 'Build a tram line');
+  return <div className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-h">
+    <div className="welcomebox">
+      <button className="x" aria-label="Close" onClick={onClose}>×</button>
+      <h2 id="welcome-h">Build Colorado's railway</h2>
+      <p>Draw high speed, regional and tram lines on a real map. See what they cost, how long trips take and who would ride. Pick a challenge to start.</p>
+      <div className="cards" role="radiogroup" aria-label="Challenge">
+        {SCENARIOS.map((s) => <button key={s.id} role="radio" aria-checked={pick === s.id} className="cc" onClick={() => setPick(s.id)}>
+          <b>{s.name.split(':')[0]}</b><span className="small">Budget {money(s.budget)}</span>
+          <span className="small">{s.goals.length ? s.goals.map(goalText).join(' · ') : 'No goals. Just build.'}</span>
+        </button>)}
+      </div>
+      <div className="row"><button className="primary" onClick={() => onStart(pick)}>Start drawing</button><button className="linkish" onClick={onSample}>See an example proposal</button></div>
+      <p className="small">Every cost and ridership figure is a placeholder estimate from the project's open specs, not an engineering study.</p>
     </div>
-  );
+  </div>;
 }
 
 function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors: string[]; onAdd(c: Proposal['comments'][number]): void }) {
@@ -365,33 +445,75 @@ function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors:
   );
 }
 
-function Legend({ spikes, spikeTop, onSpikes, existing, planned }: { spikes: boolean; spikeTop: { n: string; pop: number } | null; onSpikes(on: boolean): void; existing: boolean; planned: boolean }) {
-  const items: [string, string][] = [['Mainline', `linear-gradient(${RAIL_COLORS.main},${RAIL_COLORS.main})`], ['Branch', `linear-gradient(${RAIL_COLORS.branch},${RAIL_COLORS.branch})`],
-    ['Light rail', `linear-gradient(${RAIL_COLORS.light_rail},${RAIL_COLORS.light_rail})`], ['Disused', `repeating-linear-gradient(90deg,${RAIL_COLORS.disused} 0 6px,transparent 6px 9px)`],
-    ['Abandoned (zoom in)', `repeating-linear-gradient(90deg,${RAIL_COLORS.abandoned} 0 2px,transparent 2px 6px)`], ['Heritage', `repeating-linear-gradient(90deg,${RAIL_COLORS.heritage} 0 3px,transparent 3px 5px)`]];
-  if (existing) items.unshift(["Today's service", `linear-gradient(${MODES.reg.col},${MODES.reg.col})`]); // SVC-010
-  if (planned) items.push(['Under construction', `repeating-linear-gradient(90deg,${RAIL_COLORS.construction} 0 6px,transparent 6px 9px)`],
-    ['Proposed', `repeating-linear-gradient(90deg,${RAIL_COLORS.proposed} 0 2px,transparent 2px 5px)`],
-    ['Planned project', `repeating-linear-gradient(90deg,${MODES.reg.col} 0 6px,#fff 6px 9px)`]); // SVC-014, SVC-016
-  return <div className="legend" aria-label="Map legend">{items.map(([n, bg]) => <span key={n}><i className="sw" style={{ background: bg }} />{n}</span>)}
-    {/* WEB-017 */}
-    <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
-    {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span>
-      {spikeTop && <span className="small">Tallest: {spikeTop.n}, {fmt(spikeTop.pop)} people</span>}</>}
+
+/** UI-015: the grouped legend, collapsible, closed at first on phones. */
+function Legend({ spikes, spikeTop, onSpikes, existing, planned }: { spikes: boolean; spikeTop: { n: string; pop: number } | null; onSpikes(on: boolean): void; existing: { name: string; color?: string }[]; planned: boolean }) {
+  const [open, setOpen] = useState(() => !narrow());
+  const dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+  const groups = useMemo(() => legendGroups({ existing, planned, dark }), [existing, planned, dark]);
+  return <div className={'legend' + (open ? ' open' : '')}>
+    <button className="legendbtn" aria-expanded={open} aria-controls="legend-body" onClick={() => setOpen(!open)}>Legend {open ? '▾' : '▴'}</button>
+    {open && <div id="legend-body" aria-label="Map legend">
+      {groups.map((g) => <div key={g.title} className="lgroup"><h3>{g.title}</h3>{g.items.map((it) => <span key={it.label}><i className="sw" style={{ background: it.swatch }} />{it.label}</span>)}</div>)}
+      {/* WEB-017 */}
+      <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
+      {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span>
+        {spikeTop && <span className="small">Tallest: {spikeTop.n}, {fmt(spikeTop.pop)} people</span>}</>}
+    </div>}
   </div>;
 }
 
-/** UI-001: the map tool bar. Each button names its tool and key. */
+/** UI-001: the map tool bar, a column on the left (a row at the bottom on phones). Each button names its tool and key. */
 function Toolbar({ tool, onPick }: { tool: Tool; onPick(t: Tool): void }) {
-  return <div className="toolbar" role="toolbar" aria-label="Map tools">
-    {TOOLS.map((t) => <button key={t.id} aria-pressed={tool === t.id} title={`${t.label} (${t.key === 'Delete' ? 'Delete key' : t.key})`} onClick={() => onPick(t.id)}>
-      {(t.id === 'hsr' || t.id === 'reg' || t.id === 'tram') && <i className="sw" style={{ background: MODES[t.id].col }} />}
+  return <div className="toolbar" role="toolbar" aria-label="Map tools" aria-orientation="vertical">
+    {TOOLS.map((t) => <button key={t.id} aria-pressed={tool === t.id} title={`${t.label} (${t.key === 'Delete' ? 'Delete key' : t.key})`} onClick={() => onPick(t.id)} className={t.id === 'tram' || t.id === 'remove' ? 'grpend' : undefined}>
+      {LINE_TOOL(t.id) && <i className={'sw mode-' + t.id} style={{ background: MODES[t.id].col }} />}
       <span>{t.id === 'hsr' ? 'High speed' : t.id === 'reg' ? 'Regional' : t.id === 'tram' ? 'Tram' : t.id === 'station' ? 'Station' : t.id === 'bend' ? 'Bend' : t.label}</span><kbd>{t.key === 'Delete' ? 'Del' : t.key}</kbd>
     </button>)}
   </div>;
 }
 
-/** UI-004: the station card, pinned over the map. */
+/** UI-005: the line card, the one home for a line: figures, stations, warnings, profile, segments and actions. */
+function LineCardView({ line: l, li, proposal, region, riders, onClose, onStation, onService, onChange, onExtend, onDelete, onLearn }: {
+  line: Line; li: number; proposal: Proposal; region: LoadedRegion; riders: number; onClose(): void; onStation(k: string): void; onService(): void;
+  onChange(f: (l: Line) => Line): void; onExtend(): void; onDelete(): void; onLearn(id: string): void;
+}) {
+  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, comments = lineComments(l, proposal), dem = !!region.elevation;
+  const ws = warningSummary(l, a.segs), all = lineWarnings(l, a.segs), steep = all.filter((w) => !w.text.startsWith('Stations '));
+  const profile = dem ? lineProfile(l.st, a.segs) : null; // WEB-021
+  const why = steep.length ? articleForWarning(ARTICLES, steep[0].text, l.mode) : null; // KB-007
+  return <div className="card linecard" role="dialog" aria-label={`Line ${l.name}`} style={{ ['--lc' as string]: color }}>
+    <div className="cardhead"><b><i className="sw" style={{ background: color }} />{l.name}</b><button className="x" aria-label="Close" onClick={onClose}>×</button></div>
+    <div className="small">{MODES[l.mode].n} · {a.len.toFixed(0)} km · {l.st.length} stations · {Math.round(a.time)} min end to end</div>
+    <div className="kpis">
+      <div>Riders<b>{fmt(riders)} / day</b></div>
+      <div>Capital cost<b>{money(a.capex)}</b></div>
+      <div>Operating cost<b>{money(a.opex)} / yr</b></div>
+      <div>Trains needed<b>{a.fleet}</b></div>
+      <div>Train every<b>{l.hw} min</b></div>
+      <div>Round trip<b>{Math.round(a.rt)} min</b></div>
+    </div>
+    {/* UI-021: one sentence for the grade warnings, each segment behind a disclosure */}
+    {ws.text && <div className="warnsum"><span>⚠ {ws.text}.</span>{why && <> <button className="kblink" onClick={() => onLearn(why.id)}>Why?</button></>}
+      <details><summary>By segment</summary><ul>{steep.map((w, j) => <li key={j}>{w.from} to {w.to}: {w.text}</li>)}</ul></details></div>}
+    {ws.spacing.map((w, j) => <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}</p>)}
+    <div className="row"><button onClick={onService}>Service plan</button><button onClick={onExtend}>Add stations at the end</button></div>
+    <label className="small" htmlFor={`ln${li}`}>Line name</label>
+    <input id={`ln${li}`} value={l.name} onChange={(e) => onChange((x) => ({ ...x, name: e.target.value.slice(0, 60) }))} />
+    <div className="small mt">Stations</div>
+    <ol className="cardstops">{l.st.map((s, i) => <li key={i}><button className="linkish" onClick={() => onStation(skey(s))}>{s.name}</button>{passes(l, i) && <span className="small"> (trains pass)</span>}</li>)}</ol>
+    {profile && <Profile p={profile} color={color} maxGrade={MODES[l.mode].grade} />}
+    <details className="segs"><summary>Segments, costs and grades</summary>
+      <div className="scroll"><table><thead><tr><th>Segment</th><th>km</th><th>min</th><th>grade</th><th>tunnel</th>{dem && <th>viaduct</th>}<th>cost</th></tr></thead><tbody>
+        {a.segs.map((s, j) => <tr key={j}><td>{l.st[j].name} to {l.st[j + 1].name}{s.ex > 0.4 && <span className="small"> (existing corridor)</span>}</td><td>{s.len.toFixed(0)}</td><td>{s.time.toFixed(0)}</td><td>{(s.grade * 100).toFixed(1)}%</td><td>{s.tunnel ? s.tunnel.toFixed(1) + ' km' : '–'}</td>{dem && <td>{s.viaduct ? s.viaduct.toFixed(1) + ' km' : '–'}</td>}<td>{money(s.cost)}</td></tr>)}
+      </tbody></table></div>
+      <p className="small">Round trip {Math.round(a.rt)} min, needs {a.fleet} trains ({money(a.trains)}). Stations {money(a.stations)}, track and structures {money(a.civil)}.</p>
+    </details>
+    {comments.length > 0 && <><div className="small mt">Comments</div>{comments.map((m, i) => <div className="cm" key={i}><b>{m.who}</b><div>{m.text}</div></div>)}</>}
+    <div className="row mt"><button onClick={() => onChange(removeLastStation)}>Remove last station</button><button className="danger" onClick={onDelete}>Delete line</button></div>
+  </div>;
+}
+
 function StationCardView({ k, proposal, R, region, onClose, onLine }: { k: string; proposal: Proposal; R: NetworkResult; region: LoadedRegion; onClose(): void; onLine(li: number): void }) {
   const c = stationCard(k, proposal, R, region);
   if (!c) return null;
@@ -403,7 +525,7 @@ function StationCardView({ k, proposal, R, region, onClose, onLine }: { k: strin
     <div className="kpis">
       <div>Trips to and from here<b>{fmt(c.trips)} / day</b></div>
       <div>Station cost<b>{money(c.cost)}</b></div>
-      <div>Within {c.catchment.radius} km<b>{fmt(c.catchment.covered)} people</b></div>
+      <div>Town centres within {c.catchment.radius} km<b>{c.catchment.towns ? fmt(c.catchment.covered) + ' people' : 'none'}</b></div>
       <div>Population the model uses<b>{fmt(c.catchment.model)}</b></div>
     </div>
     <p className="small">Trips count journeys between this station and others on your lines, both ways (SIM-011). The model population is this station's share of the towns around it, split with nearby stations by access time (SIM-034); the circle count adds up towns whose centre is inside the radius.</p>
@@ -411,30 +533,7 @@ function StationCardView({ k, proposal, R, region, onClose, onLine }: { k: strin
   </div>;
 }
 
-/** UI-005: the line card, pinned over the map. The full segment table stays in the side panel. */
-function LineCardView({ line: l, proposal, region, riders, onClose, onStation, onService }: { line: Line; proposal: Proposal; region: LoadedRegion; riders: number; onClose(): void; onStation(k: string): void; onService(): void }) {
-  const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, warn = lineWarnings(l, a.segs), comments = lineComments(l, proposal);
-  return <div className="card" role="dialog" aria-label={`Line ${l.name}`} style={{ ['--lc' as string]: color }}>
-    <div className="cardhead"><b><i className="sw" style={{ background: color }} />{l.name}</b><button className="x" aria-label="Close" onClick={onClose}>×</button></div>
-    <div className="small">{MODES[l.mode].n} · {a.len.toFixed(0)} km · {l.st.length} stations · {Math.round(a.time)} min end to end</div>
-    <div className="kpis">
-      <div>Riders<b>{fmt(riders)} / day</b></div>
-      <div>Capital cost<b>{money(a.capex)}</b></div>
-      <div>Operating cost<b>{money(a.opex)} / yr</b></div>
-      <div>Trains needed<b>{a.fleet}</b></div>
-      <div>Train every<b>{l.hw} min</b></div>
-      <div>Round trip<b>{Math.round(a.rt)} min</b></div>
-    </div>
-    <div className="small">Stations</div>
-    <ol className="cardstops">{l.st.map((s, i) => <li key={i}><button className="linkish" onClick={() => onStation(skey(s))}>{s.name}</button>{passes(l, i) && <span className="small"> (trains pass)</span>}</li>)}</ol>
-    {warn.map((w, j) => <p key={j} className="small warnline">⚠ {w.from} to {w.to}: {w.text}</p>)}
-    <button onClick={onService}>Service plan</button>
-    <p className="small">Segment costs, grades and the height profile are under Your lines in the panel.</p>
-    {comments.length > 0 && <><div className="small">Comments</div>{comments.map((m, i) => <div className="cm" key={i}><b>{m.who}</b><div>{m.text}</div></div>)}</>}
-  </div>;
-}
 
-/** UI-007: the operating plan of one line: headway, hours, stopping pattern (SIM-033), fleet, and a time-distance diagram. */
 function ServiceWindow({ line: l, region, onClose, onChange }: { line: Line; region: LoadedRegion; onClose(): void; onChange(f: (l: Line) => Line): void }) {
   const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, D = timeDistance(l, a.segs);
   const W = 380, H = Math.max(160, Math.min(320, 26 * l.st.length)), L = 96, T = 8, B = 22, x = (t: number) => L + (t / 60) * (W - L - 8), y = (k: number) => T + (D.total ? k / D.total : 0) * (H - T - B);
