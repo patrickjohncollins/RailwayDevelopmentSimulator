@@ -92,7 +92,7 @@ Status: Draft · Verification: test
 
 A proposal in a repository (format version 2, decision 0027) SHALL be a folder of UTF-8 JSON files:
 - `proposal.json`: `format` (`2`), `name`, `region`, `scen`, `parents` (a list of `{repo, sha}`), and `credits` (a list of authors);
-- `lines/<line id>.json`: one file per new line, with the fields of SHR-001 plus `id`, and stations with an `id`;
+- `lines/<line id>.json`: one file per new line, with the fields of SHR-001 plus `id`, and stations with an `id` and an optional map reference `ref` (SHR-025);
 - `changes/<baseline line id>.json`: one file per existing service the proposal changes (SHR-015);
 - `comments/<comment id>.json`: one file per anchored comment (SHR-006).
 
@@ -111,17 +111,21 @@ A proposal SHALL be able to change an existing service (SVC-008), not only add n
 ### SHR-016 Sign in with GitHub
 Status: Draft · Verification: test
 
-People SHALL sign in with a GitHub App through the site's sign-in route (WEB-025). The app SHOULD request only the Contents, Pull requests, Issues and Metadata repository permissions and the Starring account permission, and SHALL NOT use an OAuth App or the `repo` or `public_repo` scopes. The user's token SHALL be kept only in an encrypted, HttpOnly, Secure, SameSite cookie set by the route; it SHALL NOT be readable by the page's JavaScript, stored in browser storage, or logged. Signing out SHALL clear the cookie and revoke the token.
+People SHALL sign in with a GitHub App through the site's sign-in route (WEB-025). The app SHALL request only the Contents, Pull requests, Issues and Metadata repository permissions and the Starring account permission, and SHALL NOT request the Administration permission, use an OAuth App, or use the `repo` or `public_repo` scopes. The app SHALL ask people to install it on selected repositories only, so it can write to their proposal repositories and nothing else. The user's token SHALL be kept only in an encrypted, HttpOnly, Secure, SameSite cookie set by the route; it SHALL NOT be readable by the page's JavaScript, stored in browser storage, or logged. Signing out SHALL clear the cookie and revoke the token.
 
 ### SHR-017 Publish and save
 Status: Draft · Verification: manual
 
-Publishing a proposal SHALL create its repository from the template (SHR-012) and then write the proposal's files to it. Each save SHALL be one commit of all changed files, with a message the user can edit, so the repository's history is the proposal's version history. A save SHALL fail without writing anything if the repository changed since the proposal was opened, and offer to merge (SHR-019). Manual check: publish a sample, save twice, and see three commits on GitHub.
+Publishing SHALL take the person to GitHub's own create-from-template page with the template, the owner and a repository name made from the proposal's name already filled in (decision 0033). After they create it, the app SHALL send them to the GitHub App's install page to grant access to that one repository, then return them to the app, find the new repository by itself within 2 minutes without asking for its name, and write the proposal's files to it as the first commit.
+
+Each save SHALL be one commit of all changed files, with a message the person can edit, so the repository's history is the proposal's version history. A save SHALL be refused without writing anything when the repository has moved on since the open copy was loaded (SHR-026), and the app SHALL offer to merge the newer version first (SHR-019).
+
+Manual check: publish a sample from an account that has never used the app (create, grant, return), save twice, and see three commits on GitHub.
 
 ### SHR-018 Remix
 Status: Draft · Verification: manual
 
-Remixing someone else's published proposal SHALL fork its repository on GitHub, so changes can go back as a pull request, and SHALL add the original's repository and commit to `parents` and its authors to `credits`. When the user already owns a repository in that fork network, the app SHALL offer to open it, or to make an unlinked copy from the template that still records `parents` and `credits`. Manual check: remix a sample from a second account and open a pull request back to it.
+Remixing someone else's published proposal SHALL fork its repository on GitHub, so changes can go back as a pull request, and SHALL add the original's repository and commit to `parents` and its authors to `credits`. When the user already owns a repository in that fork network, the app SHALL offer to open it, or to make an unlinked copy from the template that still records `parents` and `credits`. Either way the remix SHALL stay linked to its original through `parents`, so it can take in the original's later changes (SHR-027). Manual check: remix a sample from a second account and open a pull request back to it.
 
 ### SHR-019 Merge two proposals
 Status: Draft · Verification: test
@@ -153,10 +157,30 @@ Status: Draft · Verification: manual
 
 Comments on a published proposal SHOULD be issues in its repository, created from the app with a first line naming the anchor (`Anchor: proposal`, `Anchor: line ln-…` or `Anchor: station st-…`), and the app SHOULD show them anchored on the map like SHR-006 comments, as escaped text (SHR-004). The proposal's owner moderates them with GitHub's own tools.
 
+### SHR-025 Copied coordinates with optional map references
+Status: Draft · Verification: test
+
+A station's `lon` and `lat`, and every bend point, SHALL be stored in the proposal as coordinates (SHR-013) and SHALL be the only thing the engine and the app use to place it, so a proposal opens and scores the same offline, outside any region the project has data for, and after OpenStreetMap changes. A station that was snapped to a station in the region data MAY also carry `ref`: the data release's id for that station, which for OSM-derived stations is its OSM element (`osm:node/123`). A `ref` SHALL only be a hint:
+- merging (SHR-019) SHALL treat two new stations with the same `ref` as the same place and offer to combine them;
+- when the referenced station has moved more than 50 m (placeholder) in the current data release, the app MAY offer to move the proposal's station to it, and SHALL NOT move it unasked;
+- a `ref` the current data release does not have SHALL be ignored, and import (SHR-003) SHALL drop a malformed one.
+
+To keep each proposal an insubstantial extract of OpenStreetMap (decision 0033, OSMF Substantial guideline): the app SHALL copy OSM-derived positions only for stations and points the person picks or snaps one at a time, and SHALL NOT offer to copy a whole existing line, network or area into a proposal; where a line follows existing track, the app SHALL store bend points the person placed, or the route simplified to at most one point per 500 m (placeholder), never the track's full OSM geometry. Changes to existing services (SHR-015) SHALL refer to the baseline by id and SHALL NOT copy its geometry. A proposal that holds any snapped position or `ref` SHALL credit "© OpenStreetMap contributors" in its README, and the app SHALL show the same credit with it.
+
+### SHR-026 Always open the latest version
+Status: Draft · Verification: test
+
+Opening a published proposal, from the gallery, a link or the author's own list, SHALL load its files from the latest commit of its repository on GitHub every time, through the site's own route (WEB-025) so the app's requests stay on its own site (WEB-003). For the person's own repositories the route SHALL read through the GitHub API with their token, which skips the up to 5 minute cache of GitHub's raw file host, so an author always sees what they last saved. For other people's repositories the route MAY cache files for up to 5 minutes. The app SHALL show which commit is open, with its time and author. While a proposal is open, the app SHALL check for a newer commit at least every 5 minutes and before each save, and when there is one, SHALL say so and offer to reload it or to merge it with the open copy's unsaved edits (SHR-019). When GitHub cannot be reached, the app SHALL open the indexer's latest snapshot (SHR-020) and say how old it is. Figures in the gallery SHALL stay the indexer's (SHR-020), refreshed hourly, and SHALL be labelled as scored at an older commit when the opened proposal is newer.
+
+### SHR-027 Update a remix from its original
+Status: Draft · Verification: test
+
+When a proposal's original (its first entry in `parents`) has commits newer than the one recorded, the app SHALL tell the remix's owner and offer to take in those changes, as a three-way merge (SHR-019) with the recorded commit as the base, whether or not the remix shares git history with the original. After the merge is saved, the app SHALL update the recorded commit in `parents`.
+
 ## Open questions
 
 - Should published proposals be public by default, with private drafts as an option? GitHub-first answers this for now: published repositories are public, drafts stay in the browser.
 - ~~Which sign-in methods: email links, GitHub, Google, OpenStreetMap accounts?~~ GitHub (decision 0033). Guest publishing without GitHub is parked.
-- Should stations and bend points snapped to OpenStreetMap store references to the data release's ids instead of copied coordinates, so CC BY-SA proposal files never hold ODbL geometry?
-- Is the extra step of creating the repository on github.com acceptable, or should the GitHub App also ask for the Administration permission so the app can create and fork repositories itself? To settle in the spike.
+- ~~References to map data instead of copied coordinates?~~ Copied coordinates, with an optional `ref` as a hint (SHR-025). Constitution principle 8 says OSM-derived data is stored apart from user content, and snapped station positions are small OSM-derived extracts inside proposals (as SHR-001 proposals already are). The constitution needs a clarifying amendment in its own pull request before SHR-025 is accepted.
+- ~~Create repositories from the app, or on github.com?~~ On github.com, prefilled, with access to that one repository (SHR-016, SHR-017).
 - Confirm in the spike that GitHub allows one repository per account in a fork network, and whether a fork can be named differently from its parent.
