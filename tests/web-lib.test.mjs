@@ -5,7 +5,6 @@ import { snap } from '../apps/web/src/lib/snap.ts';
 import { proposalHash, proposalFromHash } from '../apps/web/src/lib/share.ts';
 import { start, push, undo, redo, LIMIT } from '../apps/web/src/lib/history.ts';
 import { DRAFT_NAMES, draftProposal } from '../apps/web/src/lib/drafts.ts';
-import { sampleProposal, SAMPLE_NAMES } from '../apps/web/src/lib/samples.ts';
 import * as B from '../apps/web/src/lib/bends.ts';
 import { stationKind, stationTitle } from '../apps/web/src/lib/labels.ts';
 import * as E from '../packages/engine/src/index.ts';
@@ -35,12 +34,13 @@ test('WEB-011 a proposal round-trips through a #p= share link, and bad links are
   assert.equal(proposalFromHash('#about'), null);
 });
 
-test('SHR-005 SHR-001 the Colorado drafts open from the Open menu, and an old share code with a scenario still loads', () => {
-  assert.deepEqual(DRAFT_NAMES, ['Summit County connected', 'Central mountains connected', 'Colorado statewide network']);
+test('SHR-005 SHR-001 the Colorado draft opens from the proposal list and runs in the engine, and an old share code with a scenario still loads', () => {
+  assert.deepEqual(DRAFT_NAMES, ['Colorado statewide network']);
   DRAFT_NAMES.forEach((_, i) => {
     const p = draftProposal(i, E.COLORADO);
     assert.ok(p.lines.length >= 2 && p.lines.every((l) => l.st.length >= 2));
     assert.equal('scen' in p, false);
+    assert.ok(E.network(p.lines, {}, E.COLORADO).total > 0, p.name);
   });
   const old = { name: 'Old', author: 'A', scen: 'i70', lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, st: [{ name: 'a', lon: -105, lat: 39 }, { name: 'b', lon: -104, lat: 39 }] }], comments: [] };
   const back = proposalFromHash('#p=' + encodeURIComponent(E.encodeProposal(old)));
@@ -62,14 +62,6 @@ test('WEB-012 undo and redo keep the last 50 edits', () => {
   let u = h;
   for (let i = 0; i < 80; i++) u = undo(u);
   assert.equal(u.present, 10, 'cannot undo past the limit');
-});
-
-test('SHR-005 samples resolve by place name and run in the engine', () => {
-  for (let i = 0; i < SAMPLE_NAMES.length; i++) {
-    const p = sampleProposal(i, E.COLORADO);
-    assert.ok(p.lines.every((l) => l.st.length >= 2), p.name);
-    assert.ok(E.network(p.lines, {}, E.COLORADO).total > 0, p.name);
-  }
 });
 
 test('WEB-016 bend points are added on the nearest piece, moved, removed, and kept when a station moves', () => {

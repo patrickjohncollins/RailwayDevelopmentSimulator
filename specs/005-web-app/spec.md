@@ -98,7 +98,7 @@ Large outputs SHALL NOT be committed to git. They SHALL be published as files on
 ### WEB-011 Scorecard and proposals
 Status: Implemented · Verification: manual
 
-The app SHALL include the scorecard and busiest trips (MAP-008), local saving, samples and the Colorado drafts (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link.
+The app SHALL include the scorecard and busiest trips (MAP-008), local saving, the Colorado draft (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link.
 
 ### WEB-012 Line editing
 Status: Accepted · Verification: manual

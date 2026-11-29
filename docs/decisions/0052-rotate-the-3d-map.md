@@ -9,7 +9,7 @@ specs: 005
 prs: 
 ---
 
-# 0050 Rotate the 3D map
+# 0052 Rotate the 3D map
 
 ## Question
 
