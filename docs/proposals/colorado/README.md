@@ -1,43 +1,14 @@
-# Connecting Colorado: proposals at three scales
+# Connecting Colorado
 
-Three draft proposals that connect Colorado's communities by rail, each building on the one before:
+A draft proposal that connects Colorado's communities by rail and bus rapid transit: [colorado-statewide.json](colorado-statewide.json). It has 10 lines, draws 104,300 new riders a day, costs $32.9B to build and comes to $32 a trip over its life, which is a D.
 
-| Scale | File | Lines | New riders per day | Build cost | Lifetime cost per trip | Grade |
-| --- | --- | --- | --- | --- | --- | --- |
-| Summit County | [summit-county.json](summit-county.json) | 2 trams | 1,300 | $4.4B | $403 | F |
-| Summit and its neighbours | [central-mountains.json](central-mountains.json) | 2 trams, I-70 Mountain Rail | 7,100 | $17.3B | $289 | F |
-| Colorado | [colorado-statewide.json](colorado-statewide.json) | 8 lines | 103,100 | $30.3B | $29 | C |
-
-Open them in the simulator from [links.md](links.md). Files use the current proposal format (SHR-001) with one station per text line. Like every proposal, they store copied coordinates only (decision 0035) and are CC BY-SA 4.0 (decision 0036).
+Open it in the simulator from [links.md](links.md), or from the proposal list in the Share tab. The file uses the current proposal format (SHR-001) with one station per text line. Like every proposal, it stores copied coordinates only (decision 0035) and is CC BY-SA 4.0 (decision 0036). The Summit County and central mountains drafts that came before it were removed on 29 November 2026 (decision 0051); the statewide draft holds all their lines.
 
 **Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, as the baseline (SVC-018, decision 0044): "new riders" is the whole network's riders with the proposal minus without it.
 
-## Summit County
+## The network
 
-Summit County's towns sit in one Y-shaped valley around Dillon Reservoir, at 2,700 to 3,000 m. Two trams cover it, sharing Frisco to Dillon by Dillon Dam Road, so that stretch gets a tram every 7 to 8 minutes:
-
-- **Blue River tram:** Breckenridge, Farmers Korner, Frisco, Dillon, Silverthorne (25 km, 34 min, every 15 min).
-- **Tenmile and Snake River tram:** Copper Mountain, Frisco, Dillon, Keystone (30 km, 38 min, every 15 min).
-
-Tram suits the steep grades (7% allowed) and short distances. On its own the county is too small for the model: 1,300 riders a day at about $80M per km. The trams earn their place as the local half of the I-70 line, where they gain riders. Bus rapid transit on the same streets would cost $1.4B instead of $4.4B and carry 200 fewer riders a day ($182 a trip, still F). The statewide draft now uses it.
-
-## Summit and its neighbours
-
-The neighbouring counties (Clear Creek, Eagle, Lake, Grand, Park) are linked to Summit by I-70, not by rail. Today's only mountain passenger train is the California Zephyr through the Moffat Tunnel and Grand County. The proposal adds:
-
-- **I-70 Mountain Rail** (regional, hourly, 18 hours a day): Denver Union Station, Golden, Idaho Springs, Georgetown, Silverthorne, Frisco, Copper Mountain, Vail, Avon, Edwards, Eagle, Eagle County Airport, Gypsum, Glenwood Springs. 312 km, 3 h 45 min end to end, 59 km of tunnel, $13.0B, about 5,400 riders a day.
-
-How the terrain shaped it:
-- **Under the Continental Divide** the line leaves Georgetown through Silver Plume and Bakerville, then takes a base tunnel to Silverthorne, about 30 km in the model. Going over Loveland Pass at 3% gave as much viaduct as tunnel and a longer route.
-- **Vail Pass** is drawn on the surface. The model gives about 24 km of viaduct where Black Gore Creek drops faster than 3%; a tunnel is the obvious variant to test.
-- **The valleys** (Clear Creek, Tenmile Canyon, Eagle River) were routed along the valley floors with a least-cost path on the elevation grid, then simplified to the planner's bend points. Glenwood Canyon is drawn by hand along I-70 and the river, because the elevation grid is too coarse to see the canyon floor, so its tunnel and viaduct figures are overstated.
-- **Regional rail, not high speed.** High speed allows 3.5% but needs gentle curves and pays more per km; over the Divide it would add tunnel and save little time.
-
-Tested and left out at this scale: a Moffat Tunnel regional train to Winter Park and Granby (65 riders a day for $3.8B, since the Zephyr already serves the same stations) and a Tennessee Pass link from Leadville to Avon on the dormant line (30 riders a day). Park County (Fairplay) has no realistic rail route to Summit: Hoosier Pass is 3,500 m, and the county is better served by bus to Breckenridge.
-
-## Colorado
-
-Following the brief (high speed between cities, regional rail between towns, trams in cities), the statewide proposal keeps the mountain lines, with the changes listed below, and adds:
+Following the brief (high speed between cities, regional rail between towns, trams in cities, bus rapid transit where a tram would have too little to carry):
 
 | Line | Mode | Route | km | Time | Build cost | Riders per day |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -46,15 +17,28 @@ Following the brief (high speed between cities, regional rail between towns, tra
 | Colorado Springs tram | Tram, every 10 min | Manitou Springs, Old Colorado City, downtown, Citadel | 16 | 24 min | $1.0B | 7,700 |
 | College Avenue tram | Tram, every 10 min | Old Town Fort Collins to Harmony Road | 8 | 15 min | $0.3B | 2,100 |
 | Boulder tram | Tram, every 10 min | Pearl Street, the university, Boulder Junction | 5 | 9 min | $0.2B | 1,500 |
-| I-70 Mountain Rail | Regional, hourly | Denver Union Station to Eagle County Airport, as above but without Gypsum and Glenwood Springs | 269 | 3 h 17 | $11.4B | 7,300 |
-| Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Dillon, Silverthorne | 25 | 34 min | $0.6B | 1,200 |
-| Snake River BRT | Bus rapid transit, every 15 min | Frisco, Dillon, Keystone | 17 | 22 min | $0.4B | 400 |
+| I-70 Mountain Rail | Regional, hourly | Denver Union Station, Golden, Idaho Springs, Georgetown, Silverthorne, Frisco, Copper Mountain, Vail, Avon, Edwards, Eagle, Eagle County Airport, Gypsum, Glenwood Springs | 312 | 3 h 45 | $13.0B | 7,700 |
+| Roaring Fork BRT | Bus rapid transit, every 15 min | Glenwood Springs, Carbondale, El Jebel, Basalt, Aspen, along CO 82 | 75 | 1 h 34 | $1.2B | 900 |
+| Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Silverthorne, along CO 9 | 24 | 32 min | $0.6B | 1,000 |
+| Snake River BRT | Bus rapid transit, every 15 min | Silverthorne, Dillon, Keystone, along US 6 | 13 | 17 min | $0.3B | 500 |
 
-The network draws 103,100 new riders a day for $30.3B and grades C ($29 a trip, just under the $30 line), with fares covering 98% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are still F on their own ($118 to $241 a trip) and pull the network down.
+The network draws 104,300 new riders a day for $32.9B and grades D ($32 a trip), with fares covering 91% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are F on their own ($121 to $259 a trip) and pull the network down.
+
+### The mountain lines
+
+The ski towns are linked to Denver by I-70, not by rail; today's only mountain passenger train is the California Zephyr through the Moffat Tunnel. I-70 Mountain Rail is 312 km with 59 km of tunnel in the model. How the terrain shaped it:
+- **Under the Continental Divide** the line leaves Georgetown through Silver Plume and Bakerville, then takes a base tunnel to Silverthorne, about 30 km in the model. Going over Loveland Pass at 3% gave as much viaduct as tunnel and a longer route.
+- **Vail Pass** is drawn on the surface. The model gives about 24 km of viaduct where Black Gore Creek drops faster than 3%; a tunnel is the obvious variant to test.
+- **The valleys** (Clear Creek, Tenmile Canyon, Eagle River) were routed along the valley floors with a least-cost path on the elevation grid, then simplified to the planner's bend points. Glenwood Canyon is drawn by hand along I-70 and the river, because the elevation grid is too coarse to see the canyon floor, so its tunnel and viaduct figures are overstated.
+- **Regional rail, not high speed.** High speed allows 3.5% but needs gentle curves and pays more per km; over the Divide it would add tunnel and save little time.
+
+Summit County's towns sit in one Y-shaped valley around Dillon Reservoir, at 2,700 to 3,000 m. The Blue River and Snake River BRT lines cover it and meet I-70 rail at Silverthorne. On their own they are too small for the model, but they gain riders as the local half of the I-70 line. Trams on the same roads would cost about three times as much for about 200 more riders a day. The Roaring Fork BRT does the same job for Aspen and the Roaring Fork Valley from Glenwood Springs.
+
+Tested and left out in the mountains: a Moffat Tunnel regional train to Winter Park and Granby (65 riders a day for $3.8B, since the Zephyr already serves the same stations) and a Tennessee Pass link from Leadville to Avon on the dormant line (30 riders a day). Park County (Fairplay) has no realistic rail route to Summit: Hoosier Pass is 3,500 m, and the county is better served by bus to Breckenridge.
 
 ### Changes after review
 
-The first version of this draft drew 99,600 riders for $39.5B and graded D ($43 a trip). Each option below was scored by changing one thing in the full network; the kept ones were then combined.
+The first version of this draft drew 99,600 riders for $39.5B and graded D ($43 a trip). Each option below was scored by changing one thing in the full network; the kept ones were then combined, which gave a C ($29 a trip). Patrick then asked for the Glenwood Springs and Aspen changes below, which bring it back to D.
 
 | Change | Riders per day | Cost per trip | Kept? |
 | --- | --- | --- | --- |
@@ -62,8 +46,8 @@ The first version of this draft drew 99,600 riders for $39.5B and graded D ($43 
 | Drop the Roaring Fork and Western Slope line (660 riders for $3.0B) | −700 | −$4.9 | Yes |
 | Drop the Colfax tram, which East Colfax BRT already covers | +500 | −$2.4 | Yes |
 | Summit trams as bus rapid transit, on the same streets | −200 | −$3.2 | Yes |
-| End I-70 rail at Eagle County Airport, without Gypsum and Glenwood Canyon | −400 | −$1.7 | Yes |
-| Start the Snake River line at Frisco, since I-70 rail already serves Copper Mountain | about 0 | −$0.5 | Yes |
+| End I-70 rail at Eagle County Airport, without Gypsum and Glenwood Canyon | −400 | −$1.7 | Yes, then reversed (see below) |
+| Start the Snake River line at Frisco, since I-70 rail already serves Copper Mountain | about 0 | −$0.5 | Yes, later moved to Silverthorne (see below) |
 | I-70 every 30 minutes | +4,700 | +$0.8 in the final network | No, it tips the network back to D. Worth adding if the costs come down |
 | Front Range every 20 minutes | +8,700 | +$1.1 in the combination | No, for the same reason. It's the best way to add riders |
 | Roaring Fork only, Aspen to Glenwood Springs | −400 | −$2.7 | No, dropping the whole line saves more |
@@ -73,7 +57,27 @@ The first version of this draft drew 99,600 riders for $39.5B and graded D ($43 
 | Drop the College Avenue or Boulder tram | −1,400 or −600 | no change | No, although MAX overstates College Avenue (see below) |
 | Drop the Greeley line | −7,600 | +$2.6 | No |
 
-Glenwood Springs, Aspen and Grand Junction are now unserved. The model gave them almost no riders, and RFTA's buses and the California Zephyr already serve them. The C grade sits only $0.9 under the line, so a small change to the placeholder costs could move it back to D.
+### Glenwood Springs and Aspen
+
+Patrick asked to extend I-70 rail back to Glenwood Springs and to add a bus rapid transit line from Glenwood Springs to Aspen. The extension reuses the hand-drawn Glenwood Canyon route. The BRT follows CO 82, with bend points from a shortest path along the road in the base map, and stops at Glenwood Springs (the I-70 station), Carbondale (at CO 133), El Jebel, Basalt and Aspen.
+
+| Network | Riders per day | Build cost | Cost per trip | Grade |
+| --- | --- | --- | --- | --- |
+| Before (I-70 to Eagle County Airport, no BRT) | 102,990 | $30.2B | $28.9 | C |
+| I-70 to Glenwood Springs only | 103,350 | $31.7B | $30.6 | D |
+| Roaring Fork BRT only | 103,930 | $31.4B | $30.7 | D |
+| Both, as drafted | 104,300 | $32.9B | $32.3 | D |
+
+Together they add about 1,300 riders a day for $2.7B, and the network drops from C to D. On its own the BRT draws about 950 riders a day at $221 a trip. RFTA's VelociRFTA buses already run on CO 82 and are not in the baseline, so the model overstates what the BRT adds. Grand Junction stays unserved.
+
+### Summit County lines along the highways
+
+Patrick suggested that the Blue River line follow CO 9 and the Snake River line follow US 6. The lines had been drawn by hand along Dillon Dam Road, and Farmers Korner sat 2.7 km west of CO 9, in the forest. Now:
+
+- **Blue River:** Breckenridge, Farmers Korner (moved onto CO 9 at Swan Mountain Road), Frisco, then beside I-70 and CO 9 to Silverthorne. It no longer stops at Dillon.
+- **Snake River:** Silverthorne, Dillon and Keystone along US 6. Silverthorne is the change with the Blue River line and I-70 rail.
+
+The highway routes lose about 80 riders a day (103,070 to 102,990), which is within the model's noise, and save $0.1B, so the cost per trip falls from $29.1 to $28.9. Starting the Snake River BRT at Frisco instead, sharing I-70 with the Blue River BRT, gained 20 riders but cost more per trip ($29.2), so it was not kept.
 
 **Why the Colfax tram went.** RTD is building East Colfax Bus Rapid Transit on the same street, every 4 minutes, and it is in the baseline. The tram carried 15,400 riders a day, but almost all of them would have taken the buses: on its own it changed the network's riders by about −1,200 a day. The small loss is a model artefact: shared catchments (SIM-034) split people between nearby stops by walking time alone, so the every-8-minutes tram took people from the every-4-minutes BRT. A tram on Colfax is worth testing only as a replacement for the BRT, which the model cannot yet express (SHR-015).
 
@@ -92,7 +96,7 @@ The places, tram streets and frequencies in the statewide draft are Claude's jud
 | No high speed stops in Denver's suburbs | Aurora (386,000), Thornton, Arvada and Westminster are large, but they are 10 to 20 km from Union Station and RTD's light rail and commuter rail already serve them. Stopping a high speed train every 15 km would lose most of its speed. | Medium |
 | Greeley by regional rail on the Union Pacific line | Greeley (109,000) is the largest city off the spine. Union Pacific's Greeley Subdivision already runs there by Brighton, so in the model an upgrade costs about $0.9B, against several billion for a new high speed branch. | Medium |
 | The I-70 mountain line | The ski towns are small (Breckenridge 5,100, Vail 4,800), but they draw visitors and workers from Denver, and I-70 is the state's best-known congestion problem. CDOT's I-70 Mountain Corridor decision of 2011 keeps room for a future transit system, and CDOT's 2014 study looked at a guideway along it. In the model the line only pays for itself as part of the network (F alone). | Low to medium |
-| Roaring Fork and Western Slope | Grand Junction (66,000) is the largest place west of the Divide, and RFTA owns the old railway corridor from Glenwood Springs up the Roaring Fork Valley. But the line draws only 660 riders a day. RFTA's VelociRFTA bus rapid transit on Highway 82 and Bustang's I-70 coaches already serve these trips, and they are not in the model's baseline. | Low. It was included for coverage, not on the numbers. **Dropped after review** |
+| Roaring Fork and Western Slope | Grand Junction (66,000) is the largest place west of the Divide, and RFTA owns the old railway corridor from Glenwood Springs up the Roaring Fork Valley. But the line draws only 660 riders a day. RFTA's VelociRFTA bus rapid transit on Highway 82 and Bustang's I-70 coaches already serve these trips, and they are not in the model's baseline. | Low. It was included for coverage, not on the numbers. **Dropped after review; Patrick then added Glenwood Springs to Aspen back as bus rapid transit** |
 | Lines left out | Steamboat and Craig, the Arkansas Valley over Tennessee Pass, and Pueblo to Trinidad were each scored and drew 170 to 350 riders a day for $2.4B to $8.3B (see above). Places such as Durango, Montrose and Sterling (14,000 to 20,000 each) were not tried: they are far from the network and small. | High for the left-out lines on these figures |
 
 ### The tram routes
@@ -130,4 +134,4 @@ Four things surfaced while drafting these; three are now fixed:
 
 ## How these were made
 
-Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel, Glenwood Canyon and the Summit tram routes were drawn by hand. Decision 0038 records the choices and what is still open, and decision 0048 records the review of the statewide draft.
+Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel and Glenwood Canyon were drawn by hand. The bus rapid transit lines follow CO 9, I-70, US 6 and CO 82: their bend points come from a shortest path along those roads in the data release's base map (OpenStreetMap), simplified the same way. Decision 0038 records the first choices; decisions 0048 to 0051 record the review, the highway routes, Glenwood Springs and Aspen, and the removal of the smaller drafts.
