@@ -17,7 +17,7 @@ import { lineComments, stationCard } from './lib/cards.ts';
 import { setStop, timeDistance } from './lib/service.ts';
 import { decodeElevationFile, lineProfile } from './lib/terrain.ts';
 import { Profile } from './Profile.tsx';
-import { change, projectLine, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
+import { change, isProposed, projectLine, projectProposal, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
 import { Knowledge } from './Knowledge.tsx';
 import { ARTICLES } from './articles.ts';
 import { articleForFarebox, articleForMode, articleForWarning } from './lib/knowledge.ts';
@@ -290,15 +290,18 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               <input aria-label="Proposal name" value={proposal.name} onChange={(e) => edit((p) => ({ ...p, name: e.target.value.slice(0, 80) }))} />
               <button onClick={() => { const a = readStore().filter((s) => s.name !== proposal.name); a.push(proposal); setMsg(writeStore(a) ? `Saved “${proposal.name}” in this browser.` : 'This browser blocked saving. Use Copy link instead.'); setSaved(readStore()); }}>Save</button>
             </div>
-            <label className="small" htmlFor="open">Open a sample, a Colorado draft or a saved proposal</label>
+            <label className="small" htmlFor="open">Open a sample, a Colorado draft, a real-world proposal or a saved proposal</label>
             <select id="open" value="" onChange={(e) => {
               const v = e.target.value; if (!v) return;
               if (v[0] === 'd') { openDraft(+v.slice(1)); return; }
+              if (v[0] === 'p') { const pr = services.projects[+v.slice(1)]; load(projectProposal(pr, PALETTE[pr.mode][0])); setTab('results'); setMsg(`Opened “${pr.name}” as a proposal, scored as new service.`); return; }
               load(v[0] === 's' ? sampleProposal(+v.slice(1), region) : sanitizeProposal(saved[+v.slice(1)], region)); setMsg('Opened.');
             }}>
               <option value="">Choose…</option>
               <optgroup label="Samples">{SAMPLE_NAMES.map((n, i) => <option key={n} value={'s' + i}>{n}</option>)}</optgroup>
               <optgroup label="Colorado drafts">{draftNames.map((n, i) => <option key={n} value={'d' + i}>{n}</option>)}</optgroup>
+              {/* SHR-005: real proposals not yet being built (decision 0042) */}
+              {services.projects.some(isProposed) && <optgroup label="Real-world proposals">{services.projects.map((pr, i) => isProposed(pr) && <option key={'p' + i} value={'p' + i}>{pr.name}</option>)}</optgroup>}
               {saved.length > 0 && <optgroup label="Saved in this browser">{saved.map((s, i) => <option key={i} value={'u' + i}>{s.name}</option>)}</optgroup>}
             </select>
             <div className="row">

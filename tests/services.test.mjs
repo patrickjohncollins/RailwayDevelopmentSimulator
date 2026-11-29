@@ -158,3 +158,18 @@ test('SVC-009 headline figures are the change against today\'s services', async 
   const p = projectLine({ name: 'P', status: 'proposed', mode: 'reg', hw: 60, hours: 18, source: '', st }, '#123456');
   assert.equal(p.base, undefined, 'SVC-016 an added project is fully costed');
 });
+
+test('SHR-005 a funded or proposed project opens as its own proposal; one under construction does not', async () => {
+  const { isProposed, projectProposal } = await import('../apps/web/src/lib/services.ts');
+  const pr = { name: 'Colorado Connector, Denver to Pueblo', status: 'proposed', mode: 'reg', hw: 60, hours: 18, placeholder: true, opens: '2032', note: 'Phase 2', source: 'https://example.org', st };
+  assert.equal(isProposed(pr), true);
+  assert.equal(isProposed({ ...pr, status: 'funded' }), true);
+  assert.equal(isProposed({ ...pr, status: 'construction' }), false);
+  const p = projectProposal(pr, '#1f5fbf');
+  assert.equal(p.name, pr.name);
+  assert.equal(p.lines.length, 1);
+  assert.equal(p.lines[0].base, undefined, 'scored as new service, not as today\'s');
+  assert.match(p.comments[0].text, /Proposed, expected 2032\. Phase 2\. .*placeholders.*Source: https:\/\/example\.org/);
+  const back = E.sanitizeProposal(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(back.lines[0].st.map((s) => s.name), st.map((s) => s.name), 'it survives import like any proposal');
+});
