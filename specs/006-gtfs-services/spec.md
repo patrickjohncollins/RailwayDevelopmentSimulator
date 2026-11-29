@@ -144,7 +144,7 @@ A region's curated file SHALL be able to list projects that OSM does not map as 
 ### SVC-016 Projects on the map
 Status: Implemented · Verification: manual
 
-Curated projects SHALL be shown on the map by default, as dashed lines in their mode colour with a casing that marks their status, and SHALL be listed in the legend. They SHALL NOT count in the scorecard. Clicking one SHALL show its name, status, expected opening, stops and source link, and SHALL offer "Add to my proposal", which copies it into the proposal as an ordinary line, fully costed. One control SHALL hide and show them with the OSM lines of SVC-014.
+Curated projects SHALL be shown on the map by default, as dashed lines in their mode colour with a casing that marks their status, and SHALL be listed in the legend. They SHALL NOT count in the scorecard. Clicking one SHALL show its name, status, expected opening, stops and source link, and SHALL offer "Add to my proposal", which copies it into the proposal as an ordinary line, fully costed. A funded or proposed project can also be opened as a proposal of its own (SHR-005). One control SHALL hide and show them with the OSM lines of SVC-014.
 
 ## Open questions
 

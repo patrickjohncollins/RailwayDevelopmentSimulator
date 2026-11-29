@@ -1,5 +1,5 @@
 // Today's rail services and curated projects (spec 006), loaded from services-<region>.json.
-import type { Line, ModeId, NetworkResult, Station } from '@rds/engine';
+import type { Line, ModeId, NetworkResult, Proposal, Station } from '@rds/engine';
 
 /** SVC-005: an existing-service line, with its agency and source feed. */
 export interface ServiceLine extends Line { agency: string; feed: string; trips: number }
@@ -54,6 +54,17 @@ export function servicesAttribution(feeds: ServiceFeed[]): string {
 /** SVC-016: a project copied into the proposal as an ordinary, fully costed line (no `base`). */
 export function projectLine(p: Project, color: string): Line {
   return { name: p.name.slice(0, 60), mode: p.mode, hw: p.hw, hours: p.hours, color, st: p.st.map((s) => ({ ...s })) };
+}
+
+/** SHR-005: projects not yet being built are still proposals, so they can be opened as one (decision 0042). */
+export const isProposed = (p: Project): boolean => p.status !== 'construction';
+
+/** SHR-005: a curated project as a new proposal of its own, scored as new service (decision 0042). */
+export function projectProposal(p: Project, color: string): Proposal {
+  const line = projectLine(p, color);
+  const text = [`${STATUS_LABEL[p.status]}${p.opens ? `, expected ${p.opens}` : ''}.`, p.note ? `${p.note}.` : '', p.placeholder ? 'Headway and hours are placeholders where the source does not state them.' : '', p.source ? `Source: ${p.source}` : '']
+    .filter(Boolean).join(' ').slice(0, 1000);
+  return { name: p.name.slice(0, 80), author: 'Real-world project', lines: [line], comments: [{ who: 'Railway Development Simulator', at: line.name, text }] };
 }
 
 export interface Change { total: number; capex: number; opex: number; revY: number; recovery: number; co2: number; perTrip: number }

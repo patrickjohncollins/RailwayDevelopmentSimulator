@@ -29,6 +29,7 @@ const SAMPLES: Sample[] = [
       name: 'Colfax Avenue tram', mode: 'tram', hw: 8, hours: 20,
       stops: [['Colfax and Wadsworth', -105.081, 39.740], ['Colfax and Sheridan', -105.053, 39.740], 'Denver', ['Capitol Hill', -104.958, 39.740], ['Colorado Boulevard', -104.941, 39.740], ['Colfax and Yosemite', -104.884, 39.740], 'Aurora'],
     }],
+    comments: [{ who: 'Sample', at: 'Colfax Avenue tram', text: 'RTD is building East Colfax Bus Rapid Transit on this street (under construction since 2024, first section open in 2026). This tram would replace it. The model has no buses, so it counts riders the BRT will already carry: treat its riders as overstated.' }],
   },
 ];
 
