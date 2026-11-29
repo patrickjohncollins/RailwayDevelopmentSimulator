@@ -93,7 +93,7 @@ Status: Draft · Verification: test
 
 A proposal in a repository (format version 2, decision 0027) SHALL be a folder of UTF-8 JSON files:
 - `proposal.json`: `format` (`2`), `name`, `region`, `scen`, `parents` (a list of `{repo, sha}`), and `credits` (a list of authors);
-- `lines/<line id>.json`: one file per new line, with the fields of SHR-001 plus `id`, and stations with an `id` and an optional map reference `ref` (SHR-025);
+- `lines/<line id>.json`: one file per new line, with the fields of SHR-001 plus `id`, and stations with an `id` (SHR-025);
 - `changes/<baseline line id>.json`: one file per existing service the proposal changes (SHR-015);
 - `comments/<comment id>.json`: one file per anchored comment (SHR-006).
 
@@ -158,15 +158,12 @@ Status: Draft · Verification: manual
 
 Comments on a published proposal SHOULD be issues in its repository, created from the app with a first line naming the anchor (`Anchor: proposal`, `Anchor: line ln-…` or `Anchor: station st-…`), and the app SHOULD show them anchored on the map like SHR-006 comments, as escaped text (SHR-004). The proposal's owner moderates them with GitHub's own tools.
 
-### SHR-025 Copied coordinates with optional map references
+### SHR-025 Copied coordinates only
 Status: Draft · Verification: test
 
-A station's `lon` and `lat`, and every bend point, SHALL be stored in the proposal as coordinates (SHR-013) and SHALL be the only thing the engine and the app use to place it, so a proposal opens and scores the same offline, outside any region the project has data for, and after OpenStreetMap changes. A station that was snapped to a station in the region data MAY also carry `ref`: the data release's id for that station, which for OSM-derived stations is its OSM element (`osm:node/123`). A `ref` SHALL only be a hint:
-- merging (SHR-019) SHALL treat two new stations with the same `ref` as the same place and offer to combine them;
-- when the referenced station has moved more than 50 m (placeholder) in the current data release, the app MAY offer to move the proposal's station to it, and SHALL NOT move it unasked;
-- a `ref` the current data release does not have SHALL be ignored, and import (SHR-003) SHALL drop a malformed one.
+A station's `lon` and `lat`, and every bend point, SHALL be stored in the proposal as coordinates (SHR-013) and SHALL be the only thing the engine and the app use to place it, so a proposal opens and scores the same offline, outside any region the project has data for, and after OpenStreetMap changes. A proposal SHALL NOT store a reference to a station or track in the map data (an OSM element or a data release id) beside its coordinates (decision 0035); import (SHR-003) SHALL drop any such field. Snapping a station copies the map station's coordinates once, and the proposal's station SHALL NOT move afterwards unless the person moves it. When merging (SHR-019), two new stations at the same coordinates, or within 25 m (placeholder) of each other, SHALL be offered to the person as the same place to combine, never combined unasked.
 
-To keep each proposal an insubstantial extract of OpenStreetMap (decision 0035, OSMF Substantial guideline): the app SHALL copy OSM-derived positions only for stations and points the person picks or snaps one at a time, and SHALL NOT offer to copy a whole existing line, network or area into a proposal; where a line follows existing track, the app SHALL store bend points the person placed, or the route simplified to at most one point per 500 m (placeholder), never the track's full OSM geometry. Changes to existing services (SHR-015) SHALL refer to the baseline by id and SHALL NOT copy its geometry. A proposal that holds any snapped position or `ref` SHALL credit "© OpenStreetMap contributors" in its README, and the app SHALL show the same credit with it.
+To keep each proposal an insubstantial extract of OpenStreetMap (decision 0035, OSMF Substantial guideline): the app SHALL copy OSM-derived positions only for stations and points the person picks or snaps one at a time, and SHALL NOT offer to copy a whole existing line, network or area into a proposal; where a line follows existing track, the app SHALL store bend points the person placed, or the route simplified to at most one point per 500 m (placeholder), never the track's full OSM geometry. Changes to existing services (SHR-015) SHALL refer to the baseline line by its id (`of`) and SHALL NOT copy its geometry. Every proposal repository's README SHALL credit "© OpenStreetMap contributors", and the app SHALL show the same credit with any published proposal.
 
 ### SHR-026 Always open the latest version
 Status: Draft · Verification: test
@@ -182,6 +179,6 @@ When a proposal's original (its first entry in `parents`) has commits newer than
 
 - Should published proposals be public by default, with private drafts as an option? GitHub-first answers this for now: published repositories are public, drafts stay in the browser.
 - ~~Which sign-in methods: email links, GitHub, Google, OpenStreetMap accounts?~~ GitHub (decision 0035). Guest publishing without GitHub is parked.
-- ~~References to map data instead of copied coordinates?~~ Copied coordinates, with an optional `ref` as a hint (SHR-025). Constitution principle 8 says OSM-derived data is stored apart from user content, and snapped station positions are small OSM-derived extracts inside proposals (as SHR-001 proposals already are). The constitution needs a clarifying amendment in its own pull request before SHR-025 is accepted.
+- ~~References to map data instead of copied coordinates?~~ Copied coordinates only, with no map reference beside them (SHR-025). Constitution principle 8 says OSM-derived data is stored apart from user content, and snapped station positions are small OSM-derived extracts inside proposals (as SHR-001 proposals already are). The constitution needs a clarifying amendment in its own pull request before SHR-025 is accepted.
 - ~~Create repositories from the app, or on github.com?~~ On github.com, prefilled, with access to that one repository (SHR-016, SHR-017).
 - Confirm in the spike that GitHub allows one repository per account in a fork network, and whether a fork can be named differently from its parent.

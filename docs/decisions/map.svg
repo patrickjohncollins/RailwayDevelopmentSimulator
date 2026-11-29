@@ -78,7 +78,7 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <text class="n m" x="1396" y="82" text-anchor="middle">×5</text>
 <path d="M1430 150 L1446 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
 <line x1="1438" y1="90" x2="1454" y2="90" stroke="var(--rejected)" stroke-width="4"/>
-<text class="n m" x="1446" y="82" text-anchor="middle">×6</text>
+<text class="n m" x="1446" y="82" text-anchor="middle">×7</text>
 <path d="M1430 150 L1446 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
 <g><title>0001 Web app first</title><circle cx="80" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
 <text class="n" x="80" y="174" text-anchor="middle">1</text></g>
