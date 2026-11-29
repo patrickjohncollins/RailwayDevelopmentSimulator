@@ -55,7 +55,7 @@ Selecting a line SHALL show its name (editable), headway (5, 8, 10, 15, 20, 30, 
 ### MAP-008 Scorecard
 Status: Implemented · Verification: manual
 
-A scorecard SHALL show the grade, daily riders, lifetime cost per trip, capital cost against the scenario budget, operating cost, fare revenue, farebox recovery and CO2 avoided, recomputed after every change. It SHALL also list the six busiest station pairs with rail and car times.
+A scorecard SHALL show the grade, daily riders, lifetime cost per trip, capital cost against the scenario budget, operating cost, fare revenue, farebox recovery and CO2 avoided, recomputed after every change. It SHALL also list the six busiest station pairs with rail and car times, split into the proposal's changes and the whole network when today's services are included (UI-017).
 
 ### MAP-009 Scenarios
 Status: Implemented · Verification: manual
@@ -79,4 +79,4 @@ The user SHOULD be able to open any region in the world and draw on it, with tow
 ### MAP-012 Responsive layout
 Status: Implemented · Verification: manual
 
-Below 900 px wide the layout SHALL stack the map above the panel. All controls SHALL be at least 44 px tall.
+Below 900 px wide the map SHALL fill the screen with the panel as a bottom sheet (UI-020). All controls SHALL be at least 44 px tall.

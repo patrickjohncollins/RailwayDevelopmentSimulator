@@ -52,3 +52,21 @@ export function previewSegment(line: Line, cursor: Station, region: Region): Pre
 export function lineWarnings(line: Line, segs: Segment[]): { from: string; to: string; text: string }[] {
   return segs.flatMap((s, i) => segmentWarnings(s, line.st[i], line.st[i + 1], line.mode).map((text) => ({ from: line.st[i].name, to: line.st[i + 1].name, text })));
 }
+
+export interface WarningSummary { steep: number; tunnel: number; viaduct: number; text: string | null; spacing: { from: string; to: string; text: string }[] }
+/** UI-021: a line's grade warnings as one sentence, with spacing warnings kept one by one. */
+export function warningSummary(line: Line, segs: Segment[]): WarningSummary {
+  const M = MODES[line.mode], n = M.n.toLowerCase();
+  let steep = 0, tunnel = 0, viaduct = 0;
+  const spacing: WarningSummary['spacing'] = [];
+  segs.forEach((s, i) => {
+    const a = line.st[i], b = line.st[i + 1];
+    for (const w of segmentWarnings(s, a, b, line.mode)) {
+      if (w.startsWith('Stations ')) spacing.push({ from: a.name, to: b.name, text: w });
+      else { steep++; tunnel += s.tunnel; viaduct += s.viaduct ?? 0; }
+    }
+  });
+  const parts = [tunnel > 0.05 && `${tunnel.toFixed(1)} km of tunnel`, viaduct > 0.05 && `${viaduct.toFixed(1)} km of viaduct`].filter(Boolean);
+  const text = steep ? `${steep} ${steep === 1 ? 'segment' : 'segments'} too steep for the ${n} limit of ${pct(M.grade)}${parts.length ? `: needs ${parts.join(' and ')}` : ''}` : null;
+  return { steep, tunnel, viaduct, text, spacing };
+}
