@@ -9,7 +9,7 @@ specs: 002, 008
 prs: 
 ---
 
-# 0036 Game-style layout around the map
+# 0037 Game-style layout around the map
 
 ## Question
 
