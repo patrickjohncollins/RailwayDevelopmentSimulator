@@ -17,6 +17,7 @@ import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
 import { spikeFeatures, SPIKE_PITCH } from './lib/spikes.ts';
+import { overlayFeatures, type Overlay } from './lib/compare.ts';
 import { STATUS_LABEL, servicesAttribution, type Project, type ServiceFeed, type ServiceLine } from './lib/services.ts';
 
 let protocolAdded = false;
@@ -41,6 +42,8 @@ interface Props {
   projects: Project[];
   planned: boolean;
   onAdoptProject(i: number): void;
+  /** UI-024: other proposals shown beside the open one. */
+  overlays: Overlay[];
   /** UI-001: the active map tool. */
   tool: Tool;
   /** UI-001: a click with a line tool and no line being drawn starts a new line at s. */
@@ -303,7 +306,7 @@ export function MapView(props: Props) {
         }
         return;
       }
-      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'project-lines', 'project-stations', 'existing-lines', 'existing-stations', 'rail-construction', 'rail-proposed', ...RAIL_LAYERS] });
+      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'project-lines', 'project-stations', 'overlay-lines', 'overlay-stations', 'existing-lines', 'existing-stations', 'rail-construction', 'rail-proposed', ...RAIL_LAYERS] });
       const f = hits[0];
       if (!f || f.layer.id === 'proposal-bends') return;
       if (f.layer.id === 'proposal-lines' || f.layer.id === 'proposal-tunnels') {
@@ -334,6 +337,8 @@ export function MapView(props: Props) {
           d = { title: pr.name, lines: [`${STATUS_LABEL[pr.status]}${pr.opens ? `, expected ${pr.opens}` : ''}`, pr.st.map((s) => s.name).join(', '), ...(pr.note ? [pr.note] : []), ...(pr.placeholder ? ['Headway is a placeholder'] : [])] };
           link = pr.source || null; adopt = pr.status === 'construction' ? null : pi; // SVC-018: a line under construction is already in the baseline
         }
+      } else if (f.layer.id.startsWith('overlay')) { // UI-024: names only, as text
+        d = { title: String(f.properties.name ?? ''), lines: ['Shown for comparison; not scored'] };
       } else if (f.layer.id === 'rail-construction' || f.layer.id === 'rail-proposed') {
         d = { ...d, lines: [f.layer.id === 'rail-construction' ? 'Under construction (OpenStreetMap)' : 'Proposed (OpenStreetMap)', ...d.lines.filter((x) => !x.startsWith('Type'))] };
       }
@@ -414,6 +419,7 @@ export function MapView(props: Props) {
       p.st.forEach((s) => pf.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { pi, color } }));
     });
     (map.getSource('projects') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: pf });
+    (map.getSource('overlays') as GeoJSONSource | undefined)?.setData(overlayFeatures(live.current.overlays) as never); // UI-024
     for (const id of ['rail-construction', 'rail-proposed']) map.setLayoutProperty(id, 'visibility', planned ? 'visible' : 'none');
     // UI-018: while today's services are drawn, OpenStreetMap railways step back so the services read above them.
     for (const id of RAIL_LAYERS) {
@@ -421,7 +427,7 @@ export function MapView(props: Props) {
       map.setPaintProperty(id, 'line-opacity', osmOpacity.current.get(id)! * (existing.length ? OSM_DIMMED : 1));
     }
   }
-  useEffect(drawServices, [props.existing, props.projects, props.planned]);
+  useEffect(drawServices, [props.existing, props.projects, props.planned, props.overlays]);
 
   // SVC-007: while today's services are drawn, the map's attribution names each agency's terms.
   const servicesCredit = props.existing.length ? servicesAttribution(props.feeds.filter((f) => props.existing.some((l) => l.feed === f.id))) : '';

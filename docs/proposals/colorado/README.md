@@ -56,6 +56,46 @@ With the cities connected, the mountain lines pick up riders too (I-70 rises to 
 
 Tested and left out, because the model gives them very few riders for their cost: the Moffat line extended to Steamboat Springs and Craig (174 a day, $8.3B), Pueblo to Avon through the Arkansas Valley and over Tennessee Pass (350 a day, $5.5B), and Pueblo to Trinidad (170 a day, $2.4B). These run on existing or dormant track, so they are better tested as extra trips on existing services (SHR-015) once proposals can change those.
 
+## Why these places, routes and frequencies
+
+The places, tram streets and frequencies in the statewide draft are Claude's judgement. Nobody's plan was copied, and Patrick has not chosen any of them. This section gives the reasoning, what was tested, and how sure each call is. Populations are 2020 Census figures from the data release. The model figures are placeholders, as above, and come from varying one line at a time in the full network.
+
+### Which places to connect
+
+| Call | Reasoning | Confidence |
+| --- | --- | --- |
+| A Front Range spine from Fort Collins to Pueblo | Most of Colorado's people live in a 300 km strip along I-25. The line's eight stations are eight of the state's twenty largest places: Denver (716,000), Colorado Springs (479,000), Fort Collins (170,000), Pueblo (112,000), Boulder (108,000), Longmont (99,000), Loveland (76,000) and Castle Rock (73,000). Trips between them are 50 to 150 km, the distance where high speed rail beats the car. The Front Range Passenger Rail District is studying the same end points, but on existing freight track at conventional speed. That cheaper option is worth scoring against this one. | High |
+| North of Denver by Boulder and Longmont, not along I-25 | Boulder and Longmont together have 207,000 people, and RTD's unbuilt Northwest Rail line already plans for this corridor. The I-25 towns between Denver and Fort Collins are smaller. The I-25 route is shorter, though, and it was not scored. | Medium. Test the I-25 variant |
+| No high speed stops in Denver's suburbs | Aurora (386,000), Thornton, Arvada and Westminster are large, but they are 10 to 20 km from Union Station and RTD's light rail and commuter rail already serve them. Stopping a high speed train every 15 km would lose most of its speed. | Medium |
+| Greeley by regional rail on the Union Pacific line | Greeley (109,000) is the largest city off the spine. Union Pacific's Greeley Subdivision already runs there by Brighton, so in the model an upgrade costs about $0.9B, against several billion for a new high speed branch. | Medium |
+| The I-70 mountain line | The ski towns are small (Breckenridge 5,100, Vail 4,800), but they draw visitors and workers from Denver, and I-70 is the state's best-known congestion problem. CDOT's I-70 Mountain Corridor decision of 2011 keeps room for a future transit system, and CDOT's 2014 study looked at a guideway along it. In the model the line only pays for itself as part of the network (F alone). | Low to medium |
+| Roaring Fork and Western Slope | Grand Junction (66,000) is the largest place west of the Divide, and RFTA owns the old railway corridor from Glenwood Springs up the Roaring Fork Valley. But the line draws only 660 riders a day. RFTA's VelociRFTA bus rapid transit on Highway 82 and Bustang's I-70 coaches already serve these trips, and they are not in the model's baseline. | Low. It was included for coverage, not on the numbers |
+| Lines left out | Steamboat and Craig, the Arkansas Valley over Tennessee Pass, and Pueblo to Trinidad were each scored and drew 170 to 350 riders a day for $2.4B to $8.3B (see above). Places such as Durango, Montrose and Sterling (14,000 to 20,000 each) were not tried: they are far from the network and small. | High for the left-out lines on these figures |
+
+### The tram routes
+
+The trams have two jobs: carry people along a city's busiest street, and bring them to the Front Range station. The streets were chosen from general knowledge of each city's main streets and destinations. **No ridership counts were checked, and no alternative streets were scored.**
+
+- **Colfax Avenue:** Colfax is historically Denver's busiest bus corridor and was once a streetcar line, so it was the obvious first tram. RTD has since started building East Colfax BRT on the same street, so the tram now adds nothing in the model (see above). Today, a Colfax tram only makes sense as a later upgrade of the BRT.
+- **College Avenue, Fort Collins:** College Avenue is the city's main north to south street, from Old Town past Colorado State University to the shops at Harmony Road. **Transfort's MAX bus rapid transit has run on the parallel Mason corridor, a few blocks away, since 2014.** MAX is not in the baseline, so the model overstates this tram the same way it overstated Colfax before the BRT was added. Treat its 2,100 riders a day as an upper bound.
+- **Colorado Springs:** Colorado Avenue and Platte Avenue run east to west from Manitou Springs (where the Pikes Peak Cog Railway starts) through Old Colorado City and downtown to the Citadel mall. That links the tourist west end to downtown and the east side. A north to south route along Nevada Avenue or Academy Boulevard would cover more of the city's growth and is the main untested alternative.
+- **Boulder:** The tram links Pearl Street and the university with Boulder Junction, where RTD's Northwest Rail station would be. The Front Range station sits at Boulder's census centre point near the university, within 2 km of every tram stop, so riders reach it under SIM-036. Putting the high speed station at Boulder Junction instead is an untested alternative. The Flatiron Flyer buses on US 36 are not in the baseline either.
+
+Confidence: low for the street choices, and low for College Avenue in particular because of MAX. The model's figures here mostly measure how many people live near the stops.
+
+### The frequencies
+
+| Line | Chosen | Model test (whole network's new riders, cost per trip) | Reasoning and confidence |
+| --- | --- | --- | --- |
+| Front Range high speed | Every 30 min | 15 min: 112,900, $45. **30 min: 99,600, $43.** 60 min: 75,900, $54. Alone: $22, **$15** and $18 | A half-hourly clock face is usual for intercity lines in Europe of this size. In the model it is also the cheapest per trip, both alone and in the network: every 15 minutes adds 13,000 riders but costs more per trip. High confidence that 30 min is about right *in the model*. |
+| Greeley regional | Hourly | **30 min: 103,900, $41.** Hourly: 99,600, $43. 2 hours: 94,700, $45 | Hourly is the usual minimum for a usable regional service. **The model prefers every 30 minutes,** which is cheaper per trip as well as busier, so the draft should probably change to that. |
+| I-70 Mountain Rail | Hourly | 30 min: 104,600, $43.1. Hourly: 99,600, $42.7. 2 hours: 94,300, $44.0 | The network figures are flat. Alone, every 30 minutes is better ($184 against $259 a trip). Hourly was a guess at what a long single track mountain line could run. Ski traffic peaks at weekends, so a weekend 30 minute service may suit it best. Medium confidence. |
+| Roaring Fork and Western Slope | Hourly | Under 1,000 riders a day at any frequency | Frequency does not rescue this line. |
+| City trams | Every 8 to 10 min | Every 5 or 15 minutes changes the network by about +1,900 to −1,000 riders and the cost per trip by under $1 | European trams on main streets usually run every 5 to 10 minutes. The model is nearly indifferent across that range, so this is a guess that does little harm either way. Colfax was set to 8 minutes as the busiest street. |
+| Summit trams | Every 15 min | 7.5 min: 1,200 riders alone. 15 min: 900. 30 min: 700 | Every 15 minutes on each tram gives every 7 to 8 minutes on the shared Frisco to Dillon stretch. Resort bus systems such as Summit Stage run less often, so this is generous. |
+
+In short: the Front Range spine, the line left out and the 30 minute high speed service rest on the population figures and the model. The tram streets, the Western Slope line and the hourly I-70 and Greeley services are guesses, and two of them have evidence against them: College Avenue duplicates MAX, and Greeley does better every 30 minutes.
+
 ## What the model is missing
 
 Four things surfaced while drafting these; three are now fixed:
