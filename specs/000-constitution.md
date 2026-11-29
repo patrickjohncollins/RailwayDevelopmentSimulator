@@ -3,7 +3,7 @@
 These principles bind every spec, plan and change. A spec that conflicts with them must change, or the constitution must be amended first in its own pull request.
 
 1. **Global from day one.** Nothing is hard-coded to one country or region. Distances, costs, populations and map data are keyed by location. Colorado is the first demo region, not a special case.
-2. **Three modes, all first class.** High speed rail between cities, regional rail between towns, and trams or trolleys in urban areas each have their own parameters, and networks where they feed one another score better.
+2. **Four modes, all first class.** High speed rail between cities, regional rail between towns, and trams or trolleys and bus rapid transit in urban areas each have their own parameters, and networks where they feed one another score better. Bus rapid transit is in the model because cities weigh it against trams on the same streets (decision 0043).
 3. **Start from what exists.** Proposals are edits on top of the real network as mapped in OpenStreetMap, including disused corridors that could be reactivated.
 4. **Construction and operations both count.** Every proposal carries a capital cost and an operating plan (frequency, hours, fleet, operating cost). Neither is optional.
 5. **Transparent models.** Every number a user sees can be traced to a formula and parameter in a spec. Placeholder parameters are labelled as placeholders until calibrated against cited sources.

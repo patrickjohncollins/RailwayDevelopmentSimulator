@@ -15,6 +15,7 @@ Why the simulator is the way it is: one record per decision, with the options we
 | 0001 | [Web app first](0001-web-app-first.md) ¹ | Web app in the browser | Native desktop or mobile app (rejected) |
 | 0002 | [Global from day one](0002-global-from-day-one.md) | Global design, Colorado and Breckenridge as the demo region | A Colorado-only tool (rejected) |
 | 0003 | [A planning tool that plays like a game](0003-a-planning-tool-that-plays-like-a-game.md) | Planning and discussion tool that is fun like a game | Pure game (rejected); Professional planning software (rejected) |
+| 0043 | [Bus rapid transit as a fourth mode](0043-bus-rapid-transit-mode.md) ¹ | Amend the constitution to four modes and add bus rapid transit as a first-class mode with its own parameters, which users can draw and which can appear in the baseline | A baseline-only bus line that users cannot draw, which keeps the constitution as it was but leaves BRT as something to compare against rather than an option to propose (rejected); Note on the tram that its riders are overstated, and leave buses out of the model (rejected); Remove the Colfax tram from the samples and the statewide draft (rejected) |
 
 ## Foundation
 
