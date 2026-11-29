@@ -32,7 +32,7 @@ export interface Station { id?: string; name: string; lon: number; lat: number; 
 export interface BaseTimetable { hw: number; hours: number; t?: number[] }
 export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[]; base?: BaseTimetable }
 export interface Comment { who: string; at: string; text: string }
-export interface Proposal { name: string; author: string; scen: string; lines: Line[]; comments: Comment[] }
+export interface Proposal { name: string; author: string; lines: Line[]; comments: Comment[] } // SHR-001: no scenario since decision 0041
 /** ski: SIM-010 ski traffic on the average day. seasons: CAL-004 representative day types instead of one average day. */
 /**
  * catchments: SIM-034 'shared' (the default) splits each place between nearby stations; 'each' gives every
@@ -768,7 +768,6 @@ export function sanitizeProposal(input: unknown, region?: Region): Proposal {
   return {
     name: str(p.name, 'Imported', 80),
     author: str(p.author, '', 40),
-    scen: typeof p.scen === 'string' && /^[a-z0-9]{1,20}$/.test(p.scen) ? p.scen : 'sandbox',
     lines: p.lines.slice(0, 50)
       .filter((l: any) => l && Object.hasOwn(MODES, l.mode) && Array.isArray(l.st))
       .map((l: any) => ({

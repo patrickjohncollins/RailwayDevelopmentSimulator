@@ -46,9 +46,6 @@ button:hover{border-color:var(--ink)}
 .big{font-size:32px;font-weight:800;line-height:1.05}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:14px}
 .kpis div{font-size:13px;color:var(--quiet)}.kpis b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
-.meter{height:10px;background:var(--rule);border-radius:5px;overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;background:var(--ink)}
-.meter.over i{background:var(--bad)}
-.goals{list-style:none;padding:0;margin:12px 0 0;font-size:14px}.goals li{padding:2px 0}.goals .ok{color:var(--good)}.goals .no{color:var(--quiet)}
 .line{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .line.sel{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--lc)}
 .line .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
@@ -99,8 +96,6 @@ svg text{font-family:Overpass,system-ui,sans-serif}
   <div class="sec">
    <h1>Railway Sandbox: Colorado</h1>
    <p class="sub">Draw high speed, regional and tram lines over the Front Range and I-70 mountain towns. Costs, timetables and riders update as you draw.</p>
-   <label class="small" for="scen" style="display:block;margin-top:12px">Scenario</label>
-   <select id="scen"></select>
   </div>
   <div class="sec" id="scoreSec"></div>
   <div class="sec">
@@ -238,7 +233,7 @@ return { COLORADO, RANGES };
                                                                           
                                                                                                                                     
                                                                   
-                                                                                                            
+                                                                                               // SHR-001: no scenario since decision 0041
 /** ski: SIM-010 ski traffic on the average day. seasons: CAL-004 representative day types instead of one average day. */
 /**
  * catchments: SIM-034 'shared' (the default) splits each place between nearby stations; 'each' gives every
@@ -974,7 +969,6 @@ function sanitizeProposal(input         , region         )           {
   return {
     name: str(p.name, 'Imported', 80),
     author: str(p.author, '', 40),
-    scen: typeof p.scen === 'string' && /^[a-z0-9]{1,20}$/.test(p.scen) ? p.scen : 'sandbox',
     lines: p.lines.slice(0, 50)
       .filter((l     ) => l && Object.hasOwn(MODES, l.mode) && Array.isArray(l.st))
       .map((l     ) => ({
@@ -1008,29 +1002,23 @@ const SIDE={aur:'b',lak:'b',cop:'l',fri:'l',gol:'l',ids:'l',geo:'b',key:'r',bre:
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const money=m=>m>=1000?'$'+(m/1000).toFixed(m>=10000?0:1)+'B':'$'+Math.round(m)+'M';
 const PALETTE={hsr:['#d0103a','#a3123f','#e2543a'],reg:['#1f5fbf','#0f7fa3','#4b4fc4'],tram:['#178a5c','#5c8a17','#0f8a85']};
-const SCEN={
- sandbox:{n:'Sandbox: $40B, no rules',budget:40000,goals:[]},
- i70:{n:'I-70 Mountain challenge: $8B',budget:8000,goals:[['link','den','bre'],['link','den','vai'],['link','den','wip'],['riders',10000]]},
- front:{n:'Front Range spine: $6B',budget:6000,goals:[['link','foc','den'],['link','den','cos'],['link','cos','pue'],['riders',30000]]},
- tram:{n:'Urban trams: $1.5B',budget:1500,goals:[['mode','tram'],['riders',20000]]}
-};
 const T=id=>({id,name:TOWN[id].n,lon:TOWN[id].lon,lat:TOWN[id].lat});
 const F=(name,lon,lat)=>({name,lon,lat});
 const SAMPLES=[
- {name:'I-70 Mountain Rail',author:'Sample',scen:'i70',lines:[
+ {name:'I-70 Mountain Rail',author:'Sample',lines:[
   {name:'Denver to Breckenridge',mode:'reg',hw:60,hours:18,st:['den','gol','ids','geo','sil','fri','bre'].map(T)},
   {name:'Summit to Vail Valley',mode:'reg',hw:60,hours:18,st:['fri','cop','vai','avo'].map(T)},
   {name:'Summit County tram',mode:'tram',hw:15,hours:18,st:['bre','fri','sil','key'].map(T)}],
   comments:[{who:'Sample',at:'Denver to Breckenridge',text:'Georgetown to Silverthorne needs a long base tunnel. Is that worth it versus a cog section?'}]},
- {name:'Front Range high speed',author:'Sample',scen:'front',lines:[
+ {name:'Front Range high speed',author:'Sample',lines:[
   {name:'Front Range HSR',mode:'hsr',hw:30,hours:18,st:['foc','lon','bou','den','cas','cos','pue'].map(T)},
   {name:'Greeley commuter',mode:'reg',hw:60,hours:18,st:['gre','den'].map(T)}],comments:[]},
- {name:'Colfax tram',author:'Sample',scen:'tram',lines:[
+ {name:'Colfax tram',author:'Sample',lines:[
   {name:'Colfax Avenue tram',mode:'tram',hw:8,hours:20,st:[F('Lakewood stop',-105.08,39.74),F('Sheridan',-105.05,39.74),T('den'),F('Capitol Hill',-104.95,39.74),F('Colorado Blvd',-104.92,39.74),F('Yosemite',-104.88,39.74),T('aur')]}],comments:[]}
 ];
 let prop,sel=-1,drawing=-1,hoverPt=null,vb={x:300,y:120,w:660,h:650};
 const clone=o=>JSON.parse(JSON.stringify(o));
-function load(p){prop=clone(p);prop.lines.forEach((l,i)=>l.color=l.color||PALETTE[l.mode][i%3]);sel=prop.lines.length?0:-1;drawing=-1;$('pname').value=prop.name;$('scen').value=prop.scen||'sandbox';render()}
+function load(p){prop=clone(p);prop.lines.forEach((l,i)=>l.color=l.color||PALETTE[l.mode][i%3]);sel=prop.lines.length?0:-1;drawing=-1;$('pname').value=prop.name;render()}
 function store(){try{return JSON.parse(localStorage.getItem('rail-proposals')||'[]')}catch(e){return[]}}
 function putStore(a){try{localStorage.setItem('rail-proposals',JSON.stringify(a));return true}catch(e){return false}}
 
@@ -1082,19 +1070,12 @@ function setVB(){$('map').setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h
 
 // ---------- results ----------
 let R=null;
-function links(){const par={},f=x=>par[x]===undefined||par[x]===x?(par[x]=par[x]??x):(par[x]=f(par[x]));
- prop.lines.forEach(l=>{for(let i=1;i<l.st.length;i++){const a=f(l.st[i-1].id||'p'+l.st[i-1].lon+l.st[i-1].lat),b=f(l.st[i].id||'p'+l.st[i].lon+l.st[i].lat);par[a]=b}});
- return (a,b)=>par[a]!==undefined&&par[b]!==undefined&&f(a)===f(b)}
 function renderScore(){
  const lines=prop.lines.filter(l=>l.st.length>1);R=network(lines,{ski:$('ski').checked},REGION);
- const sc=SCEN[$('scen').value],pct=R.capex/sc.budget,ln=links();
- const goals=sc.goals.map(g=>{let ok,txt;if(g[0]==='link'){ok=ln(g[1],g[2]);txt=`Connect ${TOWN[g[1]].n} to ${TOWN[g[2]].n}`}else if(g[0]==='riders'){ok=R.total>=g[1];txt=`At least ${fmt(g[1])} riders a day`}else{ok=lines.some(l=>l.mode===g[1]);txt='Build at least one tram line'}return `<li class="${ok?'ok':'no'}">${ok?'✓':'○'} ${txt}</li>`});
- if(sc.goals.length)goals.push(`<li class="${pct<=1?'ok':'no'}">${pct<=1?'✓':'○'} Stay within ${money(sc.budget)}</li>`);
  const g=lines.length?grade(R.perTrip):'–';
  $('scoreSec').innerHTML=`<div class="score"><div class="grade" title="Grade from lifetime cost per trip">${g}</div><div><div class="small">Daily riders</div><div class="big">${fmt(R.total)}</div><div class="small">${lines.length?`Lifetime cost ${R.perTrip<0?'covered by fares':'$'+R.perTrip.toFixed(2)+' per trip'} over 30 years`:'Draw a line to see results'}</div></div></div>
- <div style="margin-top:14px"><div class="row" style="justify-content:space-between;font-size:14px"><span>Capital cost <b>${money(R.capex)}</b></span><span class="small">budget ${money(sc.budget)}</span></div><div class="meter ${pct>1?'over':''}"><i style="width:${Math.min(100,pct*100)}%"></i></div></div>
- <div class="kpis"><div>Operating cost<b>${money(R.opex)} / yr</b></div><div>Fare revenue<b>${money(R.revY)} / yr</b></div><div>Farebox recovery<b>${Math.round(R.recovery*100)}%</b></div><div>CO2 avoided<b>${fmt(R.co2)} t / yr</b></div></div>
- ${goals.length?`<ul class="goals">${goals.join('')}</ul>`:''}`;
+ <div class="row" style="margin-top:14px;font-size:14px"><span>Capital cost <b>${money(R.capex)}</b></span></div>
+ <div class="kpis"><div>Operating cost<b>${money(R.opex)} / yr</b></div><div>Fare revenue<b>${money(R.revY)} / yr</b></div><div>Farebox recovery<b>${Math.round(R.recovery*100)}%</b></div><div>CO2 avoided<b>${fmt(R.co2)} t / yr</b></div></div>`;
 }
 function renderLines(){
  if(!prop.lines.length){$('lines').innerHTML='<p class="small" style="margin:0">No lines yet. Pick a mode above, then click towns on the map.</p>';return}
@@ -1161,14 +1142,12 @@ $('modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');
 $('lines').addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a){const i=+a.dataset.i;if(a.dataset.act==='del'){prop.lines.splice(i,1);sel=-1;drawing=-1}else if(a.dataset.act==='undo')prop.lines[i].st.pop();else{drawing=sel=i}render();return}
  if(e.target.closest('.detail'))return;const s=e.target.closest('[data-sel]');if(s){sel=+s.dataset.sel===sel?-1:+s.dataset.sel;render()}});
 $('lines').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const l=prop.lines[+e.target.dataset.i];l[f]=f==='name'?e.target.value.slice(0,60)||l.name:+e.target.value;render()});
-$('scen').innerHTML=Object.entries(SCEN).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
-$('scen').onchange=()=>{prop.scen=$('scen').value;render()};
 $('ski').onchange=render;$('showEx').onchange=drawExisting;
 $('pname').onchange=()=>{prop.name=$('pname').value.slice(0,80)};
 const msg=t=>{$('pmsg').textContent=t};
 $('save').onclick=()=>{prop.name=$('pname').value.slice(0,80)||'Untitled proposal';const a=store().filter(s=>s.name!==prop.name);a.push(clone(prop));msg(putStore(a)?`Saved “${prop.name}” in this browser.`:'This browser blocked saving. Use Copy share code instead.');refreshSaved()};
 $('samples').onchange=()=>{const v=$('samples').value;if(!v)return;const p=v[0]==='s'?SAMPLES[+v.slice(1)]:store()[+v.slice(1)];if(p){load(p);msg(`Opened “${p.name}”.`)}$('samples').value=''};
-$('newp').onclick=()=>{load({name:'My proposal',author:'',scen:$('scen').value,lines:[],comments:[]});msg('Blank proposal started.')};
+$('newp').onclick=()=>{load({name:'My proposal',author:'',lines:[],comments:[]});msg('Blank proposal started.')};
 const enc=encodeProposal,dec=decodeProposal;
 $('share').onclick=async()=>{const code=enc(prop);try{await navigator.clipboard.writeText(code);msg('Share code copied. Paste it to a friend; they choose Import code.')}catch(e){$('imp').style.display='block';$('impText').value=code;$('impText').select();msg('Copy the code from the box below.')}};
 $('impBtn').onclick=()=>{$('imp').style.display=$('imp').style.display==='none'?'block':'none'};

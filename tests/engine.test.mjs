@@ -217,11 +217,11 @@ test('SIM-016 results are deterministic', () => {
 });
 
 test('SHR-001 SHR-002 share codes round-trip a proposal, including non-ASCII names', () => {
-  const p = { name: 'Cañon City link', author: 'A', scen: 'sandbox', lines: [line('reg', ['pue', 'can'])], comments: [{ who: 'B', at: 'General', text: 'Olé' }] };
+  const p = { name: 'Cañon City link', author: 'A', lines: [line('reg', ['pue', 'can'])], comments: [{ who: 'B', at: 'General', text: 'Olé' }] };
   assert.deepEqual(E.decodeProposal(E.encodeProposal(p)), p);
 });
 
-test('SHR-003 import rejects junk, drops bad parts and clamps values', () => {
+test('SHR-001 SHR-003 import rejects junk, drops bad parts and clamps values', () => {
   assert.throws(() => E.sanitizeProposal({ name: 'x' }));
   assert.throws(() => E.sanitizeProposal(null));
   const p = E.sanitizeProposal({
@@ -233,7 +233,7 @@ test('SHR-003 import rejects junk, drops bad parts and clamps values', () => {
     comments: Array.from({ length: 300 }, () => ({ who: 'w', text: 't'.repeat(5000) })),
   });
   assert.equal(p.name.length, 80);
-  assert.equal(p.scen, 'sandbox');
+  assert.equal('scen' in p, false, 'a scenario from an older proposal is dropped (decision 0041)');
   assert.equal(p.lines.length, 1);
   assert.deepEqual([p.lines[0].hw, p.lines[0].hours, p.lines[0].color, p.lines[0].st.length], [2, 24, '', 1]);
   assert.equal(p.comments.length, 200);

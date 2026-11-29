@@ -4,11 +4,11 @@ import { placeByName } from './region.ts';
 
 type StopSpec = string | [string, number, number];
 interface SampleLine { name: string; mode: ModeId; hw: number; hours?: number; stops: StopSpec[] }
-interface Sample { name: string; scen: string; lines: SampleLine[]; comments?: Proposal['comments'] }
+interface Sample { name: string; lines: SampleLine[]; comments?: Proposal['comments'] }
 
 const SAMPLES: Sample[] = [
   {
-    name: 'I-70 Mountain Rail', scen: 'i70',
+    name: 'I-70 Mountain Rail',
     lines: [
       { name: 'Denver to Breckenridge', mode: 'reg', hw: 60, stops: ['Denver', 'Golden', 'Idaho Springs', 'Georgetown', 'Silverthorne', 'Frisco', 'Breckenridge'] },
       { name: 'Summit to Vail Valley', mode: 'reg', hw: 60, stops: ['Frisco', 'Copper Mountain', 'Vail', 'Avon'] },
@@ -17,14 +17,14 @@ const SAMPLES: Sample[] = [
     comments: [{ who: 'Sample', at: 'Denver to Breckenridge', text: 'Georgetown to Silverthorne crosses the Continental Divide. How long a tunnel is realistic?' }],
   },
   {
-    name: 'Front Range high speed', scen: 'front',
+    name: 'Front Range high speed',
     lines: [
       { name: 'Front Range HSR', mode: 'hsr', hw: 30, stops: ['Fort Collins', 'Longmont', 'Boulder', 'Denver', 'Castle Rock', 'Colorado Springs', 'Pueblo'] },
       { name: 'Greeley commuter', mode: 'reg', hw: 60, stops: ['Greeley', 'Denver'] },
     ],
   },
   {
-    name: 'Colfax tram', scen: 'tram',
+    name: 'Colfax tram',
     lines: [{
       name: 'Colfax Avenue tram', mode: 'tram', hw: 8, hours: 20,
       stops: [['Colfax and Wadsworth', -105.081, 39.740], ['Colfax and Sheridan', -105.053, 39.740], 'Denver', ['Capitol Hill', -104.958, 39.740], ['Colorado Boulevard', -104.941, 39.740], ['Colfax and Yosemite', -104.884, 39.740], 'Aurora'],
@@ -42,5 +42,5 @@ export function sampleProposal(i: number, region: Region): Proposal {
     return p ? { id: p.id, name: p.n, lon: p.lon, lat: p.lat } : null;
   };
   const lines: Line[] = s.lines.map((l) => ({ name: l.name, mode: l.mode, hw: l.hw, hours: l.hours ?? 18, st: l.stops.map(stop).filter((x): x is Station => !!x) }));
-  return { name: s.name, author: 'Sample', scen: s.scen, lines, comments: s.comments ?? [] };
+  return { name: s.name, author: 'Sample', lines, comments: s.comments ?? [] };
 }

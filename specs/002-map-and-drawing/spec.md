@@ -9,7 +9,7 @@ Let anyone explore the existing rail network and sketch new lines quickly, with 
 
 ## Scope
 
-In scope for the prototype: a schematic Colorado map, drawing and editing lines, the scorecard, challenge scenarios.
+In scope for the prototype: a schematic Colorado map, drawing and editing lines, and the scorecard. Challenge scenarios were in scope until decision 0041 removed them.
 
 Out of scope for the prototype, covered by later requirements: real OpenStreetMap vector tiles (MAP-010), other regions (MAP-011).
 
@@ -55,12 +55,12 @@ Selecting a line SHALL show its name (editable), headway (5, 8, 10, 15, 20, 30, 
 ### MAP-008 Scorecard
 Status: Implemented · Verification: manual
 
-A scorecard SHALL show the grade, daily riders, lifetime cost per trip, capital cost against the scenario budget, operating cost, fare revenue, farebox recovery and CO2 avoided, recomputed after every change. It SHALL also list the six busiest station pairs with rail and car times, split into the proposal's changes and the whole network when today's services are included (UI-017).
+A scorecard SHALL show the grade, daily riders, lifetime cost per trip, capital cost, operating cost, fare revenue, farebox recovery and CO2 avoided, recomputed after every change. It SHALL also list the six busiest station pairs with rail and car times, split into the proposal's changes and the whole network when today's services are included (UI-017).
 
 ### MAP-009 Scenarios
-Status: Implemented · Verification: manual
+Status: Retired · Verification: manual
 
-The user SHALL be able to choose a scenario with a budget and goals, and see each goal ticked when met:
+Retired by decision 0041: the app has no scenarios, budgets or goals, and proposals are judged by their scorecard alone (MAP-008). The requirement read: the user SHALL be able to choose a scenario with a budget and goals, and see each goal ticked when met:
 - Sandbox: $40B budget, no goals;
 - I-70 Mountain: $8B; connect Denver to Breckenridge, Vail and Winter Park; at least 10,000 riders a day;
 - Front Range spine: $6B; connect Fort Collins, Denver, Colorado Springs and Pueblo; at least 30,000 riders a day;

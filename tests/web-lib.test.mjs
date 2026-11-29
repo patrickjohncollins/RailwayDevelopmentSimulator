@@ -1,10 +1,10 @@
-// Tests for the web app's pure modules: WEB-007 snapping, WEB-011 share links and goals, WEB-012 undo.
+// Tests for the web app's pure modules: WEB-007 snapping, WEB-011 share links, SHR-005 drafts, WEB-012 undo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { snap } from '../apps/web/src/lib/snap.ts';
 import { proposalHash, proposalFromHash } from '../apps/web/src/lib/share.ts';
 import { start, push, undo, redo, LIMIT } from '../apps/web/src/lib/history.ts';
-import { townsConnected } from '../apps/web/src/lib/scenarios.ts';
+import { DRAFT_NAMES, draftProposal } from '../apps/web/src/lib/drafts.ts';
 import { sampleProposal, SAMPLE_NAMES } from '../apps/web/src/lib/samples.ts';
 import * as B from '../apps/web/src/lib/bends.ts';
 import { stationKind, stationTitle } from '../apps/web/src/lib/labels.ts';
@@ -27,7 +27,7 @@ test('WEB-007 snapping prefers OSM stations, then towns, then proposal stations,
 });
 
 test('WEB-011 a proposal round-trips through a #p= share link, and bad links are ignored', () => {
-  const p = { name: 'Cañon link', author: 'A', scen: 'sandbox', lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, color: '', st: [{ id: undefined, name: 'a', lon: -105, lat: 39 }, { id: undefined, name: 'b', lon: -104, lat: 39 }] }], comments: [] };
+  const p = { name: 'Cañon link', author: 'A', lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, color: '', st: [{ id: undefined, name: 'a', lon: -105, lat: 39 }, { id: undefined, name: 'b', lon: -104, lat: 39 }] }], comments: [] };
   const h = proposalHash(p);
   assert.ok(h.startsWith('#p='));
   assert.deepEqual(proposalFromHash(h), p);
@@ -35,14 +35,18 @@ test('WEB-011 a proposal round-trips through a #p= share link, and bad links are
   assert.equal(proposalFromHash('#about'), null);
 });
 
-test('WEB-011 towns count as connected when one network part has stations within 3 km of each', () => {
-  const R = E.COLORADO;
-  const at = (n, dLat = 0) => { const p = R.places.find((x) => x.n === n); return { name: n, lon: p.lon, lat: p.lat + dLat }; };
-  const line = (...st) => ({ name: 'L', mode: 'reg', hw: 30, hours: 18, st });
-  assert.equal(townsConnected([line(at('Denver', 0.02), at('Boulder'))], R, 'Denver', 'Boulder'), true, '2.2 km away counts');
-  assert.equal(townsConnected([line(at('Denver', 0.04), at('Boulder'))], R, 'Denver', 'Boulder'), false, '4.5 km away does not');
-  assert.equal(townsConnected([line(at('Denver'), at('Golden')), line(at('Golden'), at('Boulder'))], R, 'Denver', 'Boulder'), true, 'through a shared station');
-  assert.equal(townsConnected([line(at('Denver'), at('Golden')), line(at('Lakewood'), at('Boulder'))], R, 'Denver', 'Boulder'), false);
+test('SHR-005 SHR-001 the Colorado drafts open from the Open menu, and an old share code with a scenario still loads', () => {
+  assert.deepEqual(DRAFT_NAMES, ['Summit County connected', 'Central mountains connected', 'Colorado statewide network']);
+  DRAFT_NAMES.forEach((_, i) => {
+    const p = draftProposal(i, E.COLORADO);
+    assert.ok(p.lines.length >= 2 && p.lines.every((l) => l.st.length >= 2));
+    assert.equal('scen' in p, false);
+  });
+  const old = { name: 'Old', author: 'A', scen: 'i70', lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, st: [{ name: 'a', lon: -105, lat: 39 }, { name: 'b', lon: -104, lat: 39 }] }], comments: [] };
+  const back = proposalFromHash('#p=' + encodeURIComponent(E.encodeProposal(old)));
+  assert.equal(back.name, 'Old');
+  assert.equal(back.lines.length, 1);
+  assert.equal('scen' in back, false);
 });
 
 test('WEB-012 undo and redo keep the last 50 edits', () => {
@@ -99,7 +103,7 @@ test('WEB-016 inserting a station splits the bend points, and removing the last 
 });
 
 test('WEB-016 bend points survive a #p= link', () => {
-  const p = { name: 'P', author: '', scen: 'sandbox', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, color: '', st: [{ name: 'A', lon: -105, lat: 39.7, via: [[-105.3, 39.8]] }, { name: 'B', lon: -106, lat: 39.6 }] }] };
+  const p = { name: 'P', author: '', comments: [], lines: [{ name: 'L', mode: 'reg', hw: 30, hours: 18, color: '', st: [{ name: 'A', lon: -105, lat: 39.7, via: [[-105.3, 39.8]] }, { name: 'B', lon: -106, lat: 39.6 }] }] };
   assert.deepEqual(proposalFromHash(proposalHash(p)).lines[0].st[0].via, [[-105.3, 39.8]]);
 });
 

@@ -55,8 +55,6 @@ button.danger{color:var(--bad)}
 .big{font-size:30px;font-weight:800;line-height:1.05}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:14px}
 .kpis div{font-size:13px;color:var(--quiet)}.kpis b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
-.meter{height:10px;background:var(--rule);border-radius:5px;overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;background:var(--ink)}
-.meter.over i{background:var(--bad)}
 .goals{list-style:none;padding:0;margin:8px 0 0;font-size:14px}.goals li{padding:2px 0}.goals .ok{color:var(--good)}.goals .no{color:var(--quiet)}
 .before{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--rule);border-radius:10px;overflow:hidden}
 .before div{padding:10px 12px;display:grid;gap:2px}.before div+div{border-left:1px solid var(--rule)}
@@ -109,10 +107,7 @@ button.link{background:none;border:none;padding:0 4px;min-height:44px;color:var(
 .hudcell+.hudcell{border-left:1px solid var(--rule)}
 .hudcell small{font-size:11px;color:var(--quiet);text-transform:uppercase;letter-spacing:.05em}
 .hudcell b{font-size:17px;font-weight:800}.hudcell em{font-style:normal;font-weight:500;font-size:13px;color:var(--quiet)}
-.hud .over{color:var(--bad)}
 .hud .gr{display:inline-grid;place-items:center;width:20px;height:20px;border:2px solid currentColor;border-radius:50%;font-size:12px;margin-right:6px;vertical-align:2px}
-.chips{display:flex;gap:4px;align-items:center;height:20px}
-.chips i{width:11px;height:11px;border-radius:50%;border:2px solid var(--good)}.chips i.on{background:var(--good)}
 
 /* UI-001: tool bar, a column on the left */
 .toolbar{position:absolute;top:10px;left:10px;z-index:2;display:flex;flex-direction:column;gap:2px;border-radius:10px;padding:4px;width:140px;white-space:nowrap}
@@ -188,10 +183,6 @@ button.link{background:none;border:none;padding:0 4px;min-height:44px;color:var(
 .welcomebox h2{font-size:26px;margin:0;padding-right:40px}
 .welcomebox p{margin:0}
 .welcomebox .x{position:absolute;top:12px;right:12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.cc{display:grid;gap:4px;align-content:start;text-align:left;padding:10px 12px;font-weight:400;background:var(--bg)}
-.cc b{font-size:15px}
-.cc[aria-checked=true]{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--ink)}
 
 /* UI-020: phones. The map fills the screen; the panel is a sheet with three heights. */
 @media(max-width:899px){
@@ -221,5 +212,5 @@ button.link{background:none;border:none;padding:0 4px;min-height:44px;color:var(
   .card,.card.service{top:60px;left:8px;right:8px;width:auto;max-width:none;max-height:calc(100dvh - var(--sheet-h) - 140px)}
   .loading{height:auto}
 }
-@media(max-width:420px){.kpis{grid-template-columns:1fr 1fr}.before b{font-size:17px}.hudcell.goalsmall small{display:none}}
+@media(max-width:420px){.kpis{grid-template-columns:1fr 1fr}.before b{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.panel,.toolbar{transition:none}}

@@ -73,7 +73,7 @@ test('UI-006 SIM-034 the catchment counts towns whose centre is inside the mode 
 
 test('UI-004 SIM-034 the station card lists the lines that call, transfers, trips and cost', () => {
   const den = at('Denver'), bou = at('Boulder'), gol = at('Golden');
-  const p = { name: 'T', author: '', scen: 'sandbox', comments: [{ who: 'A', at: 'Denver', text: 'Hub' }], lines: [line('reg', [den, bou]), { ...line('tram', [gol, den]), name: 'Tram' }] };
+  const p = { name: 'T', author: '', comments: [{ who: 'A', at: 'Denver', text: 'Hub' }], lines: [line('reg', [den, bou]), { ...line('tram', [gol, den]), name: 'Tram' }] };
   const R2 = E.network(p.lines, {}, R), c = stationCard(E.skey(den), p, R2, R);
   assert.deepEqual(c.lines.map((l) => l.li), [0, 1]);
   assert.equal(c.transfers, true);
@@ -90,7 +90,7 @@ test('UI-004 SIM-035 the card of a station joined to one of today\'s services sh
   const den = at('Denver'), bou = at('Boulder'), cos = at('Colorado Springs');
   const today = { ...line('reg', [bou, den]), base: { hw: 60, hours: 18 } };
   const copy = { name: 'Union Station', lon: den.lon, lat: den.lat }; // copied coordinates, no id
-  const p = { name: 'T', author: '', scen: 'sandbox', comments: [], lines: [line('reg', [copy, cos])] };
+  const p = { name: 'T', author: '', comments: [], lines: [line('reg', [copy, cos])] };
   const R2 = E.network([today, ...p.lines], {}, R), c = stationCard(E.skey(copy), p, R2, R);
   assert.ok(c.trips > 0);
   assert.equal(c.trips, R2.pairs.filter((x) => E.skey(x.a) === E.skey(den) || E.skey(x.b) === E.skey(den)).reduce((s, x) => s + x.T, 0));
