@@ -20,28 +20,34 @@ Game elements: challenge scenarios with budgets and goals, grades, and later pha
 
 ## Sharing and discussion
 
-A proposal works like a pull request on the world's rail network: people fork it, change it and comment on specific stations or segments. Each published proposal is a GitHub repository its author owns: others star it, remix it by forking, and merge proposals together in the app. Viewing and drafting need no account (spec 003, decision 0033).
+A proposal works like a pull request on the world's rail network: people fork it, change it and comment on specific stations or segments. Each published proposal is a GitHub repository its author owns: others star it, remix it by forking, and merge proposals together in the app. Viewing and drafting need no account (spec 003, decision 0035).
 
 ## Data
 
 Existing railways come from OpenStreetMap, the same data OpenRailMap renders. We build and host our own vector tiles rather than hot-linking volunteer tile servers, keep OSM-derived data separate from user content, and show attribution everywhere (spec 004). Relevant policies: [OSM licence](https://osmfoundation.org/wiki/Licence), [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/), [OpenRailMap](https://www.openrailwaymap.org/).
 
-## Architecture (target)
+## Architecture
 
-| Layer | Choice | Why |
+Today (phase 1):
+
+| Layer | Choice | Where it is specified |
 | --- | --- | --- |
-| Map | MapLibre GL JS | Open source vector maps |
-| UI | React + TypeScript, Vite | Familiar to contributors |
-| Simulation | Pure TypeScript package, run in the browser and in the proposal indexer | One engine, two places |
-| Proposals | GitHub repositories, one per proposal, with a sign-in Pages Function and a GitHub Actions indexer writing the gallery to R2 | Stars, forks, history and pull requests come free; no database (decision 0033) |
-| Tiles | Planetiler to PMTiles on object storage behind a CDN | Static files, no tile server |
+| Map | MapLibre GL JS with PMTiles | WEB-002 |
+| UI | React and TypeScript, built with Vite into static files | WEB-001 |
+| Simulation | Pure TypeScript package with no dependencies, run on the browser's main thread and in the tests | WEB-009, SIM-016 |
+| Data build | GitHub Actions: osmium filters a Geofabrik extract, a Node converter writes the region file, tippecanoe builds the railway tiles, the basemap is cut from a Protomaps planet build, terrain comes from AWS Terrain Tiles | WEB-010, DATA-001 to DATA-016 |
+| Existing services | GTFS feeds turned into a services file at build time | spec 006 |
+| Hosting | Cloudflare Pages on the free plan, with a preview per pull request | WEB-015, WEB-024 |
+| Data storage | Cloudflare R2, one prefix per data release, served on the app's own site by a Pages Function | WEB-023 |
 
-The simulation runs in the browser while drawing. When a proposal is published, an indexer re-runs the same engine on it, so published scores can be trusted (decision 0033).
+There is no server-side database. Proposals live in the browser and travel as share codes (spec 003).
+
+Next (phase 2, decision 0035, all Draft): each published proposal is a GitHub repository its author owns, opened from its latest commit every time. A second Pages Function handles GitHub sign-in (WEB-025), and an hourly GitHub Actions indexer re-runs the same engine on every published proposal and writes the gallery to R2, so published scores can be trusted (SHR-012 to SHR-027). There is still no database. Pull request previews use a separate test GitHub App (WEB-024, WEB-025).
 
 ## Roadmap
 
 1. **Prototype (done):** single-file Colorado sandbox in `prototype/`.
-2. **Phase 1:** web app with MapLibre and real OSM rail for one or two regions; engine as a package.
+2. **Phase 1 (built, some manual checks open):** web app with MapLibre and real OSM rail for Colorado; engine as a package; elevation from a DEM (SIM-022); today's RTD and Amtrak services from GTFS (spec 006); seasonal day types (CAL-003, CAL-004).
 3. **Phase 2:** sign in with GitHub, proposals published as repositories, remixes, merging, stars and a gallery.
-4. **Phase 3:** global data: planet-wide tiles, elevation, population, regional cost indexes.
-5. **Phase 4:** phased construction, GTFS overlays of real service, live co-editing, mobile wrapper.
+4. **Phase 3:** global data: planet-wide tiles, elevation and population for every region, regional cost indexes.
+5. **Phase 4:** phased construction, live co-editing, mobile wrapper.

@@ -26,7 +26,7 @@ The 'pull request on the world's rail network' from the original vision.
 
 ## Notes
 
-Under 0033, forks are GitHub forks (SHR-018), votes are GitHub stars (SHR-021), merging is a visual three-way merge in the app (SHR-019), and discussion uses each proposal's GitHub issues (SHR-024).
+Under 0035, forks are GitHub forks (SHR-018), votes are GitHub stars (SHR-021), merging is a visual three-way merge in the app (SHR-019), and discussion uses each proposal's GitHub issues (SHR-024).
 
 ## Sources
 

@@ -60,3 +60,15 @@ The map SHALL draw the decisions in number order as junctions on one main line, 
 Status: Implemented · Verification: review
 
 A pull request that chooses between real options (a technology, a model approach, a data source, a licence, hosting, a workflow) SHALL add a record, or update the status of an existing one, in the same pull request. A decision reversed later SHALL be marked `Superseded` with `superseded-by`, never deleted.
+
+### DEC-007 Specs and documentation merge on green
+Status: Implemented · Verification: test
+
+When CI passes on a pull request, the workflow `.github/workflows/merge-docs.yml` SHALL merge it, with a merge commit, only if all of these hold:
+- every changed path, and the old path of every renamed file, is documentation: a Markdown file anywhere, or a `.md`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.txt` file under `specs/`, `docs/` or `knowledge/`;
+- no changed path is under `.github/`, or is `AGENTS.md`, `CLAUDE.md` or `specs/000-constitution.md`, since those set the rules;
+- GitHub listed every changed file, and fewer than 3000;
+- the pull request is open, not a draft, from a branch of this repository (not a fork), targets the default branch and has no `no-auto-merge` label;
+- its head is still the commit CI passed on, and the merge request names that commit, so a commit pushed after the check is never merged unseen.
+
+Every other pull request SHALL be left for a person, without a comment. The workflow SHALL run from the default branch, read the pull request only through the GitHub API, and never check out, install or run the pull request's code.

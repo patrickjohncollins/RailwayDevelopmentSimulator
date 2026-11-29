@@ -1,7 +1,7 @@
 # 003 Proposals and discussion
 
-Status: Partly implemented (prototype covers local saving and share codes; GitHub-first sharing is Draft)
-Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), [`prototype/src/app.html`](../../prototype/src/app.html)
+Status: Implemented in part (SHR-001 to SHR-006 in the prototype and the web app; SHR-010 to SHR-027 are Draft; SHR-007 to SHR-009 are Retired)
+Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), [`apps/web/src/lib/share.ts`](../../apps/web/src/lib/share.ts), [`prototype/src/app.html`](../../prototype/src/app.html)
 
 ## Purpose
 
@@ -12,7 +12,7 @@ A proposal is the unit people share and discuss, like a pull request on the worl
 ### SHR-001 Proposal format
 Status: Implemented · Verification: test
 
-A proposal SHALL be a JSON object with `name`, `author`, `scen` (scenario id), `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat`, an optional town `id` and optional `via` bend points to the next station (SIM-021).
+A proposal SHALL be a JSON object with `name`, `author`, `scen` (scenario id), `lines` and `comments`. Each line SHALL have `name`, `mode` (`hsr`, `reg` or `tram`), `hw` (headway, minutes), `hours`, optional `color`, and `st`, an ordered list of stations with `name`, `lon`, `lat`, an optional `id` (a town, or an OSM station on the real map), optional `via` bend points to the next station (SIM-021) and an optional `pass: true` for a station trains pass (SIM-033). Inside the app a line MAY also carry `base`, the timetable of an existing service (SVC-008); it is never kept on import (SHR-003). The format has no version field yet.
 
 ### SHR-002 Share codes
 Status: Implemented · Verification: test
@@ -26,8 +26,9 @@ Importing a proposal from someone else SHALL validate and limit it:
 - reject input that is not an object with a `lines` array;
 - drop lines with an unknown mode and stations with non-numeric or out-of-range coordinates;
 - clamp headway to 2 to 240 minutes and service hours to 1 to 24;
-- accept only `#rrggbb` colors;
-- keep a station's town `id` only if the current region has a place with that id;
+- accept only `#rrggbb` colors, and only a scenario id of 1 to 20 lowercase letters or digits, otherwise `sandbox`;
+- keep a station's `id` only if the current region has a place with that id;
+- keep `pass` only when it is exactly `true`, and drop any line's `base` (SVC-008);
 - keep at most 20 bend points per station, dropping any with non-numeric or out-of-range coordinates;
 - cut names to 80 characters (proposal), 60 (line, station), 40 (author, commenter) and comment text to 1,000;
 - keep at most 50 lines, 100 stations per line and 200 comments.
@@ -50,21 +51,21 @@ The user SHALL be able to add a comment with their name, anchored to the whole p
 ### SHR-007 Published proposals
 Status: Retired · Verification: test
 
-Retired on 28 November 2026 (decision 0033): proposals are published as GitHub repositories (SHR-012, SHR-017), and scores are re-run by the indexer (SHR-020) instead of a publishing server.
+Retired on 28 November 2026 (decision 0035): proposals are published as GitHub repositories (SHR-012, SHR-017), and scores are re-run by the indexer (SHR-020) instead of a publishing server.
 
 A signed-in user SHOULD be able to publish a proposal to a server, giving it a public URL, an author and a version history. The server SHALL re-run the engine on publish so published scores cannot be tampered with.
 
 ### SHR-008 Forks
 Status: Retired · Verification: test
 
-Retired on 28 November 2026 (decision 0033): replaced by remixing through GitHub forks (SHR-018).
+Retired on 28 November 2026 (decision 0035): replaced by remixing through GitHub forks (SHR-018).
 
 Any user SHOULD be able to fork a published proposal. A fork SHALL record its parent and version.
 
 ### SHR-009 Votes and region boards
 Status: Retired · Verification: test
 
-Retired on 28 November 2026 (decision 0033): replaced by GitHub stars (SHR-021) and the gallery (SHR-020).
+Retired on 28 November 2026 (decision 0035): replaced by GitHub stars (SHR-021) and the gallery (SHR-020).
 
 Users SHOULD be able to vote on published proposals, and browse a board per region sorted by votes, recency or score.
 
@@ -80,7 +81,7 @@ Published proposals SHALL be licensed CC BY-SA 4.0. The publish screen SHALL say
 
 ## GitHub-first sharing
 
-Decision 0033 puts each published proposal in a GitHub repository its author owns. The requirements below are Draft: they describe the design analysed on 28 November 2026, and they will change where a spike shows GitHub behaves differently. None of them is built yet. Proposals stay usable without GitHub: viewing, drafting, local saving and share links need no account (SHR-023).
+Decision 0035 puts each published proposal in a GitHub repository its author owns. The requirements below are Draft: they describe the design analysed on 28 November 2026, and they will change where a spike shows GitHub behaves differently. None of them is built yet. Proposals stay usable without GitHub: viewing, drafting, local saving and share links need no account (SHR-023).
 
 ### SHR-012 Proposal repositories
 Status: Draft · Verification: test
@@ -116,7 +117,7 @@ People SHALL sign in with a GitHub App through the site's sign-in route (WEB-025
 ### SHR-017 Publish and save
 Status: Draft · Verification: manual
 
-Publishing SHALL take the person to GitHub's own create-from-template page with the template, the owner and a repository name made from the proposal's name already filled in (decision 0033). After they create it, the app SHALL send them to the GitHub App's install page to grant access to that one repository, then return them to the app, find the new repository by itself within 2 minutes without asking for its name, and write the proposal's files to it as the first commit.
+Publishing SHALL take the person to GitHub's own create-from-template page with the template, the owner and a repository name made from the proposal's name already filled in (decision 0035). After they create it, the app SHALL send them to the GitHub App's install page to grant access to that one repository, then return them to the app, find the new repository by itself within 2 minutes without asking for its name, and write the proposal's files to it as the first commit.
 
 Each save SHALL be one commit of all changed files, with a message the person can edit, so the repository's history is the proposal's version history. A save SHALL be refused without writing anything when the repository has moved on since the open copy was loaded (SHR-026), and the app SHALL offer to merge the newer version first (SHR-019).
 
@@ -165,7 +166,7 @@ A station's `lon` and `lat`, and every bend point, SHALL be stored in the propos
 - when the referenced station has moved more than 50 m (placeholder) in the current data release, the app MAY offer to move the proposal's station to it, and SHALL NOT move it unasked;
 - a `ref` the current data release does not have SHALL be ignored, and import (SHR-003) SHALL drop a malformed one.
 
-To keep each proposal an insubstantial extract of OpenStreetMap (decision 0033, OSMF Substantial guideline): the app SHALL copy OSM-derived positions only for stations and points the person picks or snaps one at a time, and SHALL NOT offer to copy a whole existing line, network or area into a proposal; where a line follows existing track, the app SHALL store bend points the person placed, or the route simplified to at most one point per 500 m (placeholder), never the track's full OSM geometry. Changes to existing services (SHR-015) SHALL refer to the baseline by id and SHALL NOT copy its geometry. A proposal that holds any snapped position or `ref` SHALL credit "© OpenStreetMap contributors" in its README, and the app SHALL show the same credit with it.
+To keep each proposal an insubstantial extract of OpenStreetMap (decision 0035, OSMF Substantial guideline): the app SHALL copy OSM-derived positions only for stations and points the person picks or snaps one at a time, and SHALL NOT offer to copy a whole existing line, network or area into a proposal; where a line follows existing track, the app SHALL store bend points the person placed, or the route simplified to at most one point per 500 m (placeholder), never the track's full OSM geometry. Changes to existing services (SHR-015) SHALL refer to the baseline by id and SHALL NOT copy its geometry. A proposal that holds any snapped position or `ref` SHALL credit "© OpenStreetMap contributors" in its README, and the app SHALL show the same credit with it.
 
 ### SHR-026 Always open the latest version
 Status: Draft · Verification: test
@@ -180,7 +181,7 @@ When a proposal's original (its first entry in `parents`) has commits newer than
 ## Open questions
 
 - Should published proposals be public by default, with private drafts as an option? GitHub-first answers this for now: published repositories are public, drafts stay in the browser.
-- ~~Which sign-in methods: email links, GitHub, Google, OpenStreetMap accounts?~~ GitHub (decision 0033). Guest publishing without GitHub is parked.
+- ~~Which sign-in methods: email links, GitHub, Google, OpenStreetMap accounts?~~ GitHub (decision 0035). Guest publishing without GitHub is parked.
 - ~~References to map data instead of copied coordinates?~~ Copied coordinates, with an optional `ref` as a hint (SHR-025). Constitution principle 8 says OSM-derived data is stored apart from user content, and snapped station positions are small OSM-derived extracts inside proposals (as SHR-001 proposals already are). The constitution needs a clarifying amendment in its own pull request before SHR-025 is accepted.
 - ~~Create repositories from the app, or on github.com?~~ On github.com, prefilled, with access to that one repository (SHR-016, SHR-017).
 - Confirm in the spike that GitHub allows one repository per account in a fork network, and whether a fork can be named differently from its parent.

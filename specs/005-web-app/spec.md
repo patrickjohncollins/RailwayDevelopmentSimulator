@@ -1,6 +1,6 @@
 # 005 Web app, phase 1: Colorado on a real map
 
-Status: Accepted
+Status: Implemented in part (WEB-005, WEB-006, WEB-007 and WEB-012 are built and await their manual checks; WEB-014 is not built yet, task T018)
 Owner: Patrick
 Related: specs 001 to 004, [plan.md](plan.md), [tasks.md](tasks.md)
 
@@ -33,7 +33,7 @@ Status: Implemented · Verification: test
 The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that run from any static host with no server code. The build SHALL be reproducible with `npm ci && npm run build` from a clean checkout plus the data files from WEB-010. The only server code in the deployment SHALL be the data route of WEB-023, which serves the same files, so the app also runs from a static host with the data files copied beside it.
 
 ### WEB-002 Map and basemap
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 The app SHALL show a MapLibre GL map of Colorado (bounding box 109.06°W to 102.04°W, 36.99°N to 41.00°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 6 through 16.
 
@@ -43,7 +43,7 @@ Status: Implemented · Verification: test
 The built app SHALL NOT contain or request tile, API or data URLs on volunteer-run servers: any host under `openrailwaymap.org`, `tile.openstreetmap.org`, `tile.osm.org`, `api.openstreetmap.org` or `overpass-api.de`. Plain links for people to follow, such as the OSM copyright page, are allowed. Fonts, tiles and data SHALL be served from the app's own site. A test SHALL scan the build output for the banned hosts.
 
 ### WEB-004 Attribution
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 The map SHALL always show "© OpenStreetMap contributors" linked to the OSM copyright page, plus the basemap schema's attribution, satisfying MAP-002 and DATA-005.
 
@@ -51,14 +51,16 @@ The map SHALL always show "© OpenStreetMap contributors" linked to the OSM copy
 Status: Accepted · Verification: manual
 
 The map SHALL draw OSM railways (DATA-001) styled by type and status, with a legend:
-- mainline (`railway=rail`, `usage=main`) as a heavy line;
-- branch and industrial (`usage=branch|industrial`) as a lighter line;
+- mainline (kind `main` of DATA-009: `railway=rail|narrow_gauge` with `usage=main`) as a heavy line;
+- every other active heavy railway (kind `branch`: branch, industrial, military or untagged usage) as a lighter line;
 - light rail, tram and subway each in their own colour;
 - disused (`railway=disused`) dashed, abandoned (`railway=abandoned`) as a faint dotted trace, hidden below zoom 9;
 - heritage (`railway=preserved`, or `usage=tourism`) dotted;
-- sidings, yards and spurs (`service=*`) hidden below zoom 12.
+- sidings, yards and spurs (`service=siding|yard|spur|crossover`) hidden below zoom 12;
+- lines under construction and proposed as SVC-014 describes, and railways in tunnels as WEB-020 describes;
+- any other `railway` value (for example `razed` or `platform`) as a thin grey dashed line from zoom 10, with no legend entry.
 
-Clicking a railway SHALL show its name, operator, usage, gauge, electrification and maximum speed where tagged.
+Clicking a railway SHALL show its name, operator, usage (or `service` when it has no usage), `railway` type, gauge, electrification and maximum speed where tagged, as text (SHR-004).
 
 ### WEB-006 Stations and towns
 Status: Accepted · Verification: manual
@@ -73,17 +75,17 @@ Drawing SHALL behave as in MAP-003 to MAP-007, with these differences:
 - a new station at an OSM station SHALL keep that station's OSM id and name.
 
 ### WEB-008 Corridor reuse on real track
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The existing-corridor share of SIM-003 SHALL be measured against OSM railways of the region: active and disused railways count, abandoned railways count at half weight, and heritage lines, sidings and yards do not count. This requires SIM-019.
 
 ### WEB-009 Engine package
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The engine SHALL be a TypeScript package with no runtime dependencies, used by the app and by the tests. Every SIM, SHR-001, SHR-002 and SHR-003 test SHALL run against it. The prototype SHALL keep working, built from the same engine.
 
 ### WEB-010 Data build
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 A documented script SHALL build the region's data from public sources:
 - download the Geofabrik Colorado extract;
@@ -94,7 +96,7 @@ A documented script SHALL build the region's data from public sources:
 Large outputs SHALL NOT be committed to git. They SHALL be published as files on the static host, as release assets, or in the project's object storage (WEB-023), with the OSM data date shown in the app's About panel.
 
 ### WEB-011 Scenarios, scorecard and proposals
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 The app SHALL include the scorecard and busiest trips (MAP-008), the scenarios (MAP-009), local saving and samples (SHR-005), share codes and safe import (SHR-002, SHR-003) and anchored comments (SHR-006). Opening a URL whose fragment is `#p=` followed by a share code SHALL load that proposal, so a proposal can be shared as a link. On the real map, a scenario goal to connect two towns SHALL count as met when one connected part of the network has a station within 3 km of each town.
 
@@ -208,3 +210,4 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: the Cloudflare Pages project is `railsimulator`, served at https://railsimulator.pages.dev (`railsim.pages.dev` belongs to someone else). WEB-023 passed its manual check there: a range request for `data/basemap.pmtiles` returned 206, the region file loaded, a missing file returned 404, and the map rendered with data from R2.
 - 2026-11-28: GitHub Pages is retired (owner's request). On https://railsimulator.pages.dev the map, existing railways and 3D terrain all loaded from R2, so WEB-015 is met. Pull request 32 got a preview at its own address, reported as a check, and that preview served the same data (WEB-024).
 - 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).
+- 2026-11-28: status sweep against the deployed site (part of T020). WEB-002 and WEB-005's map layers were checked when GitHub Pages was retired (WEB-015). On https://railsimulator.pages.dev the attribution reads "© OpenStreetMap contributors" with Protomaps and the terrain credit (WEB-004); the About panel shows the OSM date and the region file is 0.19 MB gzipped (WEB-010); the scorecard, busiest trips, four scenarios, samples, saving, share link and comments are all present (WEB-011). WEB-005's click details, WEB-006's tooltips, WEB-007 and WEB-012's dragging and inserting still need a person to try them on the map.

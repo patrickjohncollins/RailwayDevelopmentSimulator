@@ -17,7 +17,7 @@ import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
 import { blendHeights, flatFootprint, scalePlace, spikeFeatures, spikeHeights, SPIKE_CHANGE_MS, SPIKE_PITCH, type InView } from './lib/spikes.ts';
-import { STATUS_LABEL, type Project, type ServiceFeed, type ServiceLine } from './lib/services.ts';
+import { STATUS_LABEL, servicesAttribution, type Project, type ServiceFeed, type ServiceLine } from './lib/services.ts';
 
 let protocolAdded = false;
 maplibregl.setWorkerUrl(workerUrl);
@@ -74,6 +74,7 @@ const EDIT_LAYERS = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'p
 export function MapView(props: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const attrRef = useRef<maplibregl.AttributionControl | null>(null); // SVC-007
   const live = useRef(props);
   live.current = props;
   const ready = useRef(false);
@@ -89,13 +90,15 @@ export function MapView(props: Props) {
     const map = new maplibregl.Map({
       container: el.current!, style: buildStyle(), bounds: region.bbox as [number, number, number, number],
       minZoom: 6, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018: right-drag tilts once 3D enables it
-      attributionControl: { compact: false },
+      attributionControl: false, // SVC-007: added below, and replaced when today's services change
     });
     map.touchZoomRotate.disableRotation();
     map.touchPitch.disable();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     mapRef.current = map;
+    attrRef.current = new maplibregl.AttributionControl({ compact: false });
+    map.addControl(attrRef.current);
 
     map.on('load', () => {
       ready.current = true;
@@ -406,6 +409,16 @@ export function MapView(props: Props) {
     for (const id of ['rail-construction', 'rail-proposed']) map.setLayoutProperty(id, 'visibility', planned ? 'visible' : 'none');
   }
   useEffect(drawServices, [props.existing, props.projects, props.planned]);
+
+  // SVC-007: while today's services are drawn, the map's attribution names each agency's terms.
+  const servicesCredit = props.existing.length ? servicesAttribution(props.feeds.filter((f) => props.existing.some((l) => l.feed === f.id))) : '';
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !attrRef.current) return;
+    map.removeControl(attrRef.current);
+    attrRef.current = new maplibregl.AttributionControl({ compact: false, ...(servicesCredit ? { customAttribution: servicesCredit } : {}) });
+    map.addControl(attrRef.current);
+  }, [servicesCredit]);
 
   // WEB-017: columns scale to the places in view, and change smoothly from the heights on screen.
   const shown = useRef(new Map<string, number>());

@@ -1,8 +1,8 @@
 # 001 Simulation engine
 
-Status: Implemented (prototype)
+Status: Implemented in part (SIM-017, SIM-018 and SIM-023 to SIM-032 are Draft). The engine is the TypeScript package used by the web app, the tests and the prototype (WEB-009).
 Code: [`packages/engine/src/index.ts`](../../packages/engine/src/index.ts), Colorado data in [`regions/colorado.ts`](../../packages/engine/src/regions/colorado.ts)
-Tests: [`tests/engine.test.mjs`](../../tests/engine.test.mjs), [`tests/region.test.mjs`](../../tests/region.test.mjs)
+Tests: [`tests/engine.test.mjs`](../../tests/engine.test.mjs), [`tests/region.test.mjs`](../../tests/region.test.mjs), [`tests/terrain.test.mjs`](../../tests/terrain.test.mjs), [`tests/bend.test.mjs`](../../tests/bend.test.mjs)
 
 ## Purpose
 
@@ -12,7 +12,7 @@ The engine turns a proposal (lines, stations, frequencies) into construction cos
 
 In scope: geometry, segment costing, run times, fleet, operating cost, network routing, ridership, revenue, scorecard.
 
-Out of scope for now: phased construction over years, timetable conflicts and track capacity, freight, real terrain and population rasters (see spec 004).
+Out of scope for now: phased construction over years, timetable conflicts and track capacity, freight, and population rasters (DATA-007). Real terrain is in scope where a region has an elevation grid (SIM-022, DATA-006).
 
 ## Parameter status
 
@@ -53,7 +53,7 @@ Status: Implemented · Verification: test
 
 For each segment between consecutive stations the engine SHALL sample 15 evenly spaced points, including both ends, and derive:
 - terrain index `m`: the mean terrain value (0 to 1) of the samples, and `mmax`, the maximum;
-- existing-corridor share: the fraction of samples within 3 km of an existing non-heritage railway. Tram segments SHALL always have a share of 0;
+- existing-corridor share: the mean over the samples of the reuse weight (WEB-008) of the best-weighted existing railway within 3 km of the sample, or 0 if there is none. Active and disused railways weigh 1, abandoned 0.5, and heritage lines and sidings 0, so with only active railways this is the fraction of samples within 3 km of one. Tram segments SHALL always have a share of 0;
 - urban share: the fraction of samples where the urban population kernel (SIM-012) exceeds 150,000.
 
 ### SIM-004 Climb and grade
@@ -96,10 +96,12 @@ For a line with headway `h` minutes and `H` service hours per day:
 - annual operating cost SHALL be train-km × the mode's cost per train-km;
 - capital cost SHALL be the sum of segment costs + stations × station cost + fleet × train cost.
 
+Stations that trains pass carry no station cost (SIM-033), and an existing-service line pays for no track or stations and only for trains beyond its current timetable's (SVC-008).
+
 ### SIM-009 Network routing
 Status: Implemented · Verification: test
 
-Stations SHALL be shared between lines when they are the same town (same `id`) or, for free stops, have the same coordinates rounded to 0.001°. The engine SHALL find the fastest path between every pair of stations, where boarding a line costs half its headway, riding costs the segment times, and changing lines costs an extra 5 minutes.
+Stations SHALL be shared between lines when they have the same `id` (a town, or an OSM station on the real map) or, for stations without an `id`, the same coordinates rounded to 0.001°. The engine SHALL find the fastest path between every pair of stations, where boarding a line costs half its headway, riding costs the segment times, and changing lines costs an extra 5 minutes.
 
 Acceptance:
 - Two lines that share a station let riders travel between them, and riders on both lines count that trip.
@@ -119,23 +121,25 @@ Status: Implemented · Verification: test
 For each station pair at least 6 km apart that the network connects:
 - rail time SHALL be the routed time (SIM-009) + 8 minutes of access;
 - rail share SHALL be 0.5 / (1 + e^((rail time − car time) / 25));
-- one-way daily trips SHALL be 0.012 × P_a^0.75 × P_b^0.75 / max(d, 5)^1.4 × share, where P is station population (SIM-012);
+- one-way daily trips SHALL be 0.012 × M_a × M_b / max(d, 5)^1.4 × share, where M is the station's demand mass from its shared catchment (SIM-034). With catchments set to `each`, M SHALL be P^0.75, where P is station population (SIM-012);
 - pairs with fewer than 1 one-way trip SHALL be dropped, and pairs under 15 km served only by trams SHALL be skipped (SIM-013 covers them);
 - daily riders for the pair SHALL be twice the one-way trips, and SHALL be added to every line on the path.
 
 Acceptance:
 - Faster rail service never lowers ridership for a pair.
-- A Denver to Boulder regional line every 30 minutes carries between 3,000 and 15,000 riders a day.
+- A Denver to Boulder regional line every 30 minutes carries between 3,000 and 15,000 riders a day, whether its stations carry the towns' ids or OSM station ids at the same points.
 
 ### SIM-012 Station population
 Status: Implemented · Verification: test
 
 A station at a town SHALL have population = town population × (1 + the town's visitor multiplier). A free stop SHALL have population = min(urban kernel, 60,000), where the urban kernel at a point is the sum over towns of population × (1 + visitor multiplier) × e^(−distance / r), with r = 1.5 + √population / 160 km.
 
+Since SIM-034, the ridership model uses this per-station population only with catchments set to `each`, which reproduces the original prototype (SIM-019). By default SIM-034 shares the kernel between stations instead.
+
 ### SIM-013 Tram local ridership
 Status: Implemented · Verification: test
 
-Each tram line SHALL add local riders of 900 × min(4, urban kernel / 100,000)^0.7 per station, multiplied by √(10 / headway) and by min(1, service hours / 18).
+Each tram line SHALL add local riders of 900 × min(4, U / 100,000)^0.7 per station, multiplied by √(10 / headway) and by min(1, service hours / 18). U SHALL be the people the stop draws from a catchment shared with every other tram stop in the network (SIM-034), or, with catchments set to `each`, the urban kernel at the stop (SIM-012).
 
 ### SIM-014 Fares and revenue
 Status: Implemented · Verification: test
@@ -170,7 +174,7 @@ The engine SHOULD accept a regional parameter set (cost index, fares, car speeds
 ### SIM-019 Region data as input
 Status: Implemented · Verification: test
 
-The engine SHALL take region data as an input instead of built-in constants: places (name, position, population, elevation, visitor multiplier), existing railways (geometry, type, status) and a terrain function. Corridor reuse (SIM-003) SHALL weight railways by status as WEB-008 specifies. Passing the prototype's Colorado data SHALL reproduce the original prototype's results, exactly except for the town search cutoffs of SIM-020, which SHALL change no value by more than 0.01%. Until real elevation data exists (DATA-006), the engine SHALL provide `rangesTerrain(ranges)`, which builds the terrain function from a list of mountain ranges, each a Gaussian bump (centre, spread, height), so region files can carry terrain as data.
+The engine SHALL take region data as an input instead of built-in constants: places (name, position, population, elevation, visitor multiplier), existing railways (geometry, type, status) and a terrain function. Corridor reuse (SIM-003) SHALL weight railways by status as WEB-008 specifies. Passing the prototype's Colorado data with catchments set to `each` (SIM-034) SHALL reproduce the original prototype's results, exactly except for the town search cutoffs of SIM-020, which SHALL change no value by more than 0.01%. The engine SHALL provide `rangesTerrain(ranges)`, which builds the terrain function from a list of mountain ranges, each a Gaussian bump (centre, spread, height), so region files can carry terrain as data. The terrain function is still required where a region has an elevation grid, because it sets the mountain share `m` of SIM-006 and SIM-007 (SIM-022). Region data MAY also carry seasonal profiles (CAL-003) and an elevation grid (DATA-006).
 
 ### SIM-020 Fast town search
 Status: Implemented · Verification: test
@@ -195,7 +199,7 @@ Status: Implemented · Verification: test
 A station MAY carry `via`, a list of up to 20 bend points `[lon, lat]` that the track passes through on its way to the next station. Trains do not stop at bend points. For a segment with bend points:
 - the path SHALL be the station, its bend points in order, then the next station, and the straight distance of SIM-004 SHALL be replaced by the length of that path;
 - the 15 samples of SIM-003 SHALL be taken on each piece of the path, and each piece's samples SHALL count in proportion to the piece's share of the path length. `mmax` SHALL be the maximum over every sample;
-- climb, tunnels, cost and run time SHALL then follow SIM-004 to SIM-007 unchanged, with elevations taken at the two stations only;
+- climb, tunnels, cost and run time SHALL then follow SIM-004 to SIM-007 unchanged, with elevations taken at the two stations only, or SIM-022 along the whole path when the region has an elevation grid;
 - bend points SHALL add no station cost, stop penalty or dwell.
 
 A segment without bend points SHALL give exactly the results of SIM-003 to SIM-007. Bend points on a line's last station are ignored.
@@ -306,9 +310,33 @@ A station other than a line's first or last MAY be marked as passed (`pass: true
 - a tram line's local riders (SIM-013) SHALL leave it out.
 The flag on a first or last station SHALL be ignored. Every train on the line follows the same pattern; mixed local and express patterns are an open question.
 
+### SIM-034 Shared catchments
+Status: Implemented · Verification: test
+
+Decision: [docs/decisions/0024-ridership-that-cant-be-gamed.md](../../docs/decisions/0024-ridership-that-cant-be-gamed.md). Every number below is a placeholder (SIM-017).
+
+The engine SHALL share each place's people between the stations near it, so that no person counts at two stations and where a station is clicked matters only through where it is:
+- the stations taking part SHALL be every station a rider can board (SIM-009, SIM-033) on the lines being scored, including existing services (SVC-008), keyed as SIM-009 keys them. A station's place id SHALL play no part; its position alone counts;
+- for place t and station s at straight distance d, the kernel weight SHALL be w = e^(−d / r) with SIM-012's r, and stations beyond SIM-020's kernel reach SHALL take no share of t;
+- the access time SHALL be d × 1.3 / 30 km/h, in minutes, and the station's pull a = e^(−access time / 5 min);
+- the place's coverage SHALL be the largest w over its stations, and station s SHALL take share = coverage × a_s / Σ a over the place's stations, so the shares of one place add up to its coverage and never more than 1;
+- a station's people SHALL be Σ share × P and its demand mass M = Σ share × P^0.75, over places, where P = population × (1 + visitor multiplier);
+- a station's CAL-003 factor for each day type SHALL be the mass-weighted average of its places' factors, so OSM stations and free stops take the profiles of the towns they serve;
+- tram local riders (SIM-013) SHALL share in the same way among tram stops only;
+- the `catchments` option SHALL default to `shared`. Set to `each`, every station SHALL keep its own SIM-012 population, as in the original prototype.
+
+With one station near a place, the share equals the urban kernel weight of SIM-012, without the 60,000 cap. The split is by access time so it can later take real walking, cycling and driving times; the straight-line time with one speed for every mode is a simplification.
+
+Acceptance:
+- Two stations at the same point split their places evenly, and their combined mass equals one station's.
+- A station with a town's id and an OSM station at the same point give identical results, including seasonal factors.
+- On a fixed Denver to Boulder track, 12 evenly spaced stations carry less than twice the riders of 2 stations, and a 19 km Denver tram with 40 stops carries less than 1.5 times the riders of one with 20 stops.
+
 ## Known limitations
 
 - The ridge term in SIM-004 is crude. It overstates climbs on short valley segments inside the mountains (Silverthorne to Frisco shows about 9%) and understates real passes between two high towns (Georgetown to Silverthorne shows under 2%, so no tunnel under the Continental Divide). SIM-022 replaces it with elevation sampled along the path wherever a region has an elevation grid (DATA-006).
+- SIM-034 splits a place as one point. A large city such as Denver is one place, so stations inside it share it by distance from its centre rather than by where its people live. A population grid (DATA-007) would fix this.
+- Under SIM-034, splitting a place between stations still adds some demand: new pairs between them count when they are at least 6 km apart, and SIM-013's concave formula gives up to 2^0.3 (about 23%) more tram riders each time a tram's stops are doubled. The access time is the same for every mode, and the 8-minute access of SIM-011 does not yet use it.
 - SIM-022's track model follows the ground within the grade limit but never moves sideways, so a straight segment across a ridge gets a long tunnel even where a real line would follow a valley. Bend points (SIM-021) let a user route along valleys instead.
 
 ## Open questions

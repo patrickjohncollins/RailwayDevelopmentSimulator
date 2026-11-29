@@ -9,7 +9,7 @@ specs: 003, 005
 prs: 
 ---
 
-# 0033 GitHub-first proposal sharing
+# 0035 GitHub-first proposal sharing
 
 ## Question
 
@@ -22,7 +22,7 @@ Where do published proposals live, and how do people star them, remix them and m
 - **Chosen:** Proposals can change existing services, not only add new lines
 - **Chosen:** Publish on GitHub's own create-from-template page, prefilled, then grant the app access to that one repository
 - **Chosen:** Always open the latest commit from the proposal's repository; warn when the open copy is out of date
-- **Chosen:** Store copied coordinates in proposals, with an optional map reference as a hint
+- **Chosen:** Store copied coordinates in proposals
 - **Rejected:** Let the app create and fork repositories itself with the Administration permission
 - **Rejected:** Store only references to the map data instead of coordinates
 - **Rejected:** Supabase for proposals and accounts
@@ -41,7 +41,7 @@ The one-shared-repository option is the simplest to run and moderate, but it giv
 
 Reloading: Patrick asked that a proposal reload from its repository each time it opens. The app reads the latest commit, skipping GitHub's raw file cache for the author's own repositories, checks for newer commits while open, and refuses a save that would overwrite a newer one. A remix stays linked to its original and can take in its later changes. Gallery figures stay hourly.
 
-Coordinates: Patrick preferred copied coordinates. References alone would make proposals break when OpenStreetMap changes, stop them working offline or outside our regions, and tie every proposal to one data release. Copied coordinates are self-contained and stable in diffs. Their cost is that snapped positions are small extracts of ODbL data inside CC BY-SA files. The OSMF Substantial guideline treats fewer than 100 features, or a non-systematic selection on the person's own criteria, as insubstantial, and its Geocoding guideline treats individual positions the same way unless they are aggregated systematically. So the app copies positions one pick at a time, never a whole line or area, and simplifies traced track. An optional `ref` keeps the benefit of references (combining the same station when merging, offering to re-snap) without depending on it. Constitution principle 8 needs a clarifying amendment for this, in its own pull request.
+Coordinates: Patrick preferred copied coordinates. References alone would make proposals break when OpenStreetMap changes, stop them working offline or outside our regions, and tie every proposal to one data release. Copied coordinates are self-contained and stable in diffs. Their cost is that snapped positions are small extracts of ODbL data inside CC BY-SA files. The OSMF Substantial guideline treats fewer than 100 features, or a non-systematic selection on the person's own criteria, as insubstantial, and its Geocoding guideline treats individual positions the same way unless they are aggregated systematically. So the app copies positions one pick at a time, never a whole line or area, and simplifies traced track. The analysis also recommends an optional `ref` beside the coordinates, which Patrick has yet to confirm (SHR-025 is Draft). It keeps the benefit of references (combining the same station when merging, offering to re-snap) without depending on it. Constitution principle 8 needs a clarifying amendment for this, in its own pull request.
 
 ## Sources
 

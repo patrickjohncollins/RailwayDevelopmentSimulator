@@ -2,7 +2,7 @@
 title: What brings riders
 summary: How waiting, frequency, fares and travel time against the car and the plane shape how many people ride.
 modes: hsr, reg, tram
-requirements: SIM-009, SIM-011, SIM-013, SIM-027, SIM-028, SIM-029
+requirements: SIM-009, SIM-011, SIM-013, SIM-034, SIM-027, SIM-028, SIM-029
 updated: 2026-11-28
 ---
 
@@ -36,6 +36,7 @@ For trips between cities, the train competes with the car on short distances and
 
 - Boarding a line costs half its headway and changing lines costs 5 minutes (SIM-009). SIM-027 proposes weighting waits as riders feel them.
 - Station-pair riders follow a gravity model, with rail's share against the car set by the difference in travel time (SIM-011). SIM-028 proposes adding the plane for long trips, and SIM-029 a response to fares.
+- Stations near one another share the people around them, split by how long it takes to reach each one (SIM-034), so adding stops only adds the people they newly serve.
 - Tram local riders grow with the square root of frequency (SIM-013), an elasticity of 0.5.
 
 ## Sources

@@ -34,11 +34,11 @@ const blank = (scen = 'sandbox'): Proposal => ({ name: 'My proposal', author: ''
 
 export function App() {
   const [region, setRegion] = useState<LoadedRegion | null>(null);
-  const [services, setServices] = useState<ServicesFile>(EMPTY_SERVICES);
+  const [rawServices, setRawServices] = useState<unknown>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     // SVC-006: optional; without it the app runs with no existing services or projects.
-    fetch(asset('data/services-colorado.json')).then((r) => (r.ok ? r.json() : null)).then((f) => setServices(readServices(f))).catch(() => {});
+    fetch(asset('data/services-colorado.json')).then((r) => (r.ok ? r.json() : null)).then(setRawServices).catch(() => {});
     fetch(asset('data/region-colorado.json'))
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<RegionFile>; })
       .then((f) => setRegion(toRegion(f)))
@@ -59,6 +59,8 @@ export function App() {
       .catch(() => setHasTerrain(false));
   }, []);
   const full = useMemo(() => (region && elevation ? { ...region, elevation } : region), [region, elevation]);
+  // SVC-017: stations come by id and take their names and positions from the region file.
+  const services = useMemo<ServicesFile>(() => (region ? readServices(rawServices, region) : EMPTY_SERVICES), [rawServices, region]);
   if (error) return <div className="loading" role="alert">{error}</div>;
   if (!full) return <div className="loading">Loading Colorado…</div>;
   return <Simulator region={full} hasTerrain={hasTerrain} services={services} />;
@@ -305,9 +307,10 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
             ? 'Grades, tunnels and viaducts come from real elevation sampled every 100 m along each line, with a simple track model that cannot move sideways: use bend points to follow valleys.'
             : 'Terrain is approximated from mountain ranges because the elevation data is not loaded.'}</p>
           <h2>About the data</h2>
-          <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}, public domain, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. <a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
+          <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}, public domain, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. {(hasTerrain || region.elevation) && <>Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey. </>}{region.profileSource && <>Seasonal profiles: FHWA traffic counts, a US government work. </>}<a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
           {/* SVC-007, SVC-010: each agency's data under its own terms, never the project's licences */}
           {services.feeds.map((f) => <p className="small" key={f.id}>{f.name} services: {f.label} (<a href={f.terms} target="_blank" rel="noopener">terms</a>), timetable for {f.day ? `${f.day.slice(0, 4)}-${f.day.slice(4, 6)}-${f.day.slice(6)}` : 'an unknown day'}.</p>)}
+          {services.feeds.length > 0 && <p className="small">These timetables are unofficial: they are not provided or endorsed by {services.feeds.map((f) => f.name).join(' or ')}, and are not under this project's licences. Check each agency's own timetable before you travel.</p>}
         </section>
       </aside>
     </div>
@@ -403,7 +406,7 @@ function StationCardView({ k, proposal, R, region, onClose, onLine }: { k: strin
       <div>Within {c.catchment.radius} km<b>{fmt(c.catchment.covered)} people</b></div>
       <div>Population the model uses<b>{fmt(c.catchment.model)}</b></div>
     </div>
-    <p className="small">Trips count journeys between this station and others on your lines, both ways (SIM-011). The model population is SIM-012; the circle count adds up towns whose centre is inside the radius.</p>
+    <p className="small">Trips count journeys between this station and others on your lines, both ways (SIM-011). The model population is this station's share of the towns around it, split with nearby stations by access time (SIM-034); the circle count adds up towns whose centre is inside the radius.</p>
     {c.comments.length > 0 && <><div className="small">Comments</div>{c.comments.map((m, i) => <div className="cm" key={i}><b>{m.who}</b><div>{m.text}</div></div>)}</>}
   </div>;
 }

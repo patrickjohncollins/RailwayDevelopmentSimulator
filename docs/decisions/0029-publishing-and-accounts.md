@@ -25,7 +25,7 @@ Published proposals with server re-scoring, after moderation, reporting, rate li
 
 ## Consequences
 
-Principle 6 needs the server to re-run the engine. The review recommended the Worker option; D22 only planned Supabase. Decision 0033 moves accounts and storage to GitHub, so Supabase and a server of our own fall away. The analysis recommends the GitHub Actions indexer, because a free Worker's 10 ms CPU limit is too small to run the engine.
+Principle 6 needs the server to re-run the engine. The review recommended the Worker option; D22 only planned Supabase. Decision 0035 moves accounts and storage to GitHub, so Supabase and a server of our own fall away. The analysis recommends the GitHub Actions indexer, because a free Worker's 10 ms CPU limit is too small to run the engine.
 
 ## Sources
 

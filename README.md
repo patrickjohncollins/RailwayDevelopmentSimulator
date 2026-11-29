@@ -26,11 +26,15 @@ Behavior is defined in [`specs/`](specs/) as numbered, testable requirements, gu
 
 | Spec | Area | Status |
 | --- | --- | --- |
-| [001](specs/001-simulation-engine/spec.md) | Simulation engine: cost, operations, ridership, scoring | Implemented (prototype) |
-| [002](specs/002-map-and-drawing/spec.md) | Map and drawing | Implemented (prototype) |
-| [003](specs/003-proposals-and-discussion/spec.md) | Proposals, sharing and discussion | Partly implemented |
-| [004](specs/004-osm-data-pipeline/spec.md) | OpenStreetMap data pipeline | Draft |
-| [005](specs/005-web-app/spec.md) | Web app, phase 1: Colorado on a real map | Accepted |
+| [001](specs/001-simulation-engine/spec.md) | Simulation engine: cost, operations, ridership, scoring | Implemented in part |
+| [002](specs/002-map-and-drawing/spec.md) | Map and drawing (prototype) | Implemented in the prototype |
+| [003](specs/003-proposals-and-discussion/spec.md) | Proposals, sharing and discussion | Implemented in part: no server yet |
+| [004](specs/004-osm-data-pipeline/spec.md) | OpenStreetMap data pipeline | Implemented in part |
+| [005](specs/005-web-app/spec.md) | Web app, phase 1: Colorado on a real map | Implemented in part: some manual checks open |
+| [006](specs/006-gtfs-services/spec.md) | Existing services from GTFS | Implemented in part |
+| [007](specs/007-ridership-calibration/spec.md) | Ridership calibration with observed travel data | Draft; seasonal day types implemented |
+| [008](specs/008-construction-and-operations-ui/spec.md) | Construction and operations interface | Implemented in part |
+| [009](specs/009-knowledge-base/spec.md) | Knowledge base | Implemented |
 
 Background: [docs/design.md](docs/design.md).
 
@@ -39,6 +43,22 @@ Background: [docs/design.md](docs/design.md).
 Every decision so far, and the proposed next steps, are logged in [docs/decisions/](docs/decisions/) and drawn as a railway: the solid line is what was chosen, buffer stops are options turned down, dashed spurs were parked, and the branches after "today" are proposals still to decide.
 
 [![Decision map of the Railway Development Simulator](docs/decisions/map.svg)](docs/decisions/)
+
+## How this project is developed
+
+[Patrick](https://github.com/patrickjohncollins) directs the project: he sets its goals and makes every decision. Most of the specs, code, data tooling and research are written by AI agents (Claude, through Claude Code), several working at once in separate threads, each on one task and each opening its own pull request. The work follows these rules:
+
+- **Specs come first.** A change in behavior starts as a numbered requirement in [`specs/`](specs/). Tests name the requirement IDs they verify, and CI checks that every implemented requirement has a test. [AGENTS.md](AGENTS.md) holds the rules every agent follows.
+- **Every choice is recorded.** A pull request that chooses between options adds a record to [docs/decisions/](docs/decisions/), including the options turned down or parked, and CI checks that the decision map above is regenerated from those records.
+- **Pull requests open ready for review.** Pull requests that change only specs or documentation merge themselves once CI passes; Patrick reviews and merges code changes ([decisions 0012](docs/decisions/0012-how-pull-requests-merge.md) and [0034](docs/decisions/0034-docs-pull-requests-merge-themselves.md)).
+- **Every pull request gets a preview.** Cloudflare Pages builds each pull request at its own address, so changes can be tried before they merge.
+- **Data is built in GitHub Actions.** Region data is built from OpenStreetMap and other open sources by a workflow, published as a release and copied to Cloudflare R2, rather than built on anyone's machine.
+
+AI-written work can be wrong. Numbers not yet calibrated against a cited source are labelled as placeholders, and corrections are welcome.
+
+### Contributing
+
+Anyone can take part: open an issue to question a requirement or a number, comment on a pull request, propose a feature as a draft spec, or build an accepted requirement. You may use AI tools too; the same rules apply. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Develop
 

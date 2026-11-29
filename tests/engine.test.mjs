@@ -113,6 +113,49 @@ test('SIM-011 ridership: Denver to Boulder in range, and faster service never lo
   assert.equal(E.network([{ name: 'short', mode: 'reg', hw: 30, hours: 18, st: near }]).pairs.length, 0, 'pairs under 6 km are not counted');
 });
 
+// SIM-034 helpers: an OSM-style station at a town's point, and n stations evenly spaced from a to b.
+const O = (id) => ({ ...T(id), id: 'osm:' + id });
+const along = (a, b, n) => Array.from({ length: n }, (_, i) => ({ name: 's' + i, lon: a.lon + ((b.lon - a.lon) * i) / (n - 1), lat: a.lat + ((b.lat - a.lat) * i) / (n - 1) }));
+const riders = (mode, st, hw, opt) => E.network([{ name: 'L', mode, hw, hours: 18, st }], opt).total;
+
+test('SIM-011 SIM-034 Denver to Boulder is in range with OSM station ids too', () => {
+  const r = riders('reg', [O('den'), O('bou')], 30);
+  assert.ok(r >= 3000 && r <= 15000, `got ${r}`);
+});
+
+test('SIM-034 two stations at one point split their places evenly and add up to one station', () => {
+  const at = (k, s) => new Map(s.map((x, i) => [k + i, x]));
+  const one = engine.catchments(at('a', [T('den')]), R).get('a0');
+  const two = engine.catchments(at('b', [T('den'), { ...T('den'), id: undefined }]), R);
+  close(two.get('b0').mass, one.mass / 2, 1e-9 * one.mass);
+  close(two.get('b1').mass, one.mass / 2, 1e-9 * one.mass);
+  close(two.get('b0').pop + two.get('b1').pop, one.pop, 1e-9 * one.pop);
+  close(one.pop, engine.urbanPop(T('den'), R), 1e-9 * one.pop, 'a lone station draws the SIM-012 kernel, uncapped');
+});
+
+test('SIM-034 CAL-004 a town id and an OSM station at the same point give identical results', () => {
+  for (const opt of [{}, { seasons: true }]) {
+    const ids = ['den', 'gol', 'ids', 'sil', 'fri', 'bre'];
+    const a = E.network([{ name: 'L', mode: 'reg', hw: 60, hours: 18, st: ids.map(T) }], opt);
+    const b = E.network([{ name: 'L', mode: 'reg', hw: 60, hours: 18, st: ids.map(O) }], opt);
+    assert.equal(b.total, a.total);
+    assert.deepEqual(b.days.map((d) => d.riders), a.days.map((d) => d.riders));
+  }
+  const f = E.network([{ name: 'L', mode: 'reg', hw: 60, hours: 18, st: ['den', 'bre'].map(O) }], { seasons: true }).catch.get('osm:bre').f;
+  assert.ok(f[0] > 1.5 * f[4], 'an OSM station at Breckenridge takes the resort profile');
+});
+
+test('SIM-034 more stops on the same track do not multiply riders', () => {
+  const den = T('den'), bou = T('bou');
+  const two = riders('reg', [den, bou], 30), twelve = riders('reg', [den, ...along(den, bou, 12).slice(1, -1), bou], 30);
+  assert.ok(twelve < 2 * two, `${twelve} with 12 stations vs ${two} with 2`);
+  const a = { lon: den.lon - 0.11, lat: den.lat }, b = { lon: den.lon + 0.11, lat: den.lat };
+  const t20 = riders('tram', along(a, b, 20), 10), t40 = riders('tram', along(a, b, 40), 10);
+  assert.ok(t40 < 1.5 * t20, `${t40} with 40 tram stops vs ${t20} with 20`);
+  const each = riders('reg', [den, ...along(den, bou, 12).slice(1, -1), bou], 30, { catchments: 'each' });
+  assert.ok(each > 5 * two, 'the original rule is still available and still multiplies');
+});
+
 test('SIM-012 station population includes visitors; free stops are capped at 60,000', () => {
   assert.equal(E.stationPop(T('bre')), TOWN.bre.pop * (1 + TOWN.bre.vis));
   assert.equal(E.stationPop({ name: 'stop', lon: TOWN.den.lon + 0.01, lat: TOWN.den.lat }), 60000);

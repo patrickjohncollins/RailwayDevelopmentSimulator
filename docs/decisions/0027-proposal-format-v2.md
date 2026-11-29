@@ -26,7 +26,7 @@ The step most likely to be regretted if skipped: forks and compare depend on dif
 
 ## Notes
 
-On 28 November 2026 Patrick confirmed proposals can change existing services (0033). GitHub-first sharing makes v2 a merge-friendly folder: one file per line and per change, stable ids, one station per text line (SHR-013 to SHR-015).
+On 28 November 2026 Patrick confirmed proposals can change existing services (0035). GitHub-first sharing makes v2 a merge-friendly folder: one file per line and per change, stable ids, one station per text line (SHR-013 to SHR-015).
 
 ## Sources
 
