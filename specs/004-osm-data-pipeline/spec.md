@@ -1,7 +1,7 @@
 # 004 OpenStreetMap data pipeline
 
-Status: Implemented in part (DATA-003, DATA-005, DATA-007 and DATA-017 to DATA-019 are Draft)
-Code: [`data/scripts/`](../../data/scripts/), run by [`.github/workflows/data-colorado.yml`](../../.github/workflows/data-colorado.yml)
+Status: Implemented in part (DATA-003, DATA-005 and DATA-007 are Draft; DATA-018 waits for its first multi-state build)
+Code: [`data/scripts/`](../../data/scripts/), run by [`.github/workflows/data-region.yml`](../../.github/workflows/data-region.yml) for the region manifests in [`data/regions/`](../../data/regions/)
 Related: constitution principles 1, 3 and 7
 
 ## Purpose
@@ -119,16 +119,16 @@ Status: Implemented · Verification: review
 The data build SHALL list the elevation sources and their required credits in `SOURCES.md`, and the map SHALL show a terrain credit beside the OpenStreetMap credit whenever terrain is drawn. For AWS Terrain Tiles in the United States the credit is "3DEP data courtesy of the U.S. Geological Survey"; the full list is the Joerd attribution document (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 ### DATA-017 Region manifest
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-Each region SHALL be described by one manifest, `data/regions/<region>.json`, holding its `id`, display `name`, and a list of `states` (or other areas), each with its Geofabrik extract URL and, in the US, its Census redistricting folder and prefix (DATA-013) and its FHWA state code and FIPS code (CAL-009). The region's outline SHALL be the union of its areas' boundaries, and its bounding box SHALL be derived from that outline. The data workflow SHALL read the manifest instead of hard-coded settings, and the web app SHALL take the region's id, name and file names from it, so no file outside the manifest and `data/curated/<region>.json` names a place (constitution principle 1). Decision 0053.
+Each region SHALL be described by one manifest, `data/regions/<region>.json`, holding its `id`, display `name`, and a list of `states` (or other areas), each with its Geofabrik extract URL and, in the US, its Census redistricting folder and prefix (DATA-013) and its FHWA state code and FIPS code (CAL-009). The region's outline SHALL be the union of its areas' boundaries, and its bounding box SHALL be derived from that outline. The data workflow SHALL read the manifest instead of hard-coded settings and SHALL refuse a manifest with a malformed id, URL or code before downloading anything. The web app SHALL take the served region's id from `apps/web/data-release.json`, which SHALL name a manifest, derive its data file names from that id, and take the region's name from the region file, so no data file name in the app's code names a place (constitution principle 1). Decision 0053.
 
 ### DATA-018 Multi-state build
-Status: Draft · Verification: manual
+Status: Accepted · Verification: manual
 
-When a region has more than one area, the data build SHALL download each area's extract and merge them with `osmium merge` before filtering (DATA-001), read every area's Census places (DATA-013), and cut the basemap (DATA-004) and the railway tiles to the region's outline rather than its bounding box, so neighbouring states outside the region are left out. Decision 0053.
+When a region has more than one area, the data build SHALL download each area's extract and merge them with `osmium merge` before filtering (DATA-001), read every area's Census places (DATA-013), and cut the basemap (DATA-004) to the region's outline rather than its bounding box, so neighbouring states outside the region are left out. Railways and stations need no cut, since each Geofabrik extract already ends at its area's outline; terrain is still built for the bounding box (DATA-015). The OSM date SHALL be read from the first extract, since a merged file does not keep it. Verified by the first data build of a region with two or more areas. Decision 0053.
 
 ### DATA-019 Size guards
-Status: Draft · Verification: manual
+Status: Implemented · Verification: test
 
-For a region over 500,000 km² the basemap's highest zoom SHALL default to 14 (a placeholder chosen so the combined Colorado region fits the limits below; decision 0053). The data build SHALL fail, before publishing, if any single file is over 1.9 GB (GitHub's limit per release file is 2 GiB), and SHALL warn if a release is over 4 GB in total, so two releases plus the live one fit in R2's 10 GB free tier (WEB-027).
+For a region over 500,000 km² the basemap's highest zoom SHALL default to 14 (a placeholder chosen so the combined Colorado region fits the limits below; decision 0053). The region's area SHALL be measured from its outline (DATA-017), and a `basemap_maxzoom` input to the workflow SHALL override the default. The data build SHALL fail, before publishing, if any single file is over 1.9 GB (GitHub's limit per release file is 2 GiB), and SHALL warn if a release is over 4 GB in total, so two releases plus the live one fit in R2's 10 GB free tier (WEB-027).

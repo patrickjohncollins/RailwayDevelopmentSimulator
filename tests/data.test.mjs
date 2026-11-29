@@ -107,7 +107,7 @@ test('DATA-001 every railway way goes to the tiles with its tags; the region fil
   assert.equal(railTiles[1].properties.kind, 'razed');
   assert.equal(railTiles[2].properties.kind, 'siding');
   assert.deepEqual(region.railways.map((r) => r.k), ['main']);
-  const workflow = readFileSync(join(root, '.github/workflows/data-colorado.yml'), 'utf8');
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
   assert.match(workflow, /osmium tags-filter[^\n]*\n\s*w\/railway /);
   assert.match(workflow, /osmium export [^\n]*-f geojsonseq -a type,id/);
 });
