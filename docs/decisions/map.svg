@@ -200,8 +200,8 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <text class="n" x="1930" y="174" text-anchor="middle">46</text></g>
 <g><title>0047 Open on a blank proposal</title><circle cx="1980" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
 <text class="n" x="1980" y="174" text-anchor="middle">47</text></g>
-<g><title>0049 Rotate the 3D map</title><circle cx="2030" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
-<text class="n" x="2030" y="174" text-anchor="middle">49</text></g>
+<g><title>0050 Rotate the 3D map</title><circle cx="2030" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="2030" y="174" text-anchor="middle">50</text></g>
 <line x1="2070" y1="124" x2="2070" y2="176" stroke="var(--ink)" stroke-width="2"/>
 <text class="n" x="2070" y="118" text-anchor="middle">today</text>
 <path d="M2070 150 C 2150 150, 2160 32, 2240 32" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
