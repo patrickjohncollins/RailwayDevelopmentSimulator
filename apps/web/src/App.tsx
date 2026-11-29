@@ -94,7 +94,6 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [ski, setSki] = useState(true);
   const [seasons, setSeasons] = useState(true); // WEB-022
   const [spikes, setSpikes] = useState(false);
-  const [spikeTop, setSpikeTop] = useState<{ n: string; pop: number } | null>(null);
   const [existingOn, setExistingOn] = useState(true); // SVC-010: on by default
   const [plannedOn, setPlannedOn] = useState(true); // SVC-016: on by default
   const [tripView, setTripView] = useState<'changes' | 'all'>('changes'); // UI-017
@@ -184,7 +183,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   return (
     <div className={'app sheet-' + sheet}>
       <div className="mapwrap">
-        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} onSpikeScale={setSpikeTop} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine} onCard={setCard}
+        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine} onCard={setCard}
           existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
@@ -204,7 +203,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           onChange={(f) => edit((p) => { p.lines[card.li] = f(p.lines[card.li]); return p; })} />}
         {hasTerrain && <button className="toggle3d" aria-pressed={terrain3d} onClick={() => setTerrain3d((v) => !v)}
           title={terrain3d ? 'Back to a flat map' : '3D terrain: right-drag or two-finger drag to tilt'}>{terrain3d ? '2D' : '3D'}</button>}
-        <Legend spikes={spikes} spikeTop={spikeTop} onSpikes={setSpikes} existing={existing} planned={plannedOn} />
+        <Legend spikes={spikes} onSpikes={setSpikes} existing={existing} planned={plannedOn} />
       </div>
       <aside className={'panel' + (kb !== null ? ' reading' : '')} aria-label="Proposal panel">
         {/* UI-020: the handle cycles the sheet's heights on phones */}
@@ -433,7 +432,7 @@ function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors:
 
 
 /** UI-015: the grouped legend, collapsible, closed at first on phones. */
-function Legend({ spikes, spikeTop, onSpikes, existing, planned }: { spikes: boolean; spikeTop: { n: string; pop: number } | null; onSpikes(on: boolean): void; existing: { name: string; color?: string }[]; planned: boolean }) {
+function Legend({ spikes, onSpikes, existing, planned }: { spikes: boolean; onSpikes(on: boolean): void; existing: { name: string; color?: string }[]; planned: boolean }) {
   const [open, setOpen] = useState(() => !narrow());
   const dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
   const groups = useMemo(() => legendGroups({ existing, planned, dark }), [existing, planned, dark]);
@@ -444,7 +443,7 @@ function Legend({ spikes, spikeTop, onSpikes, existing, planned }: { spikes: boo
       {/* WEB-017 */}
       <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
       {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span>
-        {spikeTop && <span className="small">Tallest: {spikeTop.n}, {fmt(spikeTop.pop)} people</span>}</>}
+        <span className="small">One spike per 20,000 people</span></>}
     </div>}
   </div>;
 }

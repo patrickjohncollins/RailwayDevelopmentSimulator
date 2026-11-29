@@ -117,58 +117,56 @@ test('WEB-006 station tooltips use the name and plain words for the kind, not th
   for (const k of ['station', 'halt', 'tram_stop', 'x']) assert.doesNotMatch(stationKind(k), /OpenStreetMap|_/);
 });
 
-test('WEB-017 population spikes scale to the places in view, with the tallest at 240 px', async () => {
+test('WEB-017 population spikes are clusters of columns, one per 20,000 people, on a fixed scale', async () => {
   const S = await import('../apps/web/src/lib/spikes.ts');
   assert.ok(Math.abs(S.metresPerPixel(0, 0) - 78271.517) < 0.01, '512-pixel tiles at zoom 0 on the equator');
   assert.ok(Math.abs(S.metresPerPixel(8, 60) - S.metresPerPixel(8, 0) / 2) < 1e-9);
+
+  // Heights: 2.5 px per 1,000 people, full columns of 20,000 people, the rest in one shorter column.
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.deepEqual(S.clusterHeights(0), []);
+  assert.ok(near(S.clusterHeights(5078)[0], 5078 * 50 / 20000) && S.clusterHeights(5078).length === 1, 'Breckenridge is one column of about 13 px');
+  const den = S.clusterHeights(715522);
+  assert.equal(den.length, 36, 'Denver is a cluster of 36 columns');
+  assert.ok(den.slice(0, 35).every((h) => h === 50), 'full columns are 50 px');
+  assert.ok(near(den.reduce((a, b) => a + b, 0), 715522 * 50 / 20000), 'heights add up to the population');
+  assert.ok(Math.max(...den) < 4 * S.clusterHeights(5078)[0], 'no column is more than four times Breckenridge');
+  const big = S.clusterHeights(8800000);
+  assert.equal(big.length, 61, 'capped at 61 columns');
+  assert.ok(near(big[0], 8800000 / 61 * 50 / 20000) && big.every((h) => near(h, big[0])), 'above the cap each column stands for more people');
+
+  // Layout: centre first, then whole hexagonal rings, 1 apart.
+  const offs = S.hexOffsets(61);
+  assert.deepEqual(offs[0], [0, 0]);
+  const keys = new Set(offs.map(([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`));
+  assert.equal(keys.size, 61, 'no two columns share a position');
+  const dist = ([x, y]) => Math.hypot(x, y);
+  assert.ok(offs.slice(1, 7).every((o) => near(dist(o), 1)), 'first ring touches the centre');
+  for (let i = 0; i < 61; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(offs[i][0] - offs[j][0], offs[i][1] - offs[j][1]) > 1 - 1e-9, 'columns at least one spacing apart');
+  assert.ok(Math.max(...offs.map(dist)) <= 4 + 1e-9, '61 columns fit within four rings');
+
+  // Features: one per column, sized at the zoom, tallest last, estimates flagged.
   const places = [
-    { id: 'den', n: 'Denver', lon: -104.99, lat: 39.74, pop: 715522 },
+    { id: 'aur', n: 'Aurora', lon: -104.83, lat: 39.71, pop: 45000 },
     { id: 'bre', n: 'Breckenridge', lon: -106.04, lat: 39.48, pop: 5078 },
-    { id: 'fri', n: 'Frisco', lon: -106.1, lat: 39.57, pop: 2913 },
     { id: 'tiny', n: 'Tiny', lon: -106.05, lat: 39.5, pop: 500, est: true },
   ];
-  const box = ([w, so, e, n]) => (p) => p.lon >= w && p.lon <= e && p.lat >= so && p.lat <= n;
-  const state = box([-109.06, 36.99, -102.04, 41.0]), summit = box([-106.3, 39.3, -105.8, 39.7]);
-  assert.equal(S.scalePlace(places, state).n, 'Denver');
-  assert.equal(S.scalePlace(places, summit).n, 'Breckenridge', 'Denver is off screen');
-  const whole = S.spikeHeights(places, state);
-  assert.equal(whole.get('den'), 240);
-  assert.ok(whole.get('bre') < 2, 'mountain towns are tiny next to Denver');
-  const zoomed = S.spikeHeights(places, summit);
-  assert.equal(zoomed.get('bre'), 240, 'the tallest place in view stands 240 px');
-  assert.ok(Math.abs(zoomed.get('fri') - 240 * 2913 / 5078) < 1e-9, 'others are proportional to it');
-  assert.equal(zoomed.has('den'), false, 'places outside the view are not drawn');
-  const fp = S.flatFootprint({ lon: -106.04, lat: 39.48 }, 10, 1000, 900);
-  assert.equal(fp(places[1]), true);
-  assert.equal(fp(places[0]), false, 'Denver is far outside a flat zoom-10 view of Breckenridge');
-  const halfW = 500 * S.metresPerPixel(10, 39.48) / (111320 * Math.cos(39.48 * Math.PI / 180));
-  assert.equal(fp({ lon: -106.04 + halfW * 0.99, lat: 39.48 }), true);
-  assert.equal(fp({ lon: -106.04 + halfW * 1.01, lat: 39.48 }), false, 'edge at half the width');
-  assert.equal(S.spikeHeights(places, () => false), null, 'no place in view keeps the columns as they are');
-
-  // Smooth change: from Denver's scale to Summit County's over the transition.
-  const mid = S.blendHeights(whole, zoomed, 0.5);
-  assert.ok(Math.abs(mid.get('bre') - (whole.get('bre') + 240) / 2) < 1e-9, 'halfway at t = 0.5');
-  assert.ok(Math.abs(mid.get('den') - 120) < 1e-9, 'a place leaving the view shrinks away');
-  assert.ok(S.blendHeights(whole, zoomed, 0.25).get('bre') < mid.get('bre'));
-  assert.deepEqual(S.blendHeights(whole, zoomed, 1), zoomed, 'ends exactly at the new heights');
-  assert.equal(S.blendHeights(whole, zoomed, 1).has('den'), false);
-  assert.equal(S.blendHeights(new Map(), zoomed, 0).size, 0, 'a place entering the view grows from the ground');
-  assert.equal(S.SPIKE_CHANGE_MS, 400);
-
-  // Features: pixels converted to metres at the zoom, a closed hexagon of radius 2.5 px, estimates flagged.
-  const zoom = 10, lat = 39.5, mpp = S.metresPerPixel(zoom, lat);
-  const fc = S.spikeFeatures(places, zoomed, zoom, lat);
-  assert.deepEqual(fc.features.map((f) => f.properties.id), ['tiny', 'fri', 'bre'], 'only places with a height, tallest last');
-  const bre = fc.features[2];
-  assert.equal(bre.properties.h, Math.round(240 * mpp));
+  const zoom = 9, lat = 39.6, mpp = S.metresPerPixel(zoom, lat);
+  const fc = S.spikeFeatures(places, zoom, lat);
+  assert.equal(fc.features.length, 3 + 2, '45,000 people make three columns');
+  assert.deepEqual(fc.features.map((f) => f.properties.id), ['tiny', 'aur', 'bre', 'aur', 'aur'], 'tallest drawn last');
+  assert.equal(fc.features[4].properties.h, Math.round(50 * mpp), 'a full column is 50 px tall at this zoom');
   assert.equal(fc.features[0].properties.est, true);
-  assert.equal(bre.properties.est, false);
-  const ring = bre.geometry.coordinates[0];
+  const ring = fc.features[2].geometry.coordinates[0];
   assert.equal(ring.length, 7, 'six sides, closed');
   assert.deepEqual(ring[0], ring[6]);
   const rx = (ring[0][0] - -106.04) * 111320 * Math.cos(39.48 * Math.PI / 180);
   assert.ok(Math.abs(rx / mpp - S.SPIKE_RADIUS_PX) < 1e-6, 'base radius is 2.5 px');
+  const centres = fc.features.filter((f) => f.properties.id === 'aur').map((f) => f.geometry.coordinates[0].slice(0, 6).reduce(([a, b], [x, y]) => [a + x / 6, b + y / 6], [0, 0]));
+  const kx = 111320 * Math.cos(39.71 * Math.PI / 180);
+  const gaps = centres.flatMap((c, i) => centres.slice(0, i).map((d) => Math.hypot((c[0] - d[0]) * kx, (c[1] - d[1]) * 110540) / mpp));
+  assert.ok(gaps.every((g) => Math.abs(g - S.SPIKE_GAP_PX) < 1e-6), 'neighbouring columns are 6 px apart');
+  assert.ok(S.spikeFeatures(places, zoom + 1, lat).features[4].properties.h < fc.features[4].properties.h, 'rebuilt smaller in metres when zoomed in');
 });
 
 test('WEB-006 WEB-017 town tooltips name the population source or flag an estimate', async () => {

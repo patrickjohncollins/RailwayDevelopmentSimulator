@@ -1,87 +1,77 @@
-// Population spikes (WEB-017): one six-sided column per place in view, scaled so the most populous place on screen
-// stands 240 screen pixels tall. The pixel sizes and the 400 ms change are display choices, not model parameters.
+// Population spikes (WEB-017): each place is a cluster of six-sided columns, one column per 20,000 people, on a fixed
+// scale, so a city reads as a wider cluster rather than one column towering over the map. The people per column, the
+// pixel sizes and the cap are display choices, not model parameters.
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
 
-/** Screen height, in pixels, of the column for the most populous place in view. WEB-017 */
-export const SPIKE_TALLEST_PX = 240;
+/** People shown by one full column. WEB-017 */
+export const SPIKE_PEOPLE = 20000;
+/** Screen height, in pixels, of a full column (20,000 people), so 2.5 px per 1,000 people. WEB-017 */
+export const SPIKE_FULL_PX = 50;
 /** Base radius of a column in screen pixels. WEB-017 */
 export const SPIKE_RADIUS_PX = 2.5;
+/** Distance between the centres of neighbouring columns in a cluster, in screen pixels. WEB-017 */
+export const SPIKE_GAP_PX = 6;
+/** Most columns in one cluster: a hexagon four rings out from the centre. WEB-017 */
+export const SPIKE_MAX = 61;
 /** Map pitch while spikes are shown, in degrees. WEB-017 */
 export const SPIKE_PITCH = 50;
-/** Duration of the smooth change between scales, in milliseconds. WEB-017 */
-export const SPIKE_CHANGE_MS = 400;
 
 const EARTH_CIRCUMFERENCE_M = 40075016.686;
 
-/** Metres per screen pixel for MapLibre's 512-pixel tiles at a zoom and latitude. */
+/** Metres per screen pixel for MapLibre's 512-pixel tiles at this zoom and latitude. */
 export function metresPerPixel(zoom: number, lat: number): number {
   return (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
 }
 
 export interface SpikePlace { id: string; n: string; lon: number; lat: number; pop: number; est?: boolean }
-/** Whether a place's position is on screen. The map projects it; a tilted view's bounding box is wider than the screen. */
-export type InView = (p: SpikePlace) => boolean;
 
 /**
- * The area a flat (untilted) map of this canvas size would show at this zoom and centre, as a test. On a tilted map
- * it leaves out the far places near the horizon, which are on screen but tiny. WEB-017
+ * Column heights, in screen pixels, for one place (WEB-017): one full column per 20,000 people and one shorter column
+ * for the rest, centre first. Above 61 columns each column stands for more people, so heights stay proportional to
+ * population across the cluster. A place with people always has at least one column.
  */
-export function flatFootprint(centre: { lon: number; lat: number }, zoom: number, widthPx: number, heightPx: number): InView {
-  const mpp = metresPerPixel(zoom, centre.lat);
-  const dLon = (widthPx / 2) * mpp / (111320 * Math.cos((centre.lat * Math.PI) / 180)), dLat = (heightPx / 2) * mpp / 110540;
-  return (p) => Math.abs(p.lon - centre.lon) <= dLon && Math.abs(p.lat - centre.lat) <= dLat;
-}
-
-/** The most populous place on screen, which sets the scale (WEB-017), or null if none is in view. */
-export function scalePlace<P extends SpikePlace>(places: P[], inView: InView): P | null {
-  let best: P | null = null;
-  for (const p of places) if ((!best || p.pop > best.pop) && inView(p)) best = p;
-  return best;
-}
-
-/**
- * Target column heights in screen pixels, by place id: only places in view, the most populous at 240 px. WEB-017
- * Returns null when no place is in view, so the caller keeps the columns as they are.
- */
-export function spikeHeights(places: SpikePlace[], inView: InView): Map<string, number> | null {
-  const top = scalePlace(places, inView);
-  if (!top) return null;
-  const perPerson = SPIKE_TALLEST_PX / top.pop;
-  const out = new Map<string, number>();
-  for (const p of places) if (inView(p)) out.set(p.id, p.pop * perPerson);
+export function clusterHeights(pop: number): number[] {
+  if (!(pop > 0)) return [];
+  const n = Math.min(SPIKE_MAX, Math.ceil(pop / SPIKE_PEOPLE));
+  const per = Math.max(SPIKE_PEOPLE, pop / n), pxPerPerson = SPIKE_FULL_PX / SPIKE_PEOPLE;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) out.push(Math.min(per, pop - i * per) * pxPerPerson);
   return out;
 }
 
-/** Heights part way (t from 0 to 1, eased) between two sets; a place missing from one side counts as 0. WEB-017 */
-export function blendHeights(from: Map<string, number>, to: Map<string, number>, t: number): Map<string, number> {
-  const k = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); // smoothstep
-  const out = new Map<string, number>();
-  for (const id of new Set([...from.keys(), ...to.keys()])) {
-    const h = (from.get(id) ?? 0) * (1 - k) + (to.get(id) ?? 0) * k;
-    if (h > 0) out.set(id, h);
+/** The first n positions of a hexagonal grid, in units of the column spacing, centre first then ring by ring. WEB-017 */
+export function hexOffsets(n: number): [number, number][] {
+  const out: [number, number][] = [[0, 0]];
+  // Axial directions, walked round each ring.
+  const dirs: [number, number][] = [[-1, 1], [-1, 0], [0, -1], [1, -1], [1, 0], [0, 1]];
+  for (let k = 1; out.length < n; k++) {
+    let q = k, r = 0;
+    for (const [dq, dr] of dirs) for (let s = 0; s < k; s++) { out.push([q + r / 2, (r * Math.sqrt(3)) / 2]); q += dq; r += dr; }
   }
-  return out;
+  return out.slice(0, n);
 }
 
 /**
- * Builds the columns for the places that have a height (in screen pixels), converted to metres at this zoom and
- * latitude, with a base radius of 2.5 px. WEB-017
+ * Builds the column clusters for every place at this zoom, measured at the latitude of the map's centre: columns 2.5 px
+ * in radius, 6 px apart, heights converted from screen pixels to metres. WEB-017
  */
-export function spikeFeatures(places: SpikePlace[], heightsPx: Map<string, number>, zoom: number, centreLat: number): FeatureCollection<Polygon> {
-  const mpp = metresPerPixel(zoom, centreLat), r = SPIKE_RADIUS_PX * mpp;
+export function spikeFeatures(places: SpikePlace[], zoom: number, centreLat: number): FeatureCollection<Polygon> {
+  const mpp = metresPerPixel(zoom, centreLat), r = SPIKE_RADIUS_PX * mpp, gap = SPIKE_GAP_PX * mpp;
   const features: Feature<Polygon>[] = [];
   for (const p of places) {
-    const px = heightsPx.get(p.id);
-    if (!px) continue;
+    const hs = clusterHeights(p.pop), offs = hexOffsets(hs.length);
     const kx = 111320 * Math.cos((p.lat * Math.PI) / 180), ky = 110540;
-    const ring: [number, number][] = [];
-    for (let i = 0; i <= 6; i++) {
-      const a = ((i % 6) * Math.PI) / 3;
-      ring.push([p.lon + (r * Math.cos(a)) / kx, p.lat + (r * Math.sin(a)) / ky]);
-    }
-    features.push({
-      type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] },
-      properties: { id: p.id, name: p.n, pop: p.pop, est: !!p.est, h: Math.round(px * mpp) },
+    hs.forEach((px, i) => {
+      const cx = p.lon + (offs[i][0] * gap) / kx, cy = p.lat + (offs[i][1] * gap) / ky;
+      const ring: [number, number][] = [];
+      for (let j = 0; j <= 6; j++) {
+        const a = ((j % 6) * Math.PI) / 3;
+        ring.push([cx + (r * Math.cos(a)) / kx, cy + (r * Math.sin(a)) / ky]);
+      }
+      features.push({
+        type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] },
+        properties: { id: p.id, name: p.n, pop: p.pop, est: !!p.est, h: Math.round(px * mpp) },
+      });
     });
   }
   // Tallest last, so they draw over shorter neighbours when the bases overlap.
