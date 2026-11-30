@@ -161,9 +161,12 @@ Status: Implemented · Verification: test
 A line's grade warnings (UI-003) SHALL be summarised in one sentence: the number of segments too steep for the mode's limit and the total tunnel and viaduct needed, for example "6 segments too steep for the regional limit of 3.0%: needs 98.9 km of tunnel". The per-segment warnings SHALL stay available behind a disclosure. Station spacing warnings SHALL stay listed one by one. The cursor preview (UI-002, UI-003) is unchanged.
 
 ### UI-022 Theme-aware map and colours
-Status: Implemented · Verification: manual
+Status: Implemented · Verification: test
 
-When the system prefers a dark theme as the app opens, the basemap SHALL use a dark style, and railway, town and label colours SHALL switch to variants that keep WCAG 2.2 AA contrast for text (WEB-014). Interface colours SHALL come from the app's colour tokens, never from literal colours that work in one theme only. Numbers that update SHALL use tabular figures. Attribution SHALL stay visible (MAP-002) and SHALL use MapLibre's compact control under 900 px wide.
+The map SHALL follow the app's theme: the system's light or dark preference, unless the page sets `data-theme`. In the dark theme the basemap SHALL use a dark style; the hillshade SHALL use dark shadows and dimmed highlights; the sky above the 3D map SHALL use the theme's background colours; and railway, town, label, station fill, line casing and population spike colours SHALL switch to variants that keep WCAG 2.2 AA contrast for text (WEB-014). When the theme changes while the app is open, the map SHALL repaint in place, in 2D and 3D, keeping the view, the proposal and the layers shown. Interface colours SHALL come from the app's colour tokens, never from literal colours that work in one theme only. Numbers that update SHALL use tabular figures. Attribution SHALL stay visible (MAP-002) and SHALL use MapLibre's compact control under 900 px wide.
+
+Acceptance:
+- Given the app is open in the light theme with 3D terrain on, when the system switches to dark, then the basemap, hillshade, sky, labels and the proposal's stations turn dark without the view moving.
 
 ### UI-023 Drawing banner on the map
 Status: Implemented · Verification: manual
