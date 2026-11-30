@@ -1,6 +1,6 @@
 {
   "region": "new-mexico",
-  "note": "Hand-curated inputs for New Mexico. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. The New Mexico Rail Runner is not in the baseline until Rio Metro's feed terms are confirmed; Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
+  "note": "Hand-curated inputs for New Mexico. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. The New Mexico Rail Runner is hand-entered below (SVC-021) while Rio Metro's feed terms are unconfirmed; Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
   "gtfs": [
     {
       "id": "riometro",
@@ -13,7 +13,24 @@
       "note": "Its terms do not clearly allow publishing data derived from the feed (checked 30 November 2026), so publishDerived is false and its services stay out of the baseline until the agency confirms (SVC-001)"
     }
   ],
-  "projects": [],
+  "projects": [
+    {
+      "name": "New Mexico Rail Runner Express",
+      "status": "existing",
+      "mode": "reg",
+      "hw": 120,
+      "hours": 17,
+      "note": "Belen to Santa Fe, main stops only; roughly every two hours on weekdays. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/New_Mexico_Rail_Runner_Express",
+      "stops": [
+        "Belen",
+        "Los Lunas",
+        "Albuquerque",
+        "Bernalillo",
+        "Santa Fe"
+      ]
+    }
+  ],
   "visitors": {
     "Santa Fe": 1.5,
     "Taos": 3,

@@ -1,6 +1,6 @@
 {
   "region": "arizona",
-  "note": "Hand-curated inputs for Arizona. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Valley Metro Rail, the Tempe Streetcar and Tucson's Sun Link are not in the baseline until the agencies' feed terms are confirmed; Valley Metro's feed URL and terms were not found. Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
+  "note": "Hand-curated inputs for Arizona. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Valley Metro Rail, the Tempe Streetcar and Tucson's Sun Link are hand-entered below (SVC-021) while the agencies' feed terms are unconfirmed; Valley Metro's feed URL and terms were not found. Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
   "gtfs": [
     {
       "id": "suntran",
@@ -14,6 +14,62 @@
     }
   ],
   "projects": [
+    {
+      "name": "Valley Metro Rail",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 12,
+      "hours": 20,
+      "note": "Phoenix to Mesa through Tempe, main stops only. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/Valley_Metro_Rail",
+      "stops": [
+        "Phoenix",
+        "Tempe",
+        "Mesa"
+      ]
+    },
+    {
+      "name": "Tempe Streetcar",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 20,
+      "hours": 18,
+      "note": "Stop positions approximate. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/Tempe_Streetcar",
+      "stops": [
+        [
+          "Rio Salado and Mill",
+          -111.94,
+          33.432
+        ],
+        [
+          "Apache and Dorsey",
+          -111.917,
+          33.414
+        ]
+      ]
+    },
+    {
+      "name": "Sun Link streetcar",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 15,
+      "hours": 17,
+      "note": "Mercado District to the University of Arizona; stop positions approximate. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/Sun_Link",
+      "stops": [
+        [
+          "Mercado District",
+          -110.987,
+          32.218
+        ],
+        [
+          "University of Arizona",
+          -110.952,
+          32.236
+        ]
+      ]
+    },
     {
       "name": "Phoenix to Tucson passenger rail",
       "status": "proposed",

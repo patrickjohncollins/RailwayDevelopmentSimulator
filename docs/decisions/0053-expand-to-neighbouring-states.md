@@ -4,7 +4,7 @@ date: 2026-11-29
 status: Accepted
 phase: hosting
 source: chat
-requirements: DATA-017, DATA-018, DATA-019, WEB-027, WEB-028, CAL-009
+requirements: DATA-017, DATA-018, DATA-019, WEB-027, WEB-028, CAL-009, SVC-021
 specs: 004, 005, 007
 prs: 
 size: large, in steps
@@ -26,7 +26,8 @@ How should the model grow from Colorado to the states around it: Wyoming, Nebras
 - **Rejected:** Growing the `colorado` region itself, whose name and file names would then be wrong
 - **Chosen:** One curated file per state, joined by the build, so states share their visitor multipliers, ranges and projects across regions
 - **Rejected:** Publishing services derived from the UTA, Rio Metro and Sun Tran feeds, whose terms do not clearly allow it (checked 30 November 2026); they are listed with `publishDerived: false` until the agencies confirm
-- **Deferred:** Hand-curated existing lines (TRAX, FrontRunner, Valley Metro Rail, the Rail Runner, Sun Link) in the baseline instead, so proposals there are not scored against no transit at all
+- **Chosen:** Hand-entered existing lines (TRAX, FrontRunner, the S-Line, the Rail Runner, Valley Metro Rail, the Tempe Streetcar, Sun Link) in the baseline instead, from public information, so proposals there are not scored against no transit at all (SVC-021; Patrick's choice, 30 November 2026)
+- **Rejected:** Asking the agencies first, or leaving the lines out
 - **Chosen:** Basemap to zoom 14 for large regions, clipped to the states' outline, with a size guard per release file
 - **Chosen:** Keep only the served release and the one before it in R2, deleting older ones after each upload
 - **Chosen:** A coarser elevation grid for large regions, the finest spacing that keeps it to 8 million points (step 2)

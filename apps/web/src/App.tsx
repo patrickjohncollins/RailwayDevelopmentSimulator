@@ -259,7 +259,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           <section className="sec">
             <h2>Today's services and what's coming</h2>
             {/* SVC-010, SVC-016 */}
-            <label className="row check"><input type="checkbox" checked={existingOn} onChange={(e) => setExistingOn(e.target.checked)} disabled={!services.lines.length} /> Include today's services ({services.lines.length} lines) and lines under construction</label>
+            <label className="row check"><input type="checkbox" checked={existingOn} onChange={(e) => setExistingOn(e.target.checked)} disabled={!services.lines.length} /> Include today's services ({services.lines.length} lines), hand-entered lines and lines under construction</label>
             <label className="row check"><input type="checkbox" checked={plannedOn} onChange={(e) => setPlannedOn(e.target.checked)} /> Show lines under construction and planned</label>
             {!services.lines.length && <p className="small">Today's services are not in this data build yet.</p>}
             {existing.length > 0 && <p className="small">Your lines connect to today's services, which run underneath them at no capital cost. Results show what your proposal adds.</p>}

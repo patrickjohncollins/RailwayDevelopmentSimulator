@@ -4,14 +4,14 @@ import type { Line, ModeId, NetworkResult, Proposal, Station } from '@rds/engine
 /** SVC-005: an existing-service line, with its agency and source feed. */
 export interface ServiceLine extends Line { agency: string; feed: string; trips: number }
 export interface ServiceFeed { id: string; name: string; label: string; terms: string; url: string; day: string | null; downloaded: string; lines: number }
-export type ProjectStatus = 'construction' | 'funded' | 'proposed';
+export type ProjectStatus = 'existing' | 'construction' | 'funded' | 'proposed';
 /** SVC-015: a curated project. */
 export interface Project { name: string; status: ProjectStatus; mode: ModeId; hw: number; hours: number; placeholder?: boolean; opens?: string; note?: string; source: string; st: Station[] }
 export interface ServicesFile { region: string; built: string; feeds: ServiceFeed[]; lines: ServiceLine[]; projects: Project[] }
 
 export const EMPTY_SERVICES: ServicesFile = { region: '', built: '', feeds: [], lines: [], projects: [] };
 
-export const STATUS_LABEL: Record<ProjectStatus, string> = { construction: 'Under construction', funded: 'Funded, in development', proposed: 'Proposed' };
+export const STATUS_LABEL: Record<ProjectStatus, string> = { existing: 'Running today (hand-entered)', construction: 'Under construction', funded: 'Funded, in development', proposed: 'Proposed' };
 
 /** Where readServices looks up station and place ids (SVC-017): the region file of the same release. */
 export interface ServiceLookup { stations: { id?: string; name: string; lon: number; lat: number }[]; places: { id: string; n: string; lon: number; lat: number }[] }
@@ -57,7 +57,7 @@ export function projectLine(p: Project, color: string): Line {
 }
 
 /** SHR-005: projects not yet being built are still proposals, so they can be opened as one (decision 0042). */
-export const isProposed = (p: Project): boolean => p.status !== 'construction';
+export const isProposed = (p: Project): boolean => p.status !== 'construction' && p.status !== 'existing'; // SVC-021
 
 /** SHR-005: a curated project as a new proposal of its own, scored as new service (decision 0042). */
 export function projectProposal(p: Project, color: string): Proposal {
@@ -67,9 +67,9 @@ export function projectProposal(p: Project, color: string): Proposal {
   return { name: p.name.slice(0, 80), author: 'Real-world project', lines: [line], comments: [{ who: 'Railway Development Simulator', at: line.name, text }] };
 }
 
-/** SVC-018: the baseline is today's services plus projects under construction, which run at their stated headway and hours, priced as existing (SVC-008). */
+/** SVC-018, SVC-021: the baseline is today's services plus hand-entered existing lines and projects under construction, which run at their stated headway and hours, priced as existing (SVC-008). */
 export function baselineLines(f: ServicesFile): Line[] {
-  const built = f.projects.filter((p) => p.status === 'construction' && p.st.length > 1)
+  const built = f.projects.filter((p) => (p.status === 'construction' || p.status === 'existing') && p.st.length > 1)
     .map((p): Line => ({ name: p.name, mode: p.mode, hw: p.hw, hours: p.hours, st: p.st.map((s) => ({ ...s })), base: { hw: p.hw, hours: p.hours } }));
   return [...f.lines, ...built];
 }
