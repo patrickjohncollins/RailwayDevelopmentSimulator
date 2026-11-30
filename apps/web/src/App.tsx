@@ -1,6 +1,6 @@
 // The web app (spec 005): the map with a heads-up strip and tool bar, and a tabbed panel beside it (a bottom sheet on phones, UI-020).
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
+import { MODES, DRAWABLE, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
 import { regionFiles } from './lib/dataFiles.ts';
@@ -23,7 +23,7 @@ import { Knowledge } from './Knowledge.tsx';
 import { ARTICLES } from './articles.ts';
 import { articleForFarebox, articleForMode, articleForWarning } from './lib/knowledge.ts';
 
-const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'], brt: ['#c25e00', '#a34a7a', '#b8860b'] };
+const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'], brt: ['#c25e00', '#a34a7a', '#b8860b'], bus: ['#6b7280', '#57534e', '#78716c'] };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(m >= 10000 ? 0 : 1) + 'B' : '$' + Math.round(m) + 'M');
 const STORE = 'rds-web-proposals';
@@ -248,7 +248,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               <button onClick={() => setFitKey((k) => k + 1)}>Show all of {region.name}</button>
             </div>
             <p className="small">Pick <b>High speed</b>, <b>Regional</b> or <b>Tram</b> on the map (keys 1, 2, 3), then click towns or stations. {/* KB-007 */}
-              Read about {(Object.keys(MODES) as ModeId[]).map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>
+              Read about {DRAWABLE.map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>
           </section>
           <section className="sec">
             <h2>Your lines</h2>

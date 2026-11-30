@@ -380,7 +380,7 @@ Acceptance:
 Background: GAO-12-811 puts dedicated-lane BRT at $2M to $10M per mile and finds US BRT usually carries fewer riders than rail. Recent US lines cost $4M to $19M per mile (Oregon Metro case studies, 2024). East Colfax BRT is $255M for 8.5 miles and 28 stations, with buses every 4 minutes and 29,600 daily trips forecast, and an operating cost of $19.5M a year (FTA project profile), about $8 per bus-km. Cleveland's HealthLine went from 9,000 to 16,000 daily riders (NACTO).
 
 ### SIM-040 Buses in today's services
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The `bus` mode (SIM-002) SHALL exist only for existing-service lines: ordinary buses and coaches from listed GTFS feeds (SVC-019), such as RFTA and Bustang. A user SHALL NOT be able to draw a bus line, and importing a proposal (SHR-003) SHALL drop any line whose mode is `bus`. A bus line SHALL be scored as any existing line (SVC-008, SVC-009), with its scheduled segment times. It SHALL NOT be an urban mode: it adds no SIM-013 local riders and its pairs under 15 km still count under SIM-011. It SHALL never reuse a rail corridor (SIM-003), and its speed SHALL be its top speed where no scheduled time is given. Riders change between a bus and a train at a shared station or through SIM-036's links between nearby stations. Its parameters are placeholders (decision 0054).
 

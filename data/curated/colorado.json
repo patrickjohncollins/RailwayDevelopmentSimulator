@@ -5,7 +5,11 @@
   {"id": "rtd", "name": "RTD Denver", "url": "https://www.rtd-denver.com/files/gtfs/google_transit.zip", "mdbId": "mdb-178",
    "terms": "https://www.rtd-denver.com/open-records/open-spatial-information/gtfs", "label": "Derived from RTD data under RTD's licence agreement", "publishDerived": true},
   {"id": "amtrak", "name": "Amtrak", "url": "https://content.amtrak.com/content/gtfs/GTFS.zip",
-   "terms": "https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342", "label": "Derived from Amtrak data under Amtrak's terms of use", "publishDerived": true}
+   "terms": "https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342", "label": "Derived from Amtrak data under Amtrak's terms of use", "publishDerived": true},
+  {"id": "rfta", "name": "RFTA", "url": "https://www.rfta.com/RFTAGTFSExport.zip", "mdbId": "mdb-2278", "bus": true, "routes": ["BRT", "L", "SM", "SMV", "HGB"],
+   "terms": "https://colorado-gtfs.trilliumtransit.com", "label": "Derived from RFTA data; RFTA states no licence terms", "publishDerived": true},
+  {"id": "bustang", "name": "Bustang (CDOT)", "url": "https://www.rtd-denver.com/files/gtfs/bustang-co-us.zip", "mdbId": "mdb-2280", "bus": true,
+   "terms": "https://colorado-gtfs.trilliumtransit.com", "label": "Derived from CDOT Bustang data; CDOT states no licence terms", "publishDerived": true}
  ],
  "projects": [
   {"name": "East Colfax Bus Rapid Transit", "status": "construction", "mode": "brt", "hw": 4, "hours": 20, "opens": "2027",

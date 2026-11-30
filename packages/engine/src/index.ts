@@ -3,9 +3,11 @@
 
 // ---------- Types ----------
 
-export type ModeId = 'hsr' | 'reg' | 'tram' | 'brt';
+export type ModeId = 'hsr' | 'reg' | 'tram' | 'brt' | 'bus';
 /** SIM-037: urban modes, tram and bus rapid transit, share the local-service rules. */
 export const isUrban = (m: ModeId): boolean => m === 'tram' || m === 'brt';
+/** SIM-040: modes a user can draw. `bus` exists only for today's buses in the baseline. */
+export const DRAWABLE: ModeId[] = ['hsr', 'reg', 'tram', 'brt'];
 export type LngLat = [number, number];
 
 /** A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012), optional seasonal profile id (CAL-003). */
@@ -91,6 +93,8 @@ export const MODES: Record<ModeId, Mode> = {
   tram: { n: 'Tram', vmax: 50, grade: 0.07, newC: 30, upgC: 30, st: 3, train: 4.5, tkm: 12, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#178a5c', hw: 10 },
   // SIM-037: bus rapid transit, placeholders from GAO-12-811, the East Colfax BRT FTA profile and US BRT case studies (decision 0044)
   brt: { n: 'Bus rapid transit', vmax: 50, grade: 0.1, newC: 10, upgC: 10, st: 1.5, train: 1.2, tkm: 8, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#c25e00', hw: 8, local: 0.8 },
+  // SIM-040: today's buses and coaches, baseline only; every number a placeholder (decision 0054)
+  bus: { n: 'Bus', vmax: 70, grade: 0.1, newC: 0, upgC: 0, st: 0, train: 0.6, tkm: 6, stop: 0.5, dwell: 0.5, curv: 1.2, col: '#6b7280', hw: 30 },
 };
 
 // ---------- SIM-019 Terrain from mountain ranges ----------
@@ -461,7 +465,7 @@ export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?
     }
   }
   ex /= N + 1; urb /= N + 1;
-  if (isUrban(mode)) ex = 0; // SIM-003, SIM-037
+  if (isUrban(mode) || mode === 'bus') ex = 0; // SIM-003, SIM-037, SIM-040
   const ea = elev(a, region, cache), eb = elev(b, region, cache), len = d * M.curv;
   const base = len * ((1 - ex) * M.newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
   const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vmax;
@@ -775,7 +779,7 @@ export function sanitizeProposal(input: unknown, region?: Region): Proposal {
     name: str(p.name, 'Imported', 80),
     author: str(p.author, '', 40),
     lines: p.lines.slice(0, 50)
-      .filter((l: any) => l && Object.hasOwn(MODES, l.mode) && Array.isArray(l.st))
+      .filter((l: any) => l && DRAWABLE.includes(l.mode) && Array.isArray(l.st)) // SIM-040: no bus lines in a proposal
       .map((l: any) => ({
         name: str(l.name, 'Line', 60),
         mode: l.mode as ModeId,
