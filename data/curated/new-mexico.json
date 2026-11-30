@@ -1,0 +1,69 @@
+{
+  "region": "new-mexico",
+  "note": "Hand-curated inputs for New Mexico. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. The New Mexico Rail Runner is not in the baseline until Rio Metro's feed terms are confirmed; Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
+  "gtfs": [
+    {
+      "id": "riometro",
+      "name": "Rio Metro (New Mexico Rail Runner)",
+      "url": "https://mjcaction.com/MJC_GTFS_Public/nmrailrunner_google_transit.zip",
+      "mdbId": "mdb-165",
+      "terms": "https://riometro.org/261/GTFS-Data",
+      "label": "Derived from Rio Metro (New Mexico Rail Runner) data under its terms",
+      "publishDerived": false,
+      "note": "Its terms do not clearly allow publishing data derived from the feed (checked 30 November 2026), so publishDerived is false and its services stay out of the baseline until the agency confirms (SVC-001)"
+    }
+  ],
+  "projects": [],
+  "visitors": {
+    "Santa Fe": 1.5,
+    "Taos": 3,
+    "Taos Ski Valley": 6,
+    "Ruidoso": 2,
+    "Angel Fire": 3,
+    "Red River": 3,
+    "Albuquerque": 0.2
+  },
+  "profiles": {
+    "Albuquerque": "commute",
+    "Rio Rancho": "commute",
+    "Santa Fe": "commute",
+    "Las Cruces": "commute",
+    "Taos Ski Valley": "resort",
+    "Angel Fire": "resort",
+    "Red River": "resort"
+  },
+  "ranges": [
+    [
+      -105.6,
+      35.9,
+      0.15,
+      0.6,
+      1,
+      "Sangre de Cristo Mountains"
+    ],
+    [
+      -106.45,
+      35.2,
+      0.06,
+      0.15,
+      0.6,
+      "Sandia Mountains"
+    ],
+    [
+      -106.55,
+      35.9,
+      0.15,
+      0.15,
+      0.6,
+      "Jemez Mountains"
+    ],
+    [
+      -105.8,
+      33.4,
+      0.1,
+      0.25,
+      0.7,
+      "Sacramento Mountains"
+    ]
+  ]
+}

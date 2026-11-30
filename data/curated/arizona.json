@@ -1,0 +1,86 @@
+{
+  "region": "arizona",
+  "note": "Hand-curated inputs for Arizona. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Valley Metro Rail, the Tempe Streetcar and Tucson's Sun Link are not in the baseline until the agencies' feed terms are confirmed; Valley Metro's feed URL and terms were not found. Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
+  "gtfs": [
+    {
+      "id": "suntran",
+      "name": "Sun Tran (Sun Link streetcar)",
+      "url": "https://www.suntran.com/wp-content/uploads/SunTranGTFS.zip",
+      "mdbId": "mdb-2354",
+      "terms": "https://suntran.com/site-policies/",
+      "label": "Derived from Sun Tran (Sun Link streetcar) data under its terms",
+      "publishDerived": false,
+      "note": "Its terms do not clearly allow publishing data derived from the feed (checked 30 November 2026), so publishDerived is false and its services stay out of the baseline until the agency confirms (SVC-001)"
+    }
+  ],
+  "projects": [
+    {
+      "name": "Phoenix to Tucson passenger rail",
+      "status": "proposed",
+      "mode": "reg",
+      "note": "ADOT's Tier 1 study with a draft environmental impact statement; no service plan or funding. Stops, headway and hours are placeholders",
+      "source": "https://azdot.gov/planning/transportation-programs/state-rail-plan/passenger-rail-study-tucson-phoenix",
+      "stops": [
+        "Phoenix",
+        "Tempe",
+        "Chandler",
+        "Tucson"
+      ]
+    }
+  ],
+  "visitors": {
+    "Flagstaff": 1,
+    "Sedona": 4,
+    "Tusayan": 6,
+    "Page": 3,
+    "Scottsdale": 0.5,
+    "Phoenix": 0.2,
+    "Tucson": 0.3
+  },
+  "profiles": {
+    "Phoenix": "commute",
+    "Mesa": "commute",
+    "Chandler": "commute",
+    "Tempe": "commute",
+    "Glendale": "commute",
+    "Scottsdale": "commute",
+    "Tucson": "commute",
+    "Flagstaff": "commute",
+    "Sedona": "resort",
+    "Tusayan": "resort"
+  },
+  "ranges": [
+    [
+      -111.68,
+      35.35,
+      0.08,
+      0.08,
+      0.9,
+      "San Francisco Peaks"
+    ],
+    [
+      -110.9,
+      34.3,
+      0.8,
+      0.1,
+      0.6,
+      "Mogollon Rim"
+    ],
+    [
+      -109.5,
+      33.9,
+      0.25,
+      0.2,
+      0.7,
+      "White Mountains"
+    ],
+    [
+      -110.75,
+      32.43,
+      0.1,
+      0.1,
+      0.6,
+      "Santa Catalina Mountains"
+    ]
+  ]
+}

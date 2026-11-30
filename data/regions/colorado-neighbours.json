@@ -1,6 +1,6 @@
 {
   "id": "colorado-neighbours",
-  "name": "Colorado and Wyoming",
+  "name": "Colorado and neighbouring states",
   "tmasYear": "2025",
   "areas": [
     {
@@ -23,6 +23,39 @@
       "tmas": {
         "fips": "56",
         "code": "WY"
+      }
+    },
+    {
+      "name": "Utah",
+      "extract": "https://download.geofabrik.de/north-america/us/utah-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/utah.poly",
+      "curated": "utah",
+      "census": "Utah:ut",
+      "tmas": {
+        "fips": "49",
+        "code": "UT"
+      }
+    },
+    {
+      "name": "New Mexico",
+      "extract": "https://download.geofabrik.de/north-america/us/new-mexico-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/new-mexico.poly",
+      "curated": "new-mexico",
+      "census": "New_Mexico:nm",
+      "tmas": {
+        "fips": "35",
+        "code": "NM"
+      }
+    },
+    {
+      "name": "Arizona",
+      "extract": "https://download.geofabrik.de/north-america/us/arizona-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/arizona.poly",
+      "curated": "arizona",
+      "census": "Arizona:az",
+      "tmas": {
+        "fips": "04",
+        "code": "AZ"
       }
     }
   ]

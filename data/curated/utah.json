@@ -1,0 +1,89 @@
+{
+  "region": "utah",
+  "note": "Hand-curated inputs for Utah. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. UTA's TRAX, FrontRunner and S-Line are not in the baseline until UTA's feed terms are confirmed; Amtrak's California Zephyr comes from the national feed in colorado.json.",
+  "gtfs": [
+    {
+      "id": "uta",
+      "name": "Utah Transit Authority",
+      "url": "https://gtfsfeed.rideuta.com/GTFS.zip",
+      "mdbId": "mdb-170",
+      "terms": "http://developer.rideuta.com/TermsOfUse.aspx",
+      "label": "Derived from Utah Transit Authority data under its terms",
+      "publishDerived": false,
+      "note": "Its terms do not clearly allow publishing data derived from the feed (checked 30 November 2026), so publishDerived is false and its services stay out of the baseline until the agency confirms (SVC-001)"
+    }
+  ],
+  "projects": [
+    {
+      "name": "FrontRunner 2X, Ogden to Provo",
+      "status": "proposed",
+      "mode": "reg",
+      "note": "Double tracking for trains every 15 minutes; in FTA engineering since August 2026 with a reported $564M funding gap. Headway and hours are placeholders",
+      "source": "https://www.transit.dot.gov/funding/grants/grant-programs/capital-investments/frontrunner-2x-project-profile",
+      "stops": [
+        "Ogden",
+        "Layton",
+        "Farmington",
+        "Salt Lake City",
+        "Murray",
+        "Draper",
+        "Lehi",
+        "Orem",
+        "Provo"
+      ]
+    }
+  ],
+  "visitors": {
+    "Park City": 4,
+    "Moab": 4,
+    "Springdale": 6,
+    "Alta": 6,
+    "Brian Head": 3,
+    "St. George": 0.5,
+    "Salt Lake City": 0.2
+  },
+  "profiles": {
+    "Salt Lake City": "commute",
+    "Ogden": "commute",
+    "Provo": "commute",
+    "Orem": "commute",
+    "West Valley City": "commute",
+    "Park City": "resort",
+    "Alta": "resort",
+    "Moab": "resort"
+  },
+  "ranges": [
+    [
+      -111.6,
+      40.6,
+      0.12,
+      0.5,
+      1,
+      "Wasatch Range"
+    ],
+    [
+      -110.3,
+      40.7,
+      0.6,
+      0.12,
+      0.9,
+      "Uinta Mountains"
+    ],
+    [
+      -112.9,
+      38.5,
+      0.15,
+      0.5,
+      0.6,
+      ""
+    ],
+    [
+      -109.25,
+      38.45,
+      0.1,
+      0.15,
+      0.6,
+      "La Sal Mountains"
+    ]
+  ]
+}
