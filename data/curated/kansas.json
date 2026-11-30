@@ -1,0 +1,39 @@
+{
+  "region": "kansas",
+  "note": "Hand-curated inputs for Kansas. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Amtrak's Southwest Chief comes from the national feed in colorado.json; Kansas has no local rail transit.",
+  "gtfs": [],
+  "projects": [
+    {
+      "name": "Heartland Flyer extension, Oklahoma City to Newton",
+      "status": "proposed",
+      "mode": "reg",
+      "note": "Extension of Amtrak's Heartland Flyer north to Newton, linking with the Southwest Chief, studied by KDOT and ODOT; no service plan or funding. Stops follow the study's corridor towns, and headway and hours are placeholders",
+      "source": "https://ksdot.gov/about/our-organization/divisions/multimodal-transportation-and-innovation/freight-and-rail/passenger-rail",
+      "stops": [
+        "Oklahoma City",
+        "Edmond",
+        "Guthrie",
+        "Perry",
+        "Ponca City",
+        "Arkansas City",
+        "Wichita",
+        "Newton"
+      ]
+    }
+  ],
+  "visitors": {
+    "Wichita": 0.2,
+    "Dodge City": 0.5,
+    "Abilene": 0.5,
+    "Lawrence": 0.3
+  },
+  "profiles": {
+    "Wichita": "commute",
+    "Overland Park": "commute",
+    "Kansas City": "commute",
+    "Olathe": "commute",
+    "Topeka": "commute",
+    "Lawrence": "commute"
+  },
+  "ranges": []
+}

@@ -57,6 +57,39 @@
         "fips": "04",
         "code": "AZ"
       }
+    },
+    {
+      "name": "Kansas",
+      "extract": "https://download.geofabrik.de/north-america/us/kansas-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/kansas.poly",
+      "curated": "kansas",
+      "census": "Kansas:ks",
+      "tmas": {
+        "fips": "20",
+        "code": "KS"
+      }
+    },
+    {
+      "name": "Nebraska",
+      "extract": "https://download.geofabrik.de/north-america/us/nebraska-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/nebraska.poly",
+      "curated": "nebraska",
+      "census": "Nebraska:ne",
+      "tmas": {
+        "fips": "31",
+        "code": "NE"
+      }
+    },
+    {
+      "name": "Oklahoma",
+      "extract": "https://download.geofabrik.de/north-america/us/oklahoma-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/oklahoma.poly",
+      "curated": "oklahoma",
+      "census": "Oklahoma:ok",
+      "tmas": {
+        "fips": "40",
+        "code": "OK"
+      }
     }
   ]
 }

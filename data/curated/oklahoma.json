@@ -1,0 +1,73 @@
+{
+  "region": "oklahoma",
+  "note": "Hand-curated inputs for Oklahoma. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Amtrak's Heartland Flyer comes from the national feed in colorado.json. The Oklahoma City Streetcar is hand-entered below (SVC-021), since EMBARK's feed terms were not found.",
+  "gtfs": [],
+  "projects": [
+    {
+      "name": "Oklahoma City Streetcar",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 15,
+      "hours": 17,
+      "note": "Downtown, Bricktown and Midtown loops, main stops only. Stop positions approximate. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/Oklahoma_City_Streetcar",
+      "stops": [
+        [
+          "Bricktown",
+          -97.511,
+          35.466
+        ],
+        [
+          "Downtown",
+          -97.516,
+          35.467
+        ],
+        [
+          "Midtown",
+          -97.52,
+          35.479
+        ]
+      ]
+    }
+  ],
+  "visitors": {
+    "Oklahoma City": 0.2,
+    "Tulsa": 0.2,
+    "Medicine Park": 2,
+    "Broken Bow": 3
+  },
+  "profiles": {
+    "Oklahoma City": "commute",
+    "Tulsa": "commute",
+    "Norman": "commute",
+    "Edmond": "commute",
+    "Broken Arrow": "commute",
+    "Moore": "commute"
+  },
+  "ranges": [
+    [
+      -98.6,
+      34.75,
+      0.3,
+      0.1,
+      0.4,
+      "Wichita Mountains"
+    ],
+    [
+      -94.9,
+      34.6,
+      0.6,
+      0.2,
+      0.5,
+      "Ouachita Mountains"
+    ],
+    [
+      -94.9,
+      35.9,
+      0.4,
+      0.3,
+      0.3,
+      "Ozark Plateau"
+    ]
+  ]
+}
