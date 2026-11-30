@@ -5,10 +5,11 @@ import { layers, namedFlavor } from '@protomaps/basemaps';
 export const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
 const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>';
 
-import { RAIL_COLORS, railColors, townColors, type RailColors } from './lib/colors.ts';
+import { RAIL_COLORS, mapColors, railColors, townColors, type RailColors } from './lib/colors.ts';
 export { RAIL_COLORS };
 
-export const SPIKE_COLORS = { counted: '#c2410c', est: '#9aa0a6' };
+/** WEB-017, UI-022: population spike colours for the light or dark map. */
+export const spikeColors = (dark: boolean) => { const M = mapColors(dark); return { counted: M.spikeCounted, est: M.spikeEst }; };
 
 // WEB-020: OSM railways in tunnels are drawn by their own dashed, faded layer, so the others leave them out.
 const tunnel: ExpressionSpecification = ['all', ['has', 'tunnel'], ['!=', ['get', 'tunnel'], 'no']];
@@ -39,12 +40,12 @@ function railLayers(RAIL_COLORS: RailColors, dark: boolean): LayerSpecification[
     }),
     {
       id: 'stations', type: 'circle', source: 'rail', 'source-layer': 'stations', minzoom: 9,
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 14, 5], 'circle-color': dark ? '#0d1c24' : '#ffffff', 'circle-stroke-color': RAIL_COLORS.main, 'circle-stroke-width': 1.5 },
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 14, 5], 'circle-color': mapColors(dark).surface, 'circle-stroke-color': RAIL_COLORS.main, 'circle-stroke-width': 1.5 },
     },
     {
       id: 'station-labels', type: 'symbol', source: 'rail', 'source-layer': 'stations', minzoom: 11,
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true },
-      paint: { 'text-color': RAIL_COLORS.main, 'text-halo-color': dark ? '#0d1c24' : '#ffffff', 'text-halo-width': 1.5 },
+      paint: { 'text-color': RAIL_COLORS.main, 'text-halo-color': mapColors(dark).surface, 'text-halo-width': 1.5 },
     },
   ];
 }
@@ -61,20 +62,25 @@ export const TERRAIN_ATTRIBUTION = 'Terrain: <a href="https://registry.opendata.
 export const TERRAIN_EXAGGERATION = 1.5; // WEB-018: placeholder
 export const terrainSource = () => ({ type: 'raster-dem' as const, url: 'pmtiles://' + asset('data/terrain.pmtiles'), encoding: 'terrarium' as const, tileSize: 256, attribution: TERRAIN_ATTRIBUTION });
 // MapLibre draws better when hillshade and 3D terrain read separate sources; both point at the same file.
-export const hillshadeLayer: LayerSpecification = {
-  id: 'hillshade', type: 'hillshade', source: 'terrain-hillshade',
-  paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#4d4a40', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#6b665a' },
+// UI-022: dark hillshade keeps its shadows and dims its highlights, so ridges read without glare.
+export const hillshadeLayer = (dark: boolean): LayerSpecification => {
+  const M = mapColors(dark);
+  return { id: 'hillshade', type: 'hillshade', source: 'terrain-hillshade',
+    paint: { 'hillshade-exaggeration': M.shade, 'hillshade-shadow-color': M.shadow, 'hillshade-highlight-color': M.highlight, 'hillshade-accent-color': M.accent } };
 };
+/** UI-022: the sky above the tilted 3D map, in the theme's colours. */
+export const skyFor = (dark: boolean) => { const M = mapColors(dark); return { 'sky-color': M.sky, 'horizon-color': M.horizon, 'fog-color': M.horizon }; };
 
 /** Absolute URL for a file served next to the app, so it works from any path the site is served at. */
 export const asset = (path: string) => new URL(path, document.baseURI).href;
 
-/** WEB-002; UI-022: the light or dark basemap, chosen from the system theme when the map opens. */
+/** WEB-002; UI-022: the light or dark basemap and overlays. MapView applies a new theme's paint in place when the theme changes. */
 export function buildStyle(dark = false): StyleSpecification {
-  const C = railColors(dark), T = townColors(dark);
+  const C = railColors(dark), T = townColors(dark), M = mapColors(dark), S = spikeColors(dark);
   const base = layers('protomaps', namedFlavor(dark ? 'dark' : 'light'), { lang: 'en' }).filter((l) => !('layout' in l && l.layout && 'icon-image' in l.layout));
   return {
     version: 8,
+    sky: skyFor(dark), // UI-022
     glyphs: asset('fonts/') + '{fontstack}/{range}.pbf',
     sources: {
       protomaps: { type: 'vector', url: 'pmtiles://' + asset('data/basemap.pmtiles'), attribution: `${PROTOMAPS_ATTRIBUTION} ${OSM_ATTRIBUTION}` },
@@ -92,22 +98,22 @@ export function buildStyle(dark = false): StyleSpecification {
       ...base,
       ...railLayers(C, dark),
       // SVC-016: curated projects, dashed in their mode colour over a casing coloured by status.
-      { id: 'project-casing', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'status'], 'construction', C.construction, 'existing', C.construction, 'funded', '#ffffff', '#e8eef0'], 'line-width': 7, 'line-opacity': 0.9 } },
+      { id: 'project-casing', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'status'], 'construction', C.construction, 'existing', C.construction, 'funded', M.funded, M.projectOther], 'line-width': 7, 'line-opacity': 0.9 } },
       { id: 'project-lines', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-dasharray': [2, 1.2] } },
       { id: 'project-stations', type: 'circle', source: 'projects', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': T.fill, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
       // SVC-010: today's services, beneath the user's lines and thinner than them.
       { id: 'existing-lines', type: 'line', source: 'existing', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 4], 'line-opacity': 0.85 } },
-      { id: 'existing-stations', type: 'circle', source: 'existing', filter: ['==', ['geometry-type'], 'Point'], minzoom: 8, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
+      { id: 'existing-stations', type: 'circle', source: 'existing', filter: ['==', ['geometry-type'], 'Point'], minzoom: 8, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 4], 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
       // UI-024: other proposals shown beside the open one, in their list colours, beneath the open proposal.
-      { id: 'overlay-casing', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 } },
+      { id: 'overlay-casing', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': M.surface, 'line-width': 6, 'line-opacity': 0.8 } },
       { id: 'overlay-lines', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-opacity': 0.9 } },
-      { id: 'overlay-stations', type: 'circle', source: 'overlays', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
+      { id: 'overlay-stations', type: 'circle', source: 'overlays', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
       { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], 20, 2.5, 850, 10], 'circle-color': T.fill, 'circle-stroke-color': T.stroke, 'circle-stroke-width': 1.2, 'circle-opacity': SMALL_TOWNS_LATER(0.9), 'circle-stroke-opacity': SMALL_TOWNS_LATER(1) } },
       { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.8, 'text-opacity': SMALL_TOWNS_LATER(1) } },
       // WEB-017: heights from the ground (base 0), so columns stand on terrain if it is added later.
-      { id: 'spikes', type: 'fill-extrusion', source: 'spikes', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['case', ['get', 'est'], SPIKE_COLORS.est, SPIKE_COLORS.counted], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.85 } },
+      { id: 'spikes', type: 'fill-extrusion', source: 'spikes', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['case', ['get', 'est'], S.est, S.counted], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.85 } },
       // WEB-020: a segment is drawn as its runs; viaducts get a dark casing, tunnels a dashed, faded line of their own.
-      { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'run'], 'viaduct'], '#13242e', '#ffffff'], 'line-width': ['+', ['get', 'width'], ['case', ['==', ['get', 'run'], 'viaduct'], 5, 3]] } },
+      { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'run'], 'viaduct'], M.viaduct, M.surface], 'line-width': ['+', ['get', 'width'], ['case', ['==', ['get', 'run'], 'viaduct'], 5, 3]] } },
       { id: 'proposal-tunnels', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'run'], 'tunnel']], paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.25, 0.5], 'line-dasharray': [1.2, 0.8] } },
       { id: 'proposal-lines', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.5, 1] } },
       // UI-018: high speed carries a light centre stripe, so modes differ by shape as well as colour.
@@ -117,8 +123,8 @@ export function buildStyle(dark = false): StyleSpecification {
       { id: 'catchment-edge', type: 'line', source: 'catchment', paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } },
       { id: 'preview', type: 'line', source: 'preview', paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.5, 1.2], 'line-opacity': 0.85 } },
       // WEB-016: bend points, shown on the selected line only.
-      { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 4, 'circle-color': 'rgba(255,255,255,0.6)', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
-      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['in', ['get', 'mode'], ['literal', ['tram', 'brt']]], 4, 5.5], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } },
+      { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 4, 'circle-color': M.bend, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
+      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['in', ['get', 'mode'], ['literal', ['tram', 'brt']]], 4, 5.5], 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } },
     ],
   };
 }

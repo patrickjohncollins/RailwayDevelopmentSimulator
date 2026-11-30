@@ -11,7 +11,8 @@ import { MODES, analyzeLine, km, skey, type Line, type ModeId, type Proposal, ty
 import { addBend, freehandVia, linePath, moveBend, moveStation, removeBend, removeStation, segmentPath, insertStation } from './lib/bends.ts';
 import { previewSegment, type Tool } from './lib/preview.ts';
 import { catchment, circle } from './lib/cards.ts';
-import { buildStyle, hillshadeLayer, RAIL_LAYERS, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
+import { buildStyle, hillshadeLayer, RAIL_LAYERS, skyFor, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
+import { prefersDark } from './theme.ts';
 import { lineSlices, viewForKey } from './lib/terrain.ts';
 import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
@@ -35,6 +36,8 @@ interface Props {
   /** WEB-018: the region has terrain tiles, and whether the 3D view is on. */
   hasTerrain: boolean;
   terrain3d: boolean;
+  /** UI-022: the app's theme; the map restyles in place when it changes. */
+  dark: boolean;
   /** SVC-010: today's services to draw (empty when switched off). */
   existing: ServiceLine[];
   feeds: ServiceFeed[];
@@ -62,8 +65,6 @@ const TILT_3D = 45, MAX_DRAW_PITCH = 50; // WEB-018, WEB-019: 3D starts at 45°;
 const TILT_HINT = { title: 'Tilt the map down to draw', lines: [`Drawing works up to ${MAX_DRAW_PITCH}° of tilt`] };
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(1) + 'B' : '$' + Math.round(m) + 'M');
 const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram', 'brt'];
-/** UI-022: the basemap follows the system theme when the map opens. */
-const prefersDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
 const compactAttribution = () => innerWidth < 900; // UI-022: placeholder breakpoint, matches UI-020
 /** UI-006: the model's people first, then town centres inside the circle, in words when there are none. */
 const catchmentLines = (c: { radius: number; covered: number; towns: number; model: number }) => [
@@ -93,13 +94,15 @@ export function MapView(props: Props) {
     | { kind: 'bend'; li: number; si: number; bi: number; line: Line; moved: boolean };
   const drag = useRef<Drag | null>(null);
   const osmOpacity = useRef(new Map<string, number>()); // UI-018: each OSM layer's own opacity
+  const shownDark = useRef(false); // UI-022: the theme the map is painted in
 
   // Create the map once.
   useEffect(() => {
     if (!protocolAdded) { maplibregl.addProtocol('pmtiles', new Protocol().tile); protocolAdded = true; }
     const { region } = live.current;
+    shownDark.current = prefersDark(); // UI-022: applyTheme repaints the map when the theme changes
     const map = new maplibregl.Map({
-      container: el.current!, style: buildStyle(prefersDark()), bounds: region.bbox as [number, number, number, number],
+      container: el.current!, style: buildStyle(shownDark.current), bounds: region.bbox as [number, number, number, number],
       minZoom: 6, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018, WEB-026: right-drag rotates and tilts once 3D enables it
       attributionControl: false, // SVC-007: added below, and replaced when today's services change
     });
@@ -114,6 +117,7 @@ export function MapView(props: Props) {
 
     map.on('load', () => {
       ready.current = true;
+      applyTheme(); // UI-022: in case the theme changed while the map loaded
       applyTerrain();
       (map.getSource('towns') as GeoJSONSource).setData({
         type: 'FeatureCollection',
@@ -366,7 +370,7 @@ export function MapView(props: Props) {
     map.addSource('terrain', terrainSource());
     map.addSource('terrain-hillshade', terrainSource());
     const before = map.getStyle().layers.find((l) => l.id.startsWith('roads') || l.id.startsWith('rail-'))?.id;
-    map.addLayer(hillshadeLayer, before);
+    map.addLayer(hillshadeLayer(live.current.dark), before);
     apply3d();
   }
   /** WEB-018, WEB-026: 3D terrain on or off. In 3D the mouse and two fingers rotate and tilt; the flat map stays north-up. */
@@ -393,6 +397,27 @@ export function MapView(props: Props) {
       map.easeTo({ pitch: live.current.spikes ? SPIKE_PITCH : 0, bearing: 0 }); // WEB-017 keeps its own tilt
     }
   }
+  /** UI-022: a theme change repaints every layer in place (the light and dark styles share layer ids), so sources, the view and 3D stay as they are. */
+  function applyTheme() {
+    const map = mapRef.current;
+    if (!map || !ready.current) return;
+    const dark = live.current.dark;
+    if (shownDark.current === dark) return;
+    shownDark.current = dark;
+    const next = [...buildStyle(dark).layers, hillshadeLayer(dark)];
+    const now = new Map(map.getStyle().layers.map((l) => [l.id, l]));
+    for (const l of next) {
+      const cur = now.get(l.id);
+      if (!cur) continue;
+      const paint = ('paint' in l ? l.paint : undefined) as Record<string, unknown> | undefined, old = ('paint' in cur ? cur.paint : undefined) as Record<string, unknown> | undefined;
+      for (const k of new Set([...Object.keys(old ?? {}), ...Object.keys(paint ?? {})])) {
+        if (JSON.stringify(old?.[k]) !== JSON.stringify(paint?.[k])) map.setPaintProperty(l.id, k as never, paint?.[k] as never);
+      }
+    }
+    map.setSky(skyFor(dark));
+    drawServices(); // UI-018: puts back the OSM layers' dimming
+  }
+  useEffect(applyTheme, [props.dark]);
   useEffect(applyTerrain, [props.hasTerrain]);
   useEffect(apply3d, [props.terrain3d]);
   // WEB-026: Shift and the arrow keys rotate and tilt the 3D map, and N turns it north.

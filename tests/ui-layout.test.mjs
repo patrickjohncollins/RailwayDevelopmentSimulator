@@ -6,7 +6,7 @@ import * as E from '../packages/engine/src/index.ts';
 import { beforeAfter, busiest, proposalChanges, tripChanges, GRADE_BANDS } from '../apps/web/src/lib/results.ts';
 import { legendGroups, shortName } from '../apps/web/src/lib/legend.ts';
 import { warningSummary, lineWarnings } from '../apps/web/src/lib/preview.ts';
-import { RAIL_COLORS, RAIL_COLORS_DARK } from '../apps/web/src/lib/colors.ts';
+import { RAIL_COLORS, RAIL_COLORS_DARK, mapColors, railColors, townColors } from '../apps/web/src/lib/colors.ts';
 
 const R = E.COLORADO;
 const at = (n) => { const p = R.places.find((x) => x.n === n); return { id: p.id, name: n, lon: p.lon, lat: p.lat }; };
@@ -72,4 +72,18 @@ test('UI-021 grade warnings become one sentence; spacing warnings stay one by on
   assert.match(hw.spacing[0].text, /^Stations .* apart, high speed minimum 15\.0 km$/);
   const flat = line('reg', [at('Denver'), at('Boulder')]);
   assert.equal(warningSummary(flat, E.analyzeLine(flat, R).segs).text, null);
+});
+
+test('UI-022 map labels keep AA contrast in both themes, and dark map surfaces are dark', () => {
+  const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const dark of [false, true]) {
+    const T = townColors(dark), M = mapColors(dark), C = railColors(dark);
+    assert.ok(ratio(T.text, T.halo) >= 4.5, `town labels (${dark ? 'dark' : 'light'})`);
+    assert.ok(ratio(C.main, M.surface) >= 4.5, `station labels (${dark ? 'dark' : 'light'})`);
+    assert.ok(ratio(M.spikeCounted, M.sky) >= 3, `counted spikes stand out (${dark ? 'dark' : 'light'})`);
+  }
+  const D = mapColors(true);
+  for (const k of ['surface', 'sky', 'shadow', 'accent']) assert.ok(lum(D[k]) < 0.05, `${k} is dark in the dark theme`);
+  assert.ok(lum(D.highlight) < 0.2, 'dark hillshade highlights are dimmed');
 });

@@ -8,7 +8,8 @@ import { regionFiles } from './lib/dataFiles.ts';
 const loadDrafts = () => import('./lib/drafts.ts');
 import { proposalFromHash, proposalHash } from './lib/share.ts';
 import { start, push, undo, redo, type History } from './lib/history.ts';
-import { asset, SPIKE_COLORS } from './mapStyle.ts';
+import { asset, spikeColors } from './mapStyle.ts';
+import { useDarkTheme } from './theme.ts';
 import { removeLastStation } from './lib/bends.ts';
 import { TOOLS, lineWarnings, toolForKey, warningSummary, type Tool } from './lib/preview.ts';
 import { beforeAfter, busiest, proposalChanges, tripChanges, GRADE_BANDS } from './lib/results.ts';
@@ -82,6 +83,7 @@ const LINE_TOOL = (t: Tool): t is ModeId => t === 'hsr' || t === 'reg' || t === 
 
 function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; hasTerrain: boolean; services: ServicesFile }) {
   const [terrain3d, setTerrain3d] = useState(false);
+  const dark = useDarkTheme(); // UI-022
   const fromHash = useMemo(() => proposalFromHash(location.hash, region), [region]);
   const [welcome, setWelcome] = useState(() => !fromHash && !seenWelcome()); // UI-019
   const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? blank())); // UI-019: a blank proposal unless the address holds one);
@@ -209,7 +211,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   return (
     <div className={'app sheet-' + sheet}>
       <div className="mapwrap">
-        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d} tool={tool} onStartLine={startLine} onCard={setCard}
+        <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d} dark={dark} tool={tool} onStartLine={startLine} onCard={setCard}
           existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt} overlays={overlays}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
@@ -454,7 +456,7 @@ function Discussion({ proposal, anchors, onAdd }: { proposal: Proposal; anchors:
 /** UI-015: the grouped legend, collapsible, closed at first on phones. */
 function Legend({ spikes, onSpikes, existing, planned, shown }: { spikes: boolean; onSpikes(on: boolean): void; existing: { name: string; color?: string }[]; planned: boolean; shown: { name: string; color: string }[] }) {
   const [open, setOpen] = useState(() => !narrow());
-  const dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+  const dark = useDarkTheme(), S = spikeColors(dark); // UI-022: swatches follow the theme as it changes
   const groups = useMemo(() => legendGroups({ existing, planned, dark, shown }), [existing, planned, dark, shown]);
   return <div className={'legend' + (open ? ' open' : '')}>
     <button className="legendbtn" aria-expanded={open} aria-controls="legend-body" onClick={() => setOpen(!open)}>Legend {open ? '▾' : '▴'}</button>
@@ -462,7 +464,7 @@ function Legend({ spikes, onSpikes, existing, planned, shown }: { spikes: boolea
       {groups.map((g) => <div key={g.title} className="lgroup"><h3>{g.title}</h3>{g.items.map((it) => <span key={it.label}><i className="sw" style={{ background: it.swatch }} />{it.label}</span>)}</div>)}
       {/* WEB-017 */}
       <label className="check spikes"><input type="checkbox" checked={spikes} onChange={(e) => onSpikes(e.target.checked)} /> Population spikes</label>
-      {spikes && <><span><i className="sw" style={{ background: SPIKE_COLORS.counted }} />Counted population</span><span><i className="sw" style={{ background: SPIKE_COLORS.est }} />Estimated population</span>
+      {spikes && <><span><i className="sw" style={{ background: S.counted }} />Counted population</span><span><i className="sw" style={{ background: S.est }} />Estimated population</span>
         <span className="small">One spike per 20,000 people</span></>}
     </div>}
   </div>;
