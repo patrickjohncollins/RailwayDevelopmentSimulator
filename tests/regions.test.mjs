@@ -39,12 +39,12 @@ test('DATA-017 the areas\' curated files are joined, feeds once and the first ar
   assert.match(workflow, /merge-curated\.mjs "\$REGION" build\/curated\.json \$CURATED_FILES/);
 });
 
-test('DATA-017 SVC-001 the neighbouring states region joins five states, with a curated Cheyenne link and unpublished local feeds', () => {
+test('DATA-017 SVC-001 the neighbouring states region joins all seven neighbours, with a curated Cheyenne link and unpublished local feeds', () => {
   const m = read('colorado-neighbours.json');
-  assert.deepEqual(m.areas.map((a) => a.name), ['Colorado', 'Wyoming', 'Utah', 'New Mexico', 'Arizona']);
-  assert.equal(buildEnv(m).CENSUS_STATES, 'Colorado:co,Wyoming:wy,Utah:ut,New_Mexico:nm,Arizona:az');
+  assert.deepEqual(m.areas.map((a) => a.name), ['Colorado', 'Wyoming', 'Utah', 'New Mexico', 'Arizona', 'Kansas', 'Nebraska', 'Oklahoma']);
+  assert.equal(buildEnv(m).CENSUS_STATES, 'Colorado:co,Wyoming:wy,Utah:ut,New_Mexico:nm,Arizona:az,Kansas:ks,Nebraska:ne,Oklahoma:ok');
   // SVC-001: feeds whose terms do not clearly allow derived data are listed but not published.
-  for (const slug of ['utah', 'new-mexico', 'arizona']) {
+  for (const slug of ['utah', 'new-mexico', 'arizona', 'kansas', 'nebraska', 'oklahoma']) {
     const c = JSON.parse(readFileSync(join(root, 'data/curated', `${slug}.json`), 'utf8'));
     for (const f of c.gtfs) { assert.equal(f.publishDerived, false, f.id); assert.match(f.terms, /^https?:\/\//); }
   }
@@ -185,7 +185,7 @@ test('CAL-009 each state of a region gets its own fitted profiles, and a state w
   // One fitted file keeps CAL-008's plain ids.
   const one = convert([], { id: 't', name: 'T', bbox: [-111, 36, -102, 45], fitted: [co] });
   assert.deepEqual(Object.keys(one.region.profiles), ['commute', 'resort']);
-  assert.equal(buildEnv(read('colorado-neighbours.json')).TMAS_STATES, '08:CO 56:WY 49:UT 35:NM 04:AZ');
+  assert.equal(buildEnv(read('colorado-neighbours.json')).TMAS_STATES, '08:CO 56:WY 49:UT 35:NM 04:AZ 20:KS 31:NE 40:OK');
   const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
   assert.match(workflow, /for ENTRY in \$TMAS_STATES/);
 });

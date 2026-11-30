@@ -192,7 +192,7 @@ test('SVC-021 hand-entered existing lines join the baseline, are not offered as 
   assert.equal(isProposed(pr('existing')), false);
   assert.equal(isProposed(pr('proposed')), true);
   let n = 0;
-  for (const file of ['utah', 'new-mexico', 'arizona']) {
+  for (const file of ['utah', 'new-mexico', 'arizona', 'oklahoma']) {
     const c = JSON.parse(readFileSync(new URL(`../data/curated/${file}.json`, import.meta.url), 'utf8'));
     for (const p of (c.projects ?? []).filter((p) => p.status === 'existing')) {
       n++;
@@ -200,7 +200,7 @@ test('SVC-021 hand-entered existing lines join the baseline, are not offered as 
       assert.match(p.note, /approximate/i, p.name);
     }
   }
-  assert.ok(n >= 7, `expected the seven hand-entered lines, found ${n}`);
+  assert.ok(n >= 8, `expected the eight hand-entered lines, found ${n}`);
 });
 
 // ---------- Buses in today's services (SVC-019, SVC-020, SIM-040) ----------
