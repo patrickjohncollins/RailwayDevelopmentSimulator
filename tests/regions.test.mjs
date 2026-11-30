@@ -34,6 +34,9 @@ test('DATA-017 the areas\' curated files are joined, feeds once and the first ar
   assert.equal(curated.visitors.Jackson, 4);
   assert.equal(curated.ranges.length, co.ranges.length + wy.ranges.length);
   assert.deepEqual(clashes, ['visitors.Denver']);
+  // DATA-010: SIM-038 commuters and SIM-039 parking minutes survive the merge
+  assert.deepEqual(curated.commuters.Aspen, co.commuters.Aspen);
+  assert.equal(curated.parking.Aspen, co.parking.Aspen);
   const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
   assert.doesNotMatch(workflow, /data\/curated\/\$REGION/);
   assert.match(workflow, /merge-curated\.mjs "\$REGION" build\/curated\.json \$CURATED_FILES/);
