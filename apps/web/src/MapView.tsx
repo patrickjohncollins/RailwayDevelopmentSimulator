@@ -38,7 +38,8 @@ interface Props {
   /** SVC-010: today's services to draw (empty when switched off). */
   existing: ServiceLine[];
   feeds: ServiceFeed[];
-  /** SVC-014, SVC-016: planned and under-construction lines, shown when `planned` is on. */
+  /** SVC-014, SVC-016: lines under construction, shown when `planned` is on; `servicesOn` shows hand-entered lines running today. */
+  servicesOn: boolean;
   projects: Project[];
   planned: boolean;
   onAdoptProject(i: number): void;
@@ -307,7 +308,7 @@ export function MapView(props: Props) {
         }
         return;
       }
-      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'project-lines', 'project-stations', 'overlay-lines', 'overlay-stations', 'existing-lines', 'existing-stations', 'rail-construction', 'rail-proposed', ...RAIL_LAYERS] });
+      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'project-lines', 'project-stations', 'overlay-lines', 'overlay-stations', 'existing-lines', 'existing-stations', 'rail-construction', ...RAIL_LAYERS] });
       const f = hits[0];
       if (!f || f.layer.id === 'proposal-bends') return;
       if (f.layer.id === 'proposal-lines' || f.layer.id === 'proposal-tunnels') {
@@ -340,8 +341,8 @@ export function MapView(props: Props) {
         }
       } else if (f.layer.id.startsWith('overlay')) { // UI-024: names only, as text
         d = { title: String(f.properties.name ?? ''), lines: ['Shown for comparison; not scored'] };
-      } else if (f.layer.id === 'rail-construction' || f.layer.id === 'rail-proposed') {
-        d = { ...d, lines: [f.layer.id === 'rail-construction' ? 'Under construction (OpenStreetMap)' : 'Proposed (OpenStreetMap)', ...d.lines.filter((x) => !x.startsWith('Type'))] };
+      } else if (f.layer.id === 'rail-construction') {
+        d = { ...d, lines: [f.layer.id === 'rail-construction' ? 'Under construction (OpenStreetMap)' : '', ...d.lines.filter((x) => !x.startsWith('Type'))] };
       }
       const box = document.createElement('div'), h = document.createElement('strong');
       h.textContent = d.title; box.append(h);
@@ -436,21 +437,24 @@ export function MapView(props: Props) {
     });
     (map.getSource('existing') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: ex });
     const pf: Feature[] = [];
-    if (planned) projects.forEach((p, pi) => {
+    // SVC-016: projects under construction show with the construction control, hand-entered lines running today with
+    // today's services; funded and proposed projects are not drawn (decision 0056), but open as proposals (SHR-005).
+    projects.forEach((p, pi) => {
+      if (!(p.status === 'construction' ? planned : p.status === 'existing' ? live.current.servicesOn : false)) return;
       const color = MODES[p.mode].col;
       pf.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(p.st) }, properties: { pi, color, status: p.status } });
       p.st.forEach((s) => pf.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { pi, color } }));
     });
     (map.getSource('projects') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: pf });
     (map.getSource('overlays') as GeoJSONSource | undefined)?.setData(overlayFeatures(live.current.overlays) as never); // UI-024
-    for (const id of ['rail-construction', 'rail-proposed']) map.setLayoutProperty(id, 'visibility', planned ? 'visible' : 'none');
+    map.setLayoutProperty('rail-construction', 'visibility', planned ? 'visible' : 'none'); // SVC-014
     // UI-018: while today's services are drawn, OpenStreetMap railways step back so the services read above them.
     for (const id of RAIL_LAYERS) {
       if (!osmOpacity.current.has(id)) osmOpacity.current.set(id, (map.getPaintProperty(id, 'line-opacity') as number | undefined) ?? 1);
       map.setPaintProperty(id, 'line-opacity', osmOpacity.current.get(id)! * (existing.length ? OSM_DIMMED : 1));
     }
   }
-  useEffect(drawServices, [props.existing, props.projects, props.planned, props.overlays]);
+  useEffect(drawServices, [props.existing, props.projects, props.planned, props.servicesOn, props.overlays]);
 
   // SVC-007: while today's services are drawn, the map's attribution names each agency's terms.
   const servicesCredit = props.existing.length ? servicesAttribution(props.feeds.filter((f) => props.existing.some((l) => l.feed === f.id))) : '';

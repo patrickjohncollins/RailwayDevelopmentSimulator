@@ -122,7 +122,7 @@ The side panel SHALL open with the app's name, then four tabs: **Lines** (undo, 
 ### UI-015 Grouped legend
 Status: Implemented · Verification: test
 
-The map legend SHALL group its entries as: **Your proposal** (high speed, regional, tram, and tunnel runs); **Today's services**, when shown (SVC-010), with one entry per distinct line colour naming the lines drawn in it by their short names where they have them ("W Line"), at most 12 entries plus "and N more"; **Planned**, when shown (SVC-014, SVC-016); and **Railway map (OpenStreetMap)** with an entry for every style the map draws, including tram and subway. No two entries in different groups SHALL use the same swatch. The legend SHALL collapse to a single "Legend" button and SHALL start collapsed under 900 px wide (placeholder). Swatches SHALL be readable in light and dark themes (UI-022).
+The map legend SHALL group its entries as: **Your proposal** (high speed, regional, tram, and tunnel runs); **Today's services**, when shown (SVC-010), with one entry per distinct line colour naming the lines drawn in it by their short names where they have them ("W Line"), at most 12 entries plus "and N more"; **Under construction**, when shown (SVC-014, SVC-016); and **Railway map (OpenStreetMap)** with an entry for every style the map draws, including tram and subway. No two entries in different groups SHALL use the same swatch. The legend SHALL collapse to a single "Legend" button and SHALL start collapsed under 900 px wide (placeholder). Swatches SHALL be readable in light and dark themes (UI-022).
 
 Acceptance:
 - Given today's services are on, when the legend opens, then RTD's lines appear in their own colours under Today's services, and Tram and Subway appear under Railway map.

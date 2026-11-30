@@ -29,10 +29,10 @@ export function legendGroups(o: { existing: { name: string; color?: string }[]; 
     if (rows.length > MAX_SERVICE_ROWS) items.push({ label: `and ${rows.length - MAX_SERVICE_ROWS} more`, swatch: 'none' });
     groups.push({ title: "Today's services", items });
   }
-  if (o.planned) groups.push({ title: 'Planned', items: [
-    { label: 'Planned project (in its mode colour)', swatch: dashed(C.other, 6, 3) },
-    { label: 'Under construction', swatch: dashed(C.construction, 6, 3) },
-    { label: 'Proposed (OpenStreetMap)', swatch: dashed(C.proposed, 2, 3) },
+  // SVC-014, SVC-016: only lines under construction; planned lines are not drawn (decision 0056).
+  if (o.planned) groups.push({ title: 'Under construction', items: [
+    { label: 'Project (in its mode colour)', swatch: dashed(C.other, 6, 3) },
+    { label: 'Railway (OpenStreetMap)', swatch: dashed(C.construction, 6, 3) },
   ] });
   groups.push({ title: 'Railway map (OpenStreetMap)', items: [
     { label: 'Mainline', swatch: solid(C.main) },
