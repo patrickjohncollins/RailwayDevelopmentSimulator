@@ -36,7 +36,7 @@ The engine SHALL define four modes with these parameters (bus rapid transit sinc
 
 | Parameter | High speed (`hsr`) | Regional (`reg`) | Tram (`tram`) | Bus rapid transit (`brt`) |
 | --- | --- | --- | --- | --- |
-| Top speed, km/h | 300 | 130 | 50 | 50 |
+| Top speed, km/h | 300 | 130 | 50 | 50 in cities, 80 outside them (SIM-037) |
 | Maximum grade | 3.5% | 3.0% | 7.0% | 10% |
 | New build, $M per km | 60 | 20 | 30 | 10 |
 | Upgrade of an existing corridor, $M per km | 30 | 6 | 30 | 10 |
@@ -83,7 +83,7 @@ Acceptance:
 ### SIM-007 Run time
 Status: Implemented · Verification: test
 
-Effective speed SHALL be top speed × (1 − 0.5 × `m`) for high speed, top speed × (1 − 0.35 × `m`) for regional, and top speed for tram. Segment time in minutes SHALL be length / speed × 60 + stop penalty + dwell.
+Effective speed SHALL be top speed × (1 − 0.5 × `m`) for high speed, top speed × (1 − 0.35 × `m`) for regional, top speed for tram, and for bus rapid transit the harmonic mean of top speed in cities and highway speed outside them (SIM-037). Segment time in minutes SHALL be length / speed × 60 + stop penalty + dwell.
 
 ### SIM-008 Line operating plan and cost
 Status: Implemented · Verification: test
@@ -113,7 +113,8 @@ For each station pair, with straight distance `d` and terrain index `m` sampled 
 - car distance SHALL be `d` × (1.2 + 0.3 × `m`);
 - car speed SHALL be 100 − 35 × `m` km/h;
 - car time SHALL be car distance / speed × 60 + 10 minutes for parking;
-- when the ski traffic option is on and `m` > 0.15, car time SHALL be multiplied by 1.35.
+- when the ski traffic option is on and `m` > 0.15, car time SHALL be multiplied by 1.35;
+- the extra parking minutes of SIM-039 SHALL then be added.
 
 ### SIM-011 Ridership between stations
 Status: Implemented · Verification: test
@@ -121,7 +122,7 @@ Status: Implemented · Verification: test
 For each station pair at least 6 km apart that the network connects:
 - rail time SHALL be the routed time (SIM-009) + 8 minutes of access;
 - rail share SHALL be 0.5 / (1 + e^((rail time − car time) / 25));
-- one-way daily trips SHALL be 0.012 × M_a × M_b / max(d, 5)^1.4 × share, where M is the station's demand mass from its shared catchment (SIM-034). With catchments set to `each`, M SHALL be P^0.75, where P is station population (SIM-012);
+- one-way daily trips SHALL be (0.012 × M_a × M_b / max(d, 5)^1.4 + the pair's commuter trips of SIM-038) × share, where M is the station's demand mass from its shared catchment (SIM-034). With catchments set to `each`, M SHALL be P^0.75, where P is station population (SIM-012);
 - pairs with fewer than 1 one-way trip SHALL be dropped, and pairs under 15 km served only by trams SHALL be skipped (SIM-013 covers them);
 - daily riders for the pair SHALL be twice the one-way trips, and SHALL be added to every line on the path.
 
@@ -371,10 +372,32 @@ Acceptance:
 ### SIM-037 Bus rapid transit
 Status: Implemented · Verification: test
 
-Bus rapid transit (`brt`, SIM-002) SHALL be an urban mode alongside tram: buses in their own lanes with stations, off-board fares and level boarding, as the ITDP BRT Standard's basics describe. Every rule this spec gives trams for urban service SHALL apply to it: an existing-corridor share of 0 (SIM-003), speed equal to top speed (SIM-005), skipping pairs under 15 km served only by urban modes (SIM-011), local riders (SIM-013), the local fare (SIM-014) and catchments shared among urban stops (SIM-034). A BRT line's local riders SHALL be 0.8 times a tram line's with the same stops, headway and hours. Its parameters and the 0.8 are placeholders (decision 0044).
+Bus rapid transit (`brt`, SIM-002) SHALL be an urban mode alongside tram: buses in their own lanes with stations, off-board fares and level boarding, as the ITDP BRT Standard's basics describe. Every rule this spec gives trams for urban service SHALL apply to it: an existing-corridor share of 0 (SIM-003), speed equal to top speed (SIM-005), skipping pairs under 15 km served only by urban modes (SIM-011), local riders (SIM-013), the local fare (SIM-014) and catchments shared among urban stops (SIM-034). A BRT line's local riders SHALL be 0.8 times a tram line's with the same stops, headway and hours. Outside cities a bus runs on the highway: its speed on a segment SHALL be 1 / (u / 50 + (1 − u) / 80) km/h, where u is the segment's urban share used by SIM-006 (points where the urban kernel exceeds 150,000), so a city segment keeps the 50 km/h top speed and a rural one runs at 80 km/h (decision 0054). Its parameters, the 0.8 and the 80 km/h are placeholders; 80 km/h gives about one hour from Glenwood Springs to Aspen, which is RFTA's published time for VelociRFTA.
 
 Acceptance:
 - On the same stops, a BRT line costs less to build than a tram line and carries fewer local riders.
 - A BRT line's segments never reuse an existing rail corridor.
+- A BRT segment between towns runs faster than the same segment in a city, and never faster than 80 km/h.
 
 Background: GAO-12-811 puts dedicated-lane BRT at $2M to $10M per mile and finds US BRT usually carries fewer riders than rail. Recent US lines cost $4M to $19M per mile (Oregon Metro case studies, 2024). East Colfax BRT is $255M for 8.5 miles and 28 stations, with buses every 4 minutes and 29,600 daily trips forecast, and an operating cost of $19.5M a year (FTA project profile), about $8 per bus-km. Cleveland's HealthLine went from 9,000 to 16,000 daily riders (NACTO).
+
+### SIM-038 Commuting into job centres
+Status: Implemented · Verification: test
+
+A place MAY carry the number of workers who come in from elsewhere each day (`jobsIn`) and the names of the places they live in (`jobsFrom`); without names they SHALL live in the places 6 to 80 km away. Each day, 0.8 of those workers SHALL travel, spread over their home places in proportion to population / max(d, 5)^1.4. These commuter trips SHALL go to the stations that draw each place, by the place's shares of SIM-034 (with catchments set to `each`, only to a station at the place itself), and SHALL be added to SIM-011's gravity trips for each station pair before the rail share applies. They SHALL be the same on every day type (CAL-004). Commuters to a place with no `jobsIn` add nothing, so regions without these values score as before. The 0.8 and the 80 km are placeholders (decision 0054).
+
+Acceptance:
+- Giving Aspen workers who come in from Basalt raises riders on an Aspen to Basalt line, and leaves a line elsewhere unchanged.
+- A place with no `jobsIn` changes no result.
+
+Background: the gravity model is symmetric and counts residents and visitors, so it misses the daily flow of workers into resort towns that cannot house them. The Greater Roaring Fork Regional Housing Study (2019, 2017 data) found that "the Aspen to Snowmass area imports an average of 7,500 workers per day, and Glenwood Springs is a net importer of 2,400 workers".
+
+### SIM-039 Parking at the destination
+Status: Implemented · Verification: test
+
+A place MAY carry extra minutes it takes to park a car there and walk to where one is going (`park`), beyond the 10 minutes of SIM-010, standing for scarce or paid parking. A station's parking minutes SHALL be the average over the places it draws, weighted by their SIM-034 mass (with catchments set to `each`, the minutes of the place at the station). For each station pair, the larger of the two stations' minutes SHALL be added to car time, since most trips between a resort town and elsewhere park in the resort town. The minutes are placeholders (decision 0054).
+
+Acceptance:
+- Adding parking minutes at Aspen raises the rail share of trips to Aspen and changes no pair that does not touch it.
+
+Background: Aspen keeps parking scarce on purpose and would rather workers and visitors use transit (Eno Center, VelociRFTA case study, 2025). RFTA's 2014 travel survey found 88% of commuters with free parking at work drive, against 60% of those without it.

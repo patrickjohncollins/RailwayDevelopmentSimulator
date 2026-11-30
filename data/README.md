@@ -32,7 +32,7 @@ node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
 - `scripts/osm-to-region.mjs`: the converter. Rules are in spec 004, DATA-009 to DATA-014.
 - `scripts/fit-profiles.mjs`: reads FHWA TMAS continuous count volumes for one state and fits the seasonal demand profiles (CAL-008). The converter adds them to the region file when given `--profiles`. The data build reads FHWA's twelve monthly `*_ccs_data.zip` files from the release `tmas-YEAR`, because FHWA refuses downloads from GitHub's servers; attach them there by hand. If the release is missing or the fit fails, the build carries on with placeholder profiles.
 - `scripts/census-places.mjs`: reads the places and 2020 populations from the Census redistricting data's geographic header file into an official places file (DATA-013). The converter merges it with OSM places when given `--places` (DATA-014).
-- `curated/<region>.json`: inputs OpenStreetMap doesn't have, such as visitor multipliers for resort towns and terrain ranges. All values are placeholders.
+- `curated/<region>.json`: inputs OpenStreetMap doesn't have, such as visitor multipliers for resort towns, workers who commute into job centres and parking minutes (SIM-038, SIM-039), and terrain ranges. All values are placeholders unless a note cites a source.
 
 ## Adding a region
 

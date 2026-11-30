@@ -162,6 +162,12 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
   let places = [];
   const railways = [], stations = [], railTiles = [], stationTiles = [];
   const visitors = curated.visitors || {}, profiles = curated.profiles || {}; // CAL-003 seasonal profile per town name
+  const commuters = curated.commuters || {}, parking = curated.parking || {}; // DATA-010: SIM-038 and SIM-039 inputs per town name
+  const extras = (p) => {
+    const c = commuters[p.n];
+    if (c) { p.jobsIn = c.jobs; if (c.from) p.jobsFrom = c.from; } else { delete p.jobsIn; delete p.jobsFrom; }
+    if (parking[p.n] != null) p.park = parking[p.n]; else delete p.park;
+  };
   for (const f of features) {
     const t = f.properties || {}, g = f.geometry;
     const osmId = t['@id'] != null ? `${t['@type'] || 'node'}/${t['@id']}` : undefined;
@@ -203,6 +209,7 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
     for (const p of places) if (p.popSrc === official.source && profiles[p.n]) p.prof = profiles[p.n]; // CAL-003
     popSources[official.source] = official.label;
   }
+  for (const p of places) extras(p); // DATA-010, after DATA-014 so official places get them too
   fillElevations(places);
   places.sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
   const region = { id, name, bbox, osmDate, source: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0', ranges: curated.ranges || [], popSources, places, railways, stations };

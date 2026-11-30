@@ -30,12 +30,14 @@ export function placeByName(region: Region, name: string): Place | undefined {
   return region.places.find((p) => p.n === name);
 }
 
-/** Tooltip lines for a place: population with its source or an estimate flag (WEB-006, WEB-017), elevation, visitors. */
+/** Tooltip lines for a place: population with its source or an estimate flag (WEB-006, WEB-017), elevation, visitors, workers coming in and parking (SIM-038, SIM-039). */
 export function placeLines(p: RegionPlace, popSources: Record<string, string>): string[] {
   const src = p.est ? ' (estimated)' : p.popSrc && popSources[p.popSrc] ? ` (${popSources[p.popSrc]})` : ' (OpenStreetMap)';
   return [
     `Population ${p.pop.toLocaleString('en-US')}${src}`,
     `Elevation ${Math.round(p.el).toLocaleString('en-US')} m${p.eleEst ? ' (estimated)' : ''}`,
     ...(p.vis ? [`Visitors add ${Math.round(p.vis * 100)}% to demand`] : []),
+    ...(p.jobsIn ? [`${p.jobsIn.toLocaleString('en-US')} workers come in each day`] : []), // SIM-038
+    ...(p.park ? [`Parking adds ${p.park} minutes by car`] : []), // SIM-039
   ];
 }

@@ -209,8 +209,15 @@ return { COLORADO, RANGES };
 const isUrban = (m        )          => m === 'tram' || m === 'brt';
                                       
 
-/** A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012), optional seasonal profile id (CAL-003). */
-                                                                                                                               
+/**
+ * A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012), optional seasonal profile id (CAL-003),
+ * optional workers who come in from elsewhere each day and the names of the places they live in (SIM-038),
+ * and optional minutes to park a car there (SIM-039).
+ */
+                        
+                                                                                                       
+                                                      
+ 
 
 /** Railway status used for corridor reuse (WEB-008). */
                                                                                                      
@@ -282,6 +289,8 @@ function seasonalFactors(p                   , region        )           {
                                                                                   
                                                             
                  
+                                                                                                            
+                 
  
 
 // ---------- SIM-002 Mode parameters ----------
@@ -291,7 +300,7 @@ const MODES                       = {
   reg: { n: 'Regional', vmax: 130, grade: 0.03, newC: 20, upgC: 6, st: 25, train: 12, tkm: 25, stop: 2.5, dwell: 1, curv: 1.12, col: '#1f5fbf', hw: 60 },
   tram: { n: 'Tram', vmax: 50, grade: 0.07, newC: 30, upgC: 30, st: 3, train: 4.5, tkm: 12, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#178a5c', hw: 10 },
   // SIM-037: bus rapid transit, placeholders from GAO-12-811, the East Colfax BRT FTA profile and US BRT case studies (decision 0044)
-  brt: { n: 'Bus rapid transit', vmax: 50, grade: 0.1, newC: 10, upgC: 10, st: 1.5, train: 1.2, tkm: 8, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#c25e00', hw: 8, local: 0.8 },
+  brt: { n: 'Bus rapid transit', vmax: 50, grade: 0.1, newC: 10, upgC: 10, st: 1.5, train: 1.2, tkm: 8, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#c25e00', hw: 8, local: 0.8, vroad: 80 },
 };
 
 // ---------- SIM-019 Terrain from mountain ranges ----------
@@ -514,11 +523,47 @@ const ACCESS = {
   linkKm: 2,
 };
 
+/** SIM-038: commuting into places that import workers. Placeholders, not calibrated (SIM-017). */
+const COMMUTE = {
+  /** Without a list of home places, commuters live within this many straight km of where they work, at least 6 km away. */
+  km: 80,
+  /** Share of those workers who travel on a given day (shifts, part-time, days off). */
+  day: 0.8,
+};
+
+/**
+ * SIM-038: one-way commuter trips a day from each home place to each place that imports workers, by place index.
+ * Workers are spread over the home places in proportion to pop / max(d, 5)^1.4. Sorted by place index (SIM-016).
+ */
+const flowCache = new WeakMap                                                        ();
+function commuterFlows(region        )                                                 {
+  const hit = flowCache.get(region);
+  if (hit) return hit;
+  const out                                                 = [], ix = new Map(region.places.map((p, i) => [p, i]));
+  const byName = new Map                ();
+  region.places.forEach((p, i) => { if (!byName.has(p.n)) byName.set(p.n, i); }); // places are sorted by population, so the largest wins
+  region.places.forEach((J, j) => {
+    if (!(J.jobsIn  > 0)) return;
+    const homes = J.jobsFrom
+      ? J.jobsFrom.map((n) => byName.get(n)).filter((h)              => h !== undefined && h !== j)
+      : townsNear(J, COMMUTE.km, region).filter((t) => km(J, t) >= 6).map((t) => ix.get(t) );
+    const w = homes.map((h) => region.places[h].pop / Math.pow(Math.max(km(J, region.places[h]), 5), 1.4));
+    const z = w.reduce((a, b) => a + b, 0);
+    if (z > 0) homes.forEach((h, k) => out.push({ job: j, home: h, trips: (COMMUTE.day * J.jobsIn  * w[k]) / z }));
+  });
+  flowCache.set(region, out);
+  return out;
+}
+
 /** SIM-034: minutes to reach a station `d` straight km away. */
 const accessMinutes = (d        )         => (d * ACCESS.detour) / ACCESS.kmh * 60;
 
 /** SIM-034: what a station draws from its catchment. pop: people (for display and tram riders); mass: Σ share × P^0.75 (SIM-011); f: CAL-003 factors per day type. */
-                                                                             
+                                   
+                                          
+                                                                 
+                
+ 
 
 /**
  * SIM-034: share every place between the given stations, so no person is counted at two stations.
@@ -526,7 +571,11 @@ const accessMinutes = (d        )         => (d * ACCESS.detour) / ACCESS.kmh * 
  * between the stations within kernel reach in proportion to e^(−access minutes / tau). Keys are SIM-009
  * station keys; sums run in station order, then region order (SIM-016).
  */
-function catchments(stations                      , region        , seasons = false)                                {
+function catchments(
+  stations                      , region        , seasons = false,
+  /** SIM-038: told each place's share at each station, by place index and station key. */
+  sink                                                      ,
+)                                {
   const ix = index(region), keys = [...stations.keys()];
   const reach = new Map                                               ();
   keys.forEach((k, s) => {
@@ -539,7 +588,7 @@ function catchments(stations                      , region        , seasons = fa
       l.push({ s, w: Math.exp(-d / r), a: Math.exp(-accessMinutes(d) / ACCESS.tau) });
     }
   });
-  const out = keys.map(()                   => ({ pop: 0, mass: 0, f: seasons ? DAY_TYPES.map(() => 0) : undefined }));
+  const out = keys.map(()                   => ({ pop: 0, mass: 0, f: seasons ? DAY_TYPES.map(() => 0) : undefined, park: 0 }));
   for (const i of [...reach.keys()].sort((x, y) => x - y)) {
     const t = region.places[i], P = t.pop * (1 + t.vis), l = reach.get(i) ;
     let cover = 0, pull = 0;
@@ -549,10 +598,15 @@ function catchments(stations                      , region        , seasons = fa
       const share = (cover * x.a) / pull, c = out[x.s], m = share * Math.pow(P, 0.75);
       c.pop += share * P;
       c.mass += m;
+      c.park  += m * (t.park ?? 0); // SIM-039: mass-weighted, normalised below
+      sink?.(i, keys[x.s], share);
       if (f) f.forEach((v, k) => (c.f [k] += m * v)); // CAL-003: mass-weighted, normalised below
     }
   }
-  for (const c of out) if (c.f) c.f = c.f.map((v) => (c.mass > 0 ? v / c.mass : 1));
+  for (const c of out) {
+    if (c.f) c.f = c.f.map((v) => (c.mass > 0 ? v / c.mass : 1));
+    c.park = c.mass > 0 ? c.park  / c.mass : 0;
+  }
   return new Map(keys.map((k, s) => [k, out[s]]));
 }
 
@@ -665,7 +719,8 @@ function seg(a         , b         , mode        , region        , cache        
   if (isUrban(mode)) ex = 0; // SIM-003, SIM-037
   const ea = elev(a, region, cache), eb = elev(b, region, cache), len = d * M.curv;
   const base = len * ((1 - ex) * M.newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
-  const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vmax;
+  // SIM-007; SIM-037: a bus runs at highway speed outside cities, so its speed is the harmonic mean over the two shares
+  const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vroad ? 1 / (urb / M.vmax + (1 - urb) / M.vroad) : M.vmax;
   const time = (len / v) * 60 + M.stop + M.dwell;
   if (region.elevation) { // SIM-022: grades, tunnels and viaducts from the elevation grid
     const t = demTrack(path, pieces, d, ea, eb, M, region.elevation);
@@ -835,8 +890,18 @@ function network(lines0        , opt                , region        )           
   const keys = [...nodes], lineRiders = lines.map(() => 0), pairs         = [];
   // SIM-034: share each place between the stations riders can board, so extra stops only add the people they newly serve
   const shared = opt.catchments !== 'each';
-  const C = shared ? catchments(info, region, !!opt.seasons) : new Map                          ();
+  const flows = commuterFlows(region), at = new Map                            (); // SIM-038: each place's share at each station
+  const C = shared ? catchments(info, region, !!opt.seasons, flows.length ? (i, k, f) => { let l = at.get(i); if (!l) at.set(i, (l = [])); l.push([k, f]); } : undefined) : new Map                          ();
+  if (!shared && flows.length) for (const k of nodes) { const t = place(region, info.get(k) .id); if (t) { const i = region.places.indexOf(t); if (!at.has(i)) at.set(i, []); at.get(i) .push([k, 1]); } }
   const mass = (k        , s         ) => (shared ? C.get(k) .mass : Math.pow(stationPop(s, region, cache), 0.75));
+  const park = (k        , s         ) => (shared ? C.get(k) .park  : place(region, s.id)?.park ?? 0); // SIM-039
+  // SIM-038: commuter trips between each pair of stations, from the place flows and each place's share at each station
+  const comms = new Map                ();
+  for (const F of flows) for (const [ka, fa] of at.get(F.job) ?? []) for (const [kb, fb] of at.get(F.home) ?? []) {
+    if (ka === kb) continue;
+    const pk = ka < kb ? ka + '>' + kb : kb + '>' + ka;
+    comms.set(pk, (comms.get(pk) ?? 0) + F.trips * fa * fb);
+  }
   // CAL-004: day types. Without seasons there is one 340-day average day, exactly as SIM-014.
   const types = opt.seasons ? DAY_TYPES : [{ id: 'average', n: 'Average day', days: 340, ski: !!opt.ski }];
   const allDays = types.reduce((s, d) => s + d.days, 0), w = types.map((d) => d.days / allDays);
@@ -851,12 +916,12 @@ function network(lines0        , opt                , region        )           
   let total = 0, rev = 0, carKm = 0;
   // CAL-004: SIM-011 ridership for each day type, × √(fa × fb), with ski traffic on ski days.
   // Kept out of the pair loop so the average-day path stays as fast as before (WEB-013).
-  const seasonal = (sa         , sb         , b        , d        , dCar        , tRail        , tCarN        , tCarS        , base        , prev                     ) => {
+  const seasonal = (sa         , sb         , b        , d        , dCar        , tRail        , tCarN        , tCarS        , base        , comm        , prev                     ) => {
     const fa = fac(sa), fb = fac(sb);
     let used                  = null, hsr = false, Tavg = 0;
     for (let k = 0; k < types.length; k++) {
       const share = 0.5 / (1 + Math.exp((tRail - (types[k].ski ? tCarS : tCarN)) / 25));
-      const T = base * share * Math.sqrt(fa[k] * fb[k]);
+      const T = (base * Math.sqrt(fa[k] * fb[k]) + comm) * share; // SIM-038: commuters are the same every day type
       if (T < 1) continue;
       if (!used) {
         used = pathLines(prev, b);
@@ -896,13 +961,15 @@ function network(lines0        , opt                , region        )           
       let m = 0;
       for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
       const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
-      const tCarN = (dCar / vCar) * 60 + 10, tCarS = m > 0.15 ? tCarN * 1.35 : tCarN;
+      const drive = (dCar / vCar) * 60 + 10, pk = Math.max(park(a, sa), park(b, sb)); // SIM-039
+      const tCarN = drive + pk, tCarS = (m > 0.15 ? drive * 1.35 : drive) + pk;
       const tRail = tr + 8;
       const base = (0.012 * mass(a, sa) * mass(b, sb)) / Math.pow(Math.max(d, 5), 1.4); // SIM-011, SIM-034
+      const comm = comms.size ? comms.get(a + '>' + b) ?? 0 : 0; // SIM-038 (keys are a < b here)
       if (!opt.seasons) {
         // SIM-011 ridership on the one average day, kept as lean as before seasons existed (WEB-013)
         const tCar = opt.ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
-        const T = base * share;
+        const T = (base + comm) * share;
         if (T < 1) continue;
         const used = pathLines(prev, b);
         if (!used.length) continue; // SIM-036: a trip made only by getting to another station rides no line
@@ -916,7 +983,7 @@ function network(lines0        , opt                , region        )           
         pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
         continue;
       }
-      seasonal(sa, sb, b, d, dCar, tRail, tCarN, tCarS, base, prev);
+      seasonal(sa, sb, b, d, dCar, tRail, tCarN, tCarS, base, comm, prev);
     }
   }
   // SIM-013 tram local riders (the same on every day type). SIM-034: tram stops share their people with each other.

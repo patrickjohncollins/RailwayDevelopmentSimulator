@@ -41,7 +41,7 @@ All user-supplied text (names, comments) SHALL be rendered as escaped text, neve
 ### SHR-005 Local save
 Status: Implemented · Verification: manual
 
-The user SHALL be able to save proposals in the browser and reopen them, and to open, from the proposal list of UI-024, the Colorado statewide draft in `docs/proposals/colorado` (decisions 0038 and 0051). It SHALL also offer, under "Real-world proposals", each curated project (SVC-015) that is funded or proposed but not under construction, opened as a new proposal of that one line, scored as new service, with a comment giving its status, expected opening, note, placeholder flag and source (decision 0042). Saving SHALL fail gracefully when browser storage is unavailable.
+The user SHALL be able to save proposals in the browser and reopen them, and to open, from the proposal list of UI-024, the Colorado statewide draft in `docs/proposals/colorado` (decisions 0038, 0051 and 0054). It SHALL also offer, under "Real-world proposals", each curated project (SVC-015) that is funded or proposed but not under construction, opened as a new proposal of that one line, scored as new service, with a comment giving its status, expected opening, note, placeholder flag and source (decision 0042). Saving SHALL fail gracefully when browser storage is unavailable.
 
 ### SHR-006 Anchored comments
 Status: Implemented · Verification: manual
