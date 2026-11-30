@@ -4,19 +4,19 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * DATA-017: lists are joined (feeds once per id, the first kept), and visitor multipliers and profile
- * assignments are merged by town name, the first area winning. Returns the merged file and any clashes.
+ * DATA-017: lists are joined (feeds once per id, the first kept), and visitor multipliers, profile assignments,
+ * commuters and parking minutes (DATA-010) are merged by town name, the first area winning. Returns the merged file and any clashes.
  */
 export function mergeCurated(id, files) {
-  const out = { region: id, note: files.map((f) => f.note).filter(Boolean)[0] ?? '', gtfs: [], projects: [], visitors: {}, profiles: {}, ranges: [] };
+  const out = { region: id, note: files.map((f) => f.note).filter(Boolean)[0] ?? '', gtfs: [], projects: [], visitors: {}, profiles: {}, commuters: {}, parking: {}, ranges: [] };
   const clashes = [];
   for (const f of files) {
     for (const g of f.gtfs || []) if (!out.gtfs.some((x) => x.id === g.id)) out.gtfs.push(g);
     out.projects.push(...(f.projects || []));
     out.ranges.push(...(f.ranges || []));
-    for (const key of ['visitors', 'profiles']) {
+    for (const key of ['visitors', 'profiles', 'commuters', 'parking']) {
       for (const [town, v] of Object.entries(f[key] || {})) {
-        if (town in out[key]) { if (out[key][town] !== v) clashes.push(`${key}.${town}`); continue; }
+        if (town in out[key]) { if (JSON.stringify(out[key][town]) !== JSON.stringify(v)) clashes.push(`${key}.${town}`); continue; }
         out[key][town] = v;
       }
     }
