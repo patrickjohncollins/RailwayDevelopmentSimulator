@@ -28,9 +28,9 @@ export function checkManifest(m) {
   return problems;
 }
 
-/** DATA-017: the workflow's settings from a manifest. Seasonal profiles use the first area with TMAS counters (CAL-008). */
+/** DATA-017: the workflow's settings from a manifest. Seasonal profiles are fitted for every area with TMAS counters (CAL-009). */
 export function buildEnv(m) {
-  const tmas = m.areas.find((a) => a.tmas)?.tmas;
+  const tmas = m.tmasYear ? m.areas.filter((a) => a.tmas).map((a) => a.tmas) : [];
   return {
     REGION: m.id,
     REGION_NAME: m.name,
@@ -38,9 +38,8 @@ export function buildEnv(m) {
     OUTLINE_URLS: m.areas.map((a) => a.outline).join(' '),
     CURATED_FILES: m.areas.filter((a) => a.curated).map((a) => `data/curated/${a.curated}.json`).join(' '),
     CENSUS_STATES: m.areas.filter((a) => a.census).map((a) => a.census).join(','),
-    TMAS_STATE: tmas && m.tmasYear ? tmas.fips : '',
-    TMAS_STATE_CODE: tmas && m.tmasYear ? tmas.code : '',
-    TMAS_YEAR: tmas ? m.tmasYear ?? '' : '',
+    TMAS_STATES: tmas.map((t) => `${t.fips}:${t.code}`).join(' '),
+    TMAS_YEAR: tmas.length ? m.tmasYear : '',
   };
 }
 

@@ -113,8 +113,8 @@ jobs:
           node data/scripts/census-places.mjs $FILES -o build/census-places.json | tee -a "$GITHUB_STEP_SUMMARY"
           echo "PLACES_ARG=--places build/census-places.json" >> "$GITHUB_ENV"
 
-      - name: Fit seasonal profiles from FHWA continuous counts (CAL-008)
-        if: ${{ env.TMAS_STATE != '' }}
+      - name: Fit seasonal profiles from FHWA continuous counts, one set per state (CAL-008, CAL-009)
+        if: ${{ env.TMAS_STATES != '' }}
         # A change in FHWA's files should not stop the data build: the region then keeps the built-in placeholder profiles.
         continue-on-error: true
         env:
@@ -122,7 +122,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p build/tmas
-          : > build/tmas/counts.ndjson
+          for ENTRY in $TMAS_STATES; do : > "build/tmas/counts-${ENTRY%%:*}.ndjson"; done
           MONTHS=""
           # FHWA's site refuses downloads from GitHub's servers (HTTP 403), so the twelve monthly
           # files are downloaded by hand and attached to the release tmas-$TMAS_YEAR in this repository.
@@ -137,16 +137,28 @@ jobs:
               yes | zip -FF "$ZIP" --out build/tmas/fixed.zip > /dev/null 2>&1 || true
               if [ -f build/tmas/fixed.zip ]; then mv build/tmas/fixed.zip "$ZIP"; fi
             fi
-            VOL=$(unzip -Z1 "$ZIP" 2>/dev/null | grep -i "^${TMAS_STATE_CODE}_.*\.vol$" || true)
-            if [ -z "$VOL" ]; then echo "::warning::No readable $TMAS_STATE_CODE volume file in $(basename "$ZIP"); skipping $MON"; rm -f "$ZIP"; continue; fi
-            echo "$MON: $VOL"
-            unzip -p "$ZIP" "$VOL" | tr -d '\r' | node data/scripts/fit-profiles.mjs extract --state "$TMAS_STATE" >> build/tmas/counts.ndjson
+            for ENTRY in $TMAS_STATES; do
+              FIPS="${ENTRY%%:*}"; CODE="${ENTRY##*:}"
+              VOL=$(unzip -Z1 "$ZIP" 2>/dev/null | grep -i "^${CODE}_.*\.vol$" || true)
+              if [ -z "$VOL" ]; then echo "::warning::No readable $CODE volume file in $(basename "$ZIP"); skipping $CODE in $MON"; continue; fi
+              echo "$MON: $VOL"
+              unzip -p "$ZIP" "$VOL" | tr -d '\r' | node data/scripts/fit-profiles.mjs extract --state "$FIPS" >> "build/tmas/counts-$FIPS.ndjson"
+            done
             rm "$ZIP"
             MONTHS="$MONTHS $MON"
           done
           echo "Months used:$MONTHS" | tee -a "$GITHUB_STEP_SUMMARY"
-          node data/scripts/fit-profiles.mjs fit build/tmas/counts.ndjson --year "$TMAS_YEAR" --state "$TMAS_STATE" -o build/profiles.json | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "PROFILES_ARG=--profiles build/profiles.json" >> "$GITHUB_ENV"
+          # CAL-009: a state whose fit fails keeps the built-in placeholder profiles; the others still apply.
+          FITTED=""
+          for ENTRY in $TMAS_STATES; do
+            FIPS="${ENTRY%%:*}"; CODE="${ENTRY##*:}"
+            if node data/scripts/fit-profiles.mjs fit "build/tmas/counts-$FIPS.ndjson" --year "$TMAS_YEAR" --state "$FIPS" -o "build/profiles-$FIPS.json" | sed "s/^/$CODE: /" | tee -a "$GITHUB_STEP_SUMMARY"; then
+              FITTED="${FITTED:+$FITTED,}build/profiles-$FIPS.json"
+            else
+              echo "::warning::The seasonal profile fit for $CODE failed; its places keep the built-in profiles"
+            fi
+          done
+          if [ -n "$FITTED" ]; then echo "PROFILES_ARG=--profiles $FITTED" >> "$GITHUB_ENV"; fi
 
       - name: Convert to the engine's region file (DATA-009 to DATA-014)
         run: |
@@ -229,7 +241,7 @@ jobs:
             if [ -n "$CENSUS_STATES" ]; then echo "| US Census 2020 redistricting data (PL 94-171) places and POP100, $CENSUS_STATES | 2020 | Public domain |"; fi
             echo "| AWS Terrain Tiles, terrarium, zoom 5 to ${{ inputs.terrain_maxzoom }} (https://registry.opendata.aws/terrain-tiles) | retrieved $(date -u +%Y-%m-%d) | 3DEP data courtesy of the U.S. Geological Survey; other sources per https://github.com/tilezen/joerd/blob/master/docs/attribution.md (DATA-016) |"
             node -e "for (const f of require('./build/services-$REGION.json').feeds) console.log('| ' + f.name + ' GTFS (' + f.url + '), rail only, in services-$REGION.json | timetable for ' + f.day + ', downloaded ' + f.downloaded + ' | ' + f.label + ' (' + f.terms + '). Not under the project licences (SVC-007) |')"
-            if [ -n "$PROFILES_ARG" ]; then echo "| FHWA TMAS continuous count stations, state $TMAS_STATE, monthly volume files (https://highways.dot.gov/policy/policy-information/data-programs/tmas) | $TMAS_YEAR | US government work (17 U.S.C. 105); FHWA states no licence |"; fi
+            if [ -n "$PROFILES_ARG" ]; then echo "| FHWA TMAS continuous count stations, states $TMAS_STATES, monthly volume files (https://highways.dot.gov/policy/policy-information/data-programs/tmas) | $TMAS_YEAR | US government work (17 U.S.C. 105); FHWA states no licence |"; fi
             echo "| Curated visitor multipliers, terrain ranges and rail projects | $CURATED_FILES at ${GITHUB_SHA::7} | CC BY 4.0, placeholders |"
             # DATA-008, SVC-007, SVC-017: the licence of each published file, so nobody has to work it out from the sources.
             echo

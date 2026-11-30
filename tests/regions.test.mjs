@@ -60,7 +60,7 @@ test('DATA-017 the build settings come from the manifest, joining every area', (
   const co = read('colorado.json');
   assert.deepEqual(buildEnv(co), {
     REGION: 'colorado', REGION_NAME: 'Colorado', EXTRACT_URLS: co.areas[0].extract, OUTLINE_URLS: co.areas[0].outline,
-    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATE: '08', TMAS_STATE_CODE: 'CO', TMAS_YEAR: '2025',
+    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATES: '08:CO', TMAS_YEAR: '2025',
   });
   const two = { ...co, id: 'two', name: 'Two', areas: [co.areas[0], { name: 'Wyoming', extract: 'https://e.org/wyoming-latest.osm.pbf', outline: 'https://e.org/wyoming.poly', census: 'Wyoming:wy' }] };
   const env = buildEnv(two);
@@ -149,4 +149,38 @@ test('WEB-028 DATA-006 the engine reads a coarser grid from its header', async (
   const g = E.parseElevationGrid({ west: -110, south: 30, east: -90, north: 45, w, h }, pts);
   assert.equal(E.elevationAt(g, -110, 45), 100);
   assert.equal(E.elevationAt(g, -90, 30), 220);
+});
+
+test('CAL-009 each state of a region gets its own fitted profiles, and a state without a fit keeps the built-in ones', async () => {
+  const { placeStates, applyStateProfiles, convert } = await import('../data/scripts/osm-to-region.mjs');
+  const E = await import('../packages/engine/src/index.ts');
+  const official = { source: 'census2020', label: 'US Census 2020', places: [
+    { id: 'census/0820000', n: 'Denver', lon: -104.99, lat: 39.74, pop: 715000 },
+    { id: 'census/5613900', n: 'Cheyenne', lon: -104.82, lat: 41.14, pop: 65000 },
+    { id: 'census/5640120', n: 'Jackson', lon: -110.76, lat: 43.48, pop: 10760 },
+  ] };
+  const places = [
+    { n: 'Denver', lon: -104.99, lat: 39.74, prof: 'commute' },
+    { n: 'Cheyenne', lon: -104.82, lat: 41.14, prof: 'commute' },
+    { n: 'Jackson', lon: -110.76, lat: 43.48, prof: 'resort' },
+    { n: 'Wellington', lon: -105.0, lat: 40.7 }, // nearest Census place is Denver's or Cheyenne's; no profile either way
+  ];
+  const states = placeStates(places, official);
+  assert.deepEqual(places.map((p) => states.get(p)), ['08', '56', '56', '56']);
+  const prof = (a, b, c, d, e) => ({ winterWeekend: a, winterWeekday: b, summerWeekend: c, summerWeekday: d, shoulderWeekday: e });
+  const co = { state: '08', counters: 20, profiles: { commute: prof(0.8, 1, 0.8, 1, 1.05), resort: prof(2, 1.2, 1.4, 1, 0.6) } };
+  const wy = { state: '56', counters: 8, profiles: { commute: prof(0.6, 0.9, 1.3, 1.2, 1) } };
+  const profiles = applyStateProfiles(places, [co, wy], states);
+  assert.deepEqual(Object.keys(profiles).sort(), ['commute.08', 'commute.56', 'resort.08']);
+  assert.deepEqual(places.map((p) => p.prof), ['commute.08', 'commute.56', 'resort', undefined]);
+  // Jackson keeps the built-in resort profile, since Wyoming's fit had none.
+  const region = { places: [], railways: [], profiles };
+  assert.deepEqual(E.seasonalFactors(places[2], region), E.seasonalFactors({ prof: 'resort' }, { places: [], railways: [] }));
+  assert.notDeepEqual(E.seasonalFactors(places[1], region), E.seasonalFactors(places[0], region));
+  // One fitted file keeps CAL-008's plain ids.
+  const one = convert([], { id: 't', name: 'T', bbox: [-111, 36, -102, 45], fitted: [co] });
+  assert.deepEqual(Object.keys(one.region.profiles), ['commute', 'resort']);
+  assert.equal(buildEnv(read('colorado-neighbours.json')).TMAS_STATES, '08:CO 56:WY');
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
+  assert.match(workflow, /for ENTRY in \$TMAS_STATES/);
 });
