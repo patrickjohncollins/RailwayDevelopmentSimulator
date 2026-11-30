@@ -368,7 +368,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           </section>
         </div>}
       </aside>
-      {welcome && <Welcome onStart={() => { load(blank()); setTab('lines'); closeWelcome(); }}
+      {welcome && <Welcome name={region.name} onStart={() => { load(blank()); setTab('lines'); closeWelcome(); }}
         onDraft={() => openDraft(-1, () => { setTab('results'); closeWelcome(); })} onClose={closeWelcome} />}
     </div>
   );
@@ -423,11 +423,11 @@ function DrawBanner({ tool, line, onDone, onUndo }: { tool: Tool; line?: Line; o
 }
 
 /** UI-019: the first-run screen. */
-function Welcome({ onStart, onDraft, onClose }: { onStart(): void; onDraft(): void; onClose(): void }) {
+function Welcome({ name, onStart, onDraft, onClose }: { name: string; onStart(): void; onDraft(): void; onClose(): void }) {
   return <div className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-h">
     <div className="welcomebox">
       <button className="x" aria-label="Close" onClick={onClose}>×</button>
-      <h2 id="welcome-h">Build Colorado's railway</h2>
+      <h2 id="welcome-h">Build a railway for {name}</h2>
       <p>Draw high speed, regional and tram lines on a real map. See what they cost, how long trips take and who would ride, then share your proposal.</p>
       <div className="row"><button className="primary" onClick={onStart}>Start drawing</button><button className="linkish" onClick={onDraft}>Open the Colorado statewide draft</button></div>
       <p className="small">Every cost and ridership figure is a placeholder estimate from the project's open specs, not an engineering study.</p>

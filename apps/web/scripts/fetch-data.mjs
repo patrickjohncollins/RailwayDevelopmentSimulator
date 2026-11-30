@@ -20,7 +20,7 @@ if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITH
 
 const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=50`, { headers });
 if (!res.ok) throw new Error(`Listing releases failed: ${res.status} ${await res.text()}`);
-const release = (await res.json()).find((r) => r.tag_name.startsWith(`data-${region}-`));
+const release = (await res.json()).find((r) => new RegExp(`^data-${region}-\\d{8}`).test(r.tag_name)); // not data-colorado-neighbours-* for colorado
 if (!release) throw new Error(`No data-${region}-* release found in ${repo}`);
 console.log(`Using ${release.tag_name}`);
 mkdirSync(outdir, { recursive: true });

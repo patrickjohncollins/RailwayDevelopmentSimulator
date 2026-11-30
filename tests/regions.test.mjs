@@ -12,14 +12,40 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const manifests = readdirSync(join(root, 'data/regions')).filter((f) => f.endsWith('.json'));
 const read = (f) => JSON.parse(readFileSync(join(root, 'data/regions', f), 'utf8'));
 
-test('DATA-017 every region manifest is valid, named after its id, and has a curated file', () => {
+test('DATA-017 every region manifest is valid, named after its id, and its areas\' curated files exist', () => {
   assert.ok(manifests.length > 0);
   for (const f of manifests) {
     const m = read(f);
     assert.deepEqual(checkManifest(m), [], f);
     assert.equal(f, `${m.id}.json`);
-    JSON.parse(readFileSync(join(root, 'data/curated', `${m.id}.json`), 'utf8'));
+    for (const a of m.areas) if (a.curated) JSON.parse(readFileSync(join(root, 'data/curated', `${a.curated}.json`), 'utf8'));
   }
+});
+
+test('DATA-017 the areas\' curated files are joined, feeds once and the first area winning', async () => {
+  const { mergeCurated } = await import('../data/scripts/merge-curated.mjs');
+  const co = JSON.parse(readFileSync(join(root, 'data/curated/colorado.json'), 'utf8'));
+  const wy = JSON.parse(readFileSync(join(root, 'data/curated/wyoming.json'), 'utf8'));
+  const { curated, clashes } = mergeCurated('colorado-neighbours', [co, wy, { gtfs: [co.gtfs[0]], visitors: { Denver: 9 } }]);
+  assert.equal(curated.region, 'colorado-neighbours');
+  assert.equal(curated.gtfs.length, co.gtfs.length);
+  assert.equal(curated.projects.length, co.projects.length + wy.projects.length);
+  assert.equal(curated.visitors.Denver, co.visitors.Denver);
+  assert.equal(curated.visitors.Jackson, 4);
+  assert.equal(curated.ranges.length, co.ranges.length + wy.ranges.length);
+  assert.deepEqual(clashes, ['visitors.Denver']);
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
+  assert.doesNotMatch(workflow, /data\/curated\/\$REGION/);
+  assert.match(workflow, /merge-curated\.mjs "\$REGION" build\/curated\.json \$CURATED_FILES/);
+});
+
+test('DATA-017 the Colorado and Wyoming region joins both states, with a curated Cheyenne link', () => {
+  const m = read('colorado-neighbours.json');
+  assert.deepEqual(m.areas.map((a) => a.name), ['Colorado', 'Wyoming']);
+  assert.equal(buildEnv(m).CENSUS_STATES, 'Colorado:co,Wyoming:wy');
+  const wy = JSON.parse(readFileSync(join(root, 'data/curated/wyoming.json'), 'utf8'));
+  assert.deepEqual(wy.gtfs, []);
+  assert.ok(wy.projects.some((p) => p.stops.includes('Cheyenne') && p.stops.includes('Fort Collins')));
 });
 
 test('DATA-017 a bad manifest is refused before any download', () => {
@@ -34,7 +60,7 @@ test('DATA-017 the build settings come from the manifest, joining every area', (
   const co = read('colorado.json');
   assert.deepEqual(buildEnv(co), {
     REGION: 'colorado', REGION_NAME: 'Colorado', EXTRACT_URLS: co.areas[0].extract, OUTLINE_URLS: co.areas[0].outline,
-    CENSUS_STATES: 'Colorado:co', TMAS_STATE: '08', TMAS_STATE_CODE: 'CO', TMAS_YEAR: '2025',
+    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATE: '08', TMAS_STATE_CODE: 'CO', TMAS_YEAR: '2025',
   });
   const two = { ...co, id: 'two', name: 'Two', areas: [co.areas[0], { name: 'Wyoming', extract: 'https://e.org/wyoming-latest.osm.pbf', outline: 'https://e.org/wyoming.poly', census: 'Wyoming:wy' }] };
   const env = buildEnv(two);
@@ -96,9 +122,31 @@ test('WEB-027 R2 keeps the served release, the one before it and the new upload'
 });
 
 test('DATA-017 the app takes its data file names from the served region id', () => {
-  assert.equal(REGION_ID, 'colorado');
+  assert.equal(REGION_ID, 'colorado-neighbours');
   assert.ok(manifests.includes(`${REGION_ID}.json`));
   assert.deepEqual(regionFiles('two'), { region: 'region-two.json', services: 'services-two.json', elevation: 'elevation-two.dem' });
   const app = readFileSync(join(root, 'apps/web/src/App.tsx'), 'utf8');
   assert.doesNotMatch(app, /data\/[a-z]+-colorado\./);
+});
+
+test('WEB-028 large regions get a coarser elevation grid, so the file stays under 12 MB', async () => {
+  const { gridPerDegree } = await import('../data/scripts/region-manifest.mjs');
+  assert.equal(gridPerDegree([-109.06, 36.99, -102.04, 41.0]), 400); // Colorado keeps DATA-006's spacing
+  assert.equal(gridPerDegree([-111.06, 36.99, -102.04, 45.01]), 300); // with Wyoming
+  assert.equal(gridPerDegree([-114.82, 31.33, -94.43, 45.01]), 150); // with all seven neighbours
+  for (const bbox of [[-109.06, 36.99, -102.04, 41.0], [-114.82, 31.33, -94.43, 45.01]]) {
+    const k = gridPerDegree(bbox);
+    assert.ok((Math.round((bbox[2] - bbox[0]) * k) + 1) * (Math.round((bbox[3] - bbox[1]) * k) + 1) <= 8_000_000);
+  }
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
+  assert.match(workflow, /build-terrain\.py [^\n]*--grid-per-degree="\$GRID_PER_DEGREE"/);
+});
+
+test('WEB-028 DATA-006 the engine reads a coarser grid from its header', async () => {
+  const E = await import('../packages/engine/src/index.ts');
+  const w = 3, h = 2, pts = new Uint8Array(w * h * 2), v = new DataView(pts.buffer);
+  [100, 10, 10, 200, 10, 10].forEach((d, i) => v.setInt16(i * 2, d, true)); // rows of first value then differences
+  const g = E.parseElevationGrid({ west: -110, south: 30, east: -90, north: 45, w, h }, pts);
+  assert.equal(E.elevationAt(g, -110, 45), 100);
+  assert.equal(E.elevationAt(g, -90, 30), 220);
 });

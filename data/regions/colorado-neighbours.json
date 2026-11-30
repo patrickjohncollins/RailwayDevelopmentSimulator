@@ -1,0 +1,29 @@
+{
+  "id": "colorado-neighbours",
+  "name": "Colorado and Wyoming",
+  "tmasYear": "2025",
+  "areas": [
+    {
+      "name": "Colorado",
+      "extract": "https://download.geofabrik.de/north-america/us/colorado-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/colorado.poly",
+      "curated": "colorado",
+      "census": "Colorado:co",
+      "tmas": {
+        "fips": "08",
+        "code": "CO"
+      }
+    },
+    {
+      "name": "Wyoming",
+      "extract": "https://download.geofabrik.de/north-america/us/wyoming-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/north-america/us/wyoming.poly",
+      "curated": "wyoming",
+      "census": "Wyoming:wy",
+      "tmas": {
+        "fips": "56",
+        "code": "WY"
+      }
+    }
+  ]
+}

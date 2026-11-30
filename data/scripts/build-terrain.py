@@ -4,7 +4,7 @@
 Writes into OUT_DIR:
   terrain.mbtiles          terrarium-encoded lossless WebP tiles, elevations rounded to whole metres (DATA-015).
                            Convert with: pmtiles convert terrain.mbtiles terrain.pmtiles
-  elevation-<region>.dem   the engine's elevation grid, every 1/400 degree (DATA-006)
+  elevation-<region>.dem   the engine's elevation grid, every 1/400 degree or coarser for a large region (DATA-006, WEB-028)
 
 Needs Python 3.10+, numpy and Pillow (with WebP support):
   python3 data/scripts/build-terrain.py OUT_DIR --region colorado --bbox -109.06,36.99,-102.04,41.00
@@ -25,7 +25,7 @@ import numpy as np
 from PIL import Image
 
 TILE_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
-GRID_PER_DEGREE = 400  # DATA-006: placeholder spacing, about 280 m north to south
+GRID_PER_DEGREE = 400  # DATA-006: placeholder spacing, about 280 m north to south; large regions pass a coarser one (WEB-028)
 GRID_ZOOM = 12  # DATA-006: the grid samples zoom 12 tiles
 MAGIC = b'RDSDEM1\0'
 ATTRIBUTION = ('Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>; '
@@ -74,9 +74,9 @@ def encode_webp(h):
     return b.getvalue()
 
 
-def grid_axes(bbox):
+def grid_axes(bbox, per_degree=GRID_PER_DEGREE):
     w, s, e, n = bbox
-    cols, rows = round((e - w) * GRID_PER_DEGREE) + 1, round((n - s) * GRID_PER_DEGREE) + 1
+    cols, rows = round((e - w) * per_degree) + 1, round((n - s) * per_degree) + 1
     return np.linspace(w, e, cols), np.linspace(n, s, rows)
 
 
@@ -122,6 +122,7 @@ def main():
     ap.add_argument('--minzoom', type=int, default=5)
     ap.add_argument('--maxzoom', type=int, default=12)
     ap.add_argument('--workers', type=int, default=16)
+    ap.add_argument('--grid-per-degree', type=int, default=GRID_PER_DEGREE, help='elevation grid points per degree (WEB-028)')
     a = ap.parse_args()
     bbox = tuple(float(v) for v in a.bbox.split(','))
     os.makedirs(a.out_dir, exist_ok=True)
@@ -137,7 +138,8 @@ def main():
     }
     db.executemany('INSERT INTO metadata VALUES (?, ?)', meta.items())
 
-    lons, lats = grid_axes(bbox)
+    lons, lats = grid_axes(bbox, a.grid_per_degree)
+    print(f'Elevation grid: {len(lons)} by {len(lats)} points, {a.grid_per_degree} per degree', file=sys.stderr)
     grid = np.full((len(lats), len(lons)), np.nan)
     grid_zoom = min(GRID_ZOOM, a.maxzoom)
 
