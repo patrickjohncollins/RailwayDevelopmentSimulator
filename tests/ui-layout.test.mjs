@@ -40,10 +40,11 @@ test('UI-017 your changes leave out trips the proposal does not add; whole netwo
   assert.equal(tripChanges(Rn, null).length, Math.min(6, Rn.pairs.length));
 });
 
-test('UI-015 the legend groups proposal, today\'s services, planned and OSM, with tram and subway and no repeated swatch', () => {
+test('UI-015 SVC-014 the legend groups proposal, today\'s services, under construction and OSM, with tram and subway and no repeated swatch', () => {
   const existing = [{ name: 'W Union Station to Golden', color: '#009daa' }, { name: 'E Union Station to RidgeGate', color: '#552683' }, { name: 'H Union Station to Nine Mile', color: '#552683' }, { name: 'California Zephyr', color: '#cae4f1' }];
   const g = legendGroups({ existing, planned: true, dark: false });
-  assert.deepEqual(g.map((x) => x.title), ['Your proposal', "Today's services", 'Planned', 'Railway map (OpenStreetMap)']);
+  assert.deepEqual(g.map((x) => x.title), ['Your proposal', "Today's services", 'Under construction', 'Railway map (OpenStreetMap)']);
+  assert.ok(!g[2].items.some((i) => /proposed|planned/i.test(i.label)), 'no planned or proposed entries');
   const osm = g[3].items.map((i) => i.label);
   for (const k of ['Mainline', 'Branch', 'Light rail', 'Tram', 'Subway', 'Disused', 'Heritage']) assert.ok(osm.includes(k), k);
   assert.deepEqual(g[1].items.map((i) => i.label), ['W Line', 'E, H Lines', 'California Zephyr']);
