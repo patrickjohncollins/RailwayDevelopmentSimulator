@@ -1,6 +1,6 @@
 // The web app (spec 005): the map with a heads-up strip and tool bar, and a tabbed panel beside it (a bottom sheet on phones, UI-020).
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { MODES, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
+import { MODES, DRAWABLE, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
 import { regionFiles } from './lib/dataFiles.ts';
@@ -248,7 +248,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               <button onClick={() => setFitKey((k) => k + 1)}>Show all of {region.name}</button>
             </div>
             <p className="small">Pick <b>High speed</b>, <b>Regional</b> or <b>Tram</b> on the map (keys 1, 2, 3), then click towns or stations. {/* KB-007 */}
-              Read about {(Object.keys(MODES) as ModeId[]).map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>
+              Read about {DRAWABLE.map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>
           </section>
           <section className="sec">
             <h2>Your lines</h2>

@@ -8,7 +8,7 @@
    "terms": "https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342", "label": "Derived from Amtrak data under Amtrak's terms of use", "publishDerived": true},
   {"id": "rfta", "name": "RFTA", "url": "https://www.rfta.com/RFTAGTFSExport.zip", "mdbId": "mdb-2278", "bus": true, "routes": ["BRT", "L", "SM", "SMV", "HGB"],
    "terms": "https://colorado-gtfs.trilliumtransit.com", "label": "Derived from RFTA data; RFTA states no licence terms", "publishDerived": true},
-  {"id": "bustang", "name": "Bustang (CDOT)", "url": "https://www.rtd-denver.com/files/gtfs/bustang-co-us.zip", "bus": true,
+  {"id": "bustang", "name": "Bustang (CDOT)", "url": "https://www.rtd-denver.com/files/gtfs/bustang-co-us.zip", "mdbId": "mdb-2280", "bus": true,
    "terms": "https://colorado-gtfs.trilliumtransit.com", "label": "Derived from CDOT Bustang data; CDOT states no licence terms", "publishDerived": true}
  ],
  "projects": [

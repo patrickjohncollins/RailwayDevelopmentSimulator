@@ -56,7 +56,7 @@ test('UI-003 warnings name the value and the limit, and stay on the committed li
 import { catchment, circle, stationCard, CATCHMENT_KM } from '../apps/web/src/lib/cards.ts';
 
 test('UI-006 SIM-034 the catchment counts towns whose centre is inside the mode radius', () => {
-  assert.deepEqual(CATCHMENT_KM, { tram: 1, brt: 1, reg: 3, hsr: 10 });
+  assert.deepEqual(CATCHMENT_KM, { tram: 1, brt: 1, reg: 3, hsr: 10, bus: 1 });
   const d = at('Denver'), place = R.places.find((p) => p.n === 'Denver');
   const c = catchment(d, 'hsr', R);
   const expect = R.places.filter((t) => E.km(d, t) <= 10);

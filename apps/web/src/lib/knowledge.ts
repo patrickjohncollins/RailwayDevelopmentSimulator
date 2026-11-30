@@ -1,7 +1,7 @@
 // KB-001 to KB-004 and KB-007: knowledge base articles, their checks, and which article explains what. DOM-free so tests can import it.
 import { ARTICLE_ID, parseMarkdown, splitFrontMatter, type Block } from './markdown.ts';
 
-export type KbMode = 'hsr' | 'reg' | 'tram' | 'brt';
+export type KbMode = 'hsr' | 'reg' | 'tram' | 'brt' | 'bus';
 export interface Article {
   id: string; title: string; summary: string; modes: KbMode[]; requirements: string[]; updated: string; blocks: Block[];
 }
@@ -31,7 +31,7 @@ export function checkArticle(id: string, raw: string, known: Set<string>): strin
   for (const k of ['title', 'summary', 'modes', 'requirements', 'updated']) if (!(k in f)) out.push(`front matter has no ${k}`);
   if (f.title === '' || f.summary === '') out.push('title and summary must not be empty');
   if (f.updated !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(f.updated)) out.push(`updated "${f.updated}" is not YYYY-MM-DD`);
-  for (const m of list(f.modes)) if (!['hsr', 'reg', 'tram', 'brt'].includes(m)) out.push(`unknown mode ${m}`);
+  for (const m of list(f.modes)) if (!['hsr', 'reg', 'tram', 'brt', 'bus'].includes(m)) out.push(`unknown mode ${m}`);
   for (const r of list(f.requirements)) if (!known.has(r)) out.push(`requirement ${r} is not in any spec`);
   if (new TextEncoder().encode(raw).length > MAX_BYTES) out.push(`larger than ${MAX_BYTES} bytes`);
   const src = /\n## Sources\s*\n([\s\S]*)$/.exec(fm.body);
@@ -48,13 +48,13 @@ export function checkArticle(id: string, raw: string, known: Set<string>): strin
 export const sortArticles = (a: Article[]) => [...a].sort((x, y) => x.title.localeCompare(y.title));
 
 /** KB-007: the article for a mode: one that covers only that mode, or else the first that covers it. */
-export function articleForMode(articles: Article[], mode: KbMode): Article | undefined {
-  const s = sortArticles(articles);
-  return s.find((a) => a.modes.length === 1 && a.modes[0] === mode) ?? s.find((a) => a.modes.includes(mode));
+export function articleForMode(articles: Article[], mode: string): Article | undefined {
+  const s = sortArticles(articles), m = mode as KbMode; // SIM-040: `bus` has no article and finds none
+  return s.find((a) => a.modes.length === 1 && a.modes[0] === m) ?? s.find((a) => a.modes.includes(m));
 }
 
 /** KB-007: the article that explains a UI-003 limit warning. */
-export function articleForWarning(articles: Article[], text: string, mode: KbMode): Article | undefined {
+export function articleForWarning(articles: Article[], text: string, mode: string): Article | undefined {
   if (/grade|steep|tunnel/i.test(text)) return articles.find((a) => a.id === 'mountain-railways') ?? articleForMode(articles, mode);
   return articleForMode(articles, mode);
 }
