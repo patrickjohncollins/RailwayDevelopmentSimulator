@@ -21,8 +21,7 @@ function railLayers(RAIL_COLORS: RailColors, dark: boolean): LayerSpecification[
     ({ id, type: 'line', source: 'rail', 'source-layer': 'rail', minzoom, filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint } as LayerSpecification);
   return [
     line('rail-abandoned', kind('abandoned'), { 'line-color': RAIL_COLORS.abandoned, 'line-width': width(0.8, 1.6), 'line-opacity': 0.55, 'line-dasharray': [0.5, 2.5] }, 9),
-    // SVC-014: lines being built and lines proposed in OSM, from zoom 6, each in its own style.
-    line('rail-proposed', kind('proposed'), { 'line-color': RAIL_COLORS.proposed, 'line-width': width(1.2, 3), 'line-dasharray': [0.6, 1.6] }),
+    // SVC-014: lines being built in OSM, from zoom 6. Proposed lines (railway=proposed) are not drawn (decision 0056).
     line('rail-construction', kind('construction'), { 'line-color': RAIL_COLORS.construction, 'line-width': width(1.6, 4), 'line-dasharray': [2, 1] }),
     line('rail-other', ['all', ['!', tunnel], ['!', ['in', ['get', 'kind'], ['literal', ['main', 'branch', 'siding', 'urban', 'disused', 'abandoned', 'heritage', 'construction', 'proposed']]]]], { 'line-color': RAIL_COLORS.other, 'line-width': width(0.8, 2), 'line-dasharray': [3, 2] }, 10),
     line('rail-siding', kind('siding'), { 'line-color': RAIL_COLORS.branch, 'line-width': width(0.5, 1.2), 'line-opacity': 0.7 }, 12),

@@ -115,7 +115,7 @@ When existing services are on, the scorecard's headline figures (grade, daily ri
 ### SVC-010 Existing services on the map
 Status: Accepted · Verification: manual
 
-Existing services SHALL be on by default: drawn on the map and included in the engine's network (SVC-008, SVC-009). One control SHALL switch both off and on again. Each existing line SHALL be drawn beneath the user's lines, in its route colour or else its mode colour, thinner than proposal lines, with small station markers. Clicking it SHALL show its name, agency, headway and service hours, and say the data is derived from that agency's data under its terms (SVC-007). The About panel SHALL name each agency whose data is shown.
+Existing services SHALL be on by default: drawn on the map and included in the engine's network (SVC-008, SVC-009). One control, labelled "Include today's services", SHALL switch both off and on again. Each existing line SHALL be drawn beneath the user's lines, in its route colour or else its mode colour, thinner than proposal lines, with small station markers. Clicking it SHALL show its name, agency, headway and service hours, and say the data is derived from that agency's data under its terms (SVC-007). The About panel SHALL name each agency whose data is shown.
 
 ### SVC-011 Run-time calibration report
 Status: Draft · Verification: test
@@ -132,10 +132,10 @@ Status: Draft · Verification: review
 
 GTFS-Realtime (trip updates, vehicle positions, alerts) is out of scope for now. A future change MAY use archived trip updates to estimate reliability, or show live trains, if a server or proxy exists (spec 003, phase 2).
 
-### SVC-014 Lines under construction and proposed in OSM
+### SVC-014 Lines under construction in OSM
 Status: Accepted · Verification: manual
 
-The map SHALL draw OSM railways tagged `railway=construction` as "Under construction" and `railway=proposed` as "Proposed", from zoom 6, each in its own style distinct from existing railways (WEB-005) and from the user's lines, with both in the legend. They SHALL stay out of the engine's corridor reuse (DATA-009).
+The map SHALL draw OSM railways tagged `railway=construction` as "Under construction", from zoom 6, in a style distinct from existing railways (WEB-005) and from the user's lines, and in the legend. Railways tagged `railway=proposed` SHALL NOT be drawn (decision 0056). Neither SHALL count in the engine's corridor reuse (DATA-009).
 
 ### SVC-015 Curated projects
 Status: Implemented · Verification: test
@@ -145,7 +145,7 @@ A region's curated file SHALL be able to list projects that OSM does not map as 
 ### SVC-016 Projects on the map
 Status: Implemented · Verification: manual
 
-Curated projects SHALL be shown on the map by default, as dashed lines in their mode colour with a casing that marks their status, and SHALL be listed in the legend. They SHALL NOT count in the scorecard. Clicking one SHALL show its name, status, expected opening, stops and source link, and SHALL offer "Add to my proposal", which copies it into the proposal as an ordinary line, fully costed. A funded or proposed project can also be opened as a proposal of its own (SHR-005). One control SHALL hide and show them with the OSM lines of SVC-014.
+Curated projects under construction SHALL be shown on the map by default, as dashed lines in their mode colour with a casing that marks their status, and SHALL be listed in the legend. One control, "Show lines under construction", SHALL hide and show them with the OSM lines of SVC-014. Hand-entered existing lines (SVC-021) SHALL be drawn with today's services and follow their control (SVC-010). Funded and proposed projects SHALL NOT be drawn on the map; they stay available as Real-world proposals (SHR-005, decision 0042) and can be opened as proposals of their own (decision 0056). Clicking a project SHALL show its name, status, expected opening, stops and source link.
 
 ### SVC-018 Lines under construction in the baseline
 Status: Implemented · Verification: test

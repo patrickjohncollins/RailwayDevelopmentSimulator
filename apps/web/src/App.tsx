@@ -99,7 +99,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [seasons, setSeasons] = useState(true); // WEB-022
   const [spikes, setSpikes] = useState(false);
   const [existingOn, setExistingOn] = useState(true); // SVC-010: on by default
-  const [plannedOn, setPlannedOn] = useState(true); // SVC-016: on by default
+  const [plannedOn, setPlannedOn] = useState(true); // SVC-014, SVC-016: lines under construction, on by default
   const [tripView, setTripView] = useState<'changes' | 'all'>('changes'); // UI-017
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [msg, setMsg] = useState('');
@@ -212,7 +212,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
     <div className={'app sheet-' + sheet}>
       <div className="mapwrap">
         <MapView region={region} proposal={proposal} sel={sel} drawing={drawing} fitKey={fitKey} spikes={spikes} hasTerrain={hasTerrain} terrain3d={terrain3d} dark={dark} tool={tool} onStartLine={startLine} onCard={setCard}
-          existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} onAdoptProject={adopt} overlays={overlays}
+          existing={existing} feeds={services.feeds} projects={services.projects} planned={plannedOn} servicesOn={existingOn} onAdoptProject={adopt} overlays={overlays}
           onAddStation={(s) => edit((p) => { p.lines[drawing].st.push(s); return p; })}
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
@@ -261,11 +261,12 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           <section className="sec">
             <h2>Today's services and what's coming</h2>
             {/* SVC-010, SVC-016 */}
-            <label className="row check"><input type="checkbox" checked={existingOn} onChange={(e) => setExistingOn(e.target.checked)} disabled={!services.lines.length} /> Include today's services ({services.lines.length} lines), hand-entered lines and lines under construction</label>
-            <label className="row check"><input type="checkbox" checked={plannedOn} onChange={(e) => setPlannedOn(e.target.checked)} /> Show lines under construction and planned</label>
+            <label className="row check"><input type="checkbox" checked={existingOn} onChange={(e) => setExistingOn(e.target.checked)} disabled={!services.lines.length} /> Include today's services</label>
+            <label className="row check"><input type="checkbox" checked={plannedOn} onChange={(e) => setPlannedOn(e.target.checked)} /> Show lines under construction</label>
             {!services.lines.length && <p className="small">Today's services are not in this data build yet.</p>}
             {existing.length > 0 && <p className="small">Your lines connect to today's services, which run underneath them at no capital cost. Results show what your proposal adds.</p>}
-            {plannedOn && services.projects.length > 0 && <ul className="goals">{services.projects.map((p, i) => <li key={i}>{p.name}: {STATUS_LABEL[p.status].toLowerCase()}{p.opens ? `, ${p.opens}` : ''} {isProposed(p) ? <button className="link" onClick={() => adopt(i)}>Add to my proposal</button> : <span className="small">(in the baseline)</span>}</li>)}</ul>}
+            {/* SVC-016: only lines under construction are listed; funded and proposed projects open as proposals (decision 0056) */}
+            {plannedOn && services.projects.some((p) => p.status === 'construction') && <ul className="goals">{services.projects.filter((p) => p.status === 'construction').map((p, i) => <li key={i}>{p.name}: {STATUS_LABEL[p.status].toLowerCase()}{p.opens ? `, ${p.opens}` : ''} <span className="small">(in the baseline)</span></li>)}</ul>}
           </section>
         </div>}
 
