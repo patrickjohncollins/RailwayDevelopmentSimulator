@@ -211,6 +211,48 @@ test('SIM-037 SIM-002 bus rapid transit is an urban mode: cheaper than tram, few
   assert.equal(E.isUrban('reg'), false);
 });
 
+test('SIM-037 SIM-007 bus rapid transit runs at highway speed between towns and at top speed in cities', () => {
+  const rural = E.seg(T('gws'), T('asp'), 'brt'), city = E.seg(T('den'), T('aur'), 'brt');
+  assert.ok(rural.urb < 0.5, 'Glenwood Springs to Aspen is mostly outside cities');
+  close(rural.v, 1 / (rural.urb / MODES.brt.vmax + (1 - rural.urb) / MODES.brt.vroad), 1e-9);
+  assert.ok(rural.v > city.v && rural.v <= 80, 'faster than in the city, never over 80 km/h');
+  close(E.seg(T('gws'), T('asp'), 'tram').v, MODES.tram.vmax, 1e-9, 'tram keeps its top speed');
+});
+
+// SIM-038, SIM-039: a copy of the Colorado region with resort inputs on some places.
+const withPlaces = (set) => ({ ...R, places: R.places.map((p) => (set[p.id] ? { ...p, ...set[p.id] } : p)) });
+const brtLine = (ids) => ({ name: 'B', mode: 'brt', hw: 15, hours: 18, st: ids.map(T) });
+
+test('SIM-038 workers coming in add commuter trips between their homes and their work, and nothing elsewhere', () => {
+  const R2 = withPlaces({ asp: { jobsIn: 5000, jobsFrom: ['Glenwood Springs'] } });
+  const flows = engine.commuterFlows(R2);
+  assert.equal(flows.length, 1);
+  close(flows[0].trips, engine.COMMUTE.day * 5000, 1e-9, 'all of them live in the one home place');
+  const rf = [brtLine(['gws', 'asp'])], other = [line('reg', ['den', 'bou'], 30)];
+  assert.ok(engine.network(rf, {}, R2).total > engine.network(rf, {}, R).total + 500, 'an Aspen to Glenwood Springs line gains commuters');
+  assert.equal(engine.network(other, {}, R2).total, engine.network(other, {}, R).total, 'a line elsewhere is unchanged');
+  assert.ok(engine.network(rf, { seasons: true }, R2).total > engine.network(rf, { seasons: true }, R).total, 'with day types too');
+  assert.ok(engine.network(rf, { catchments: 'each' }, R2).total > engine.network(rf, { catchments: 'each' }, R).total, 'and with catchments set to each');
+  assert.deepEqual(engine.commuterFlows(withPlaces({})), [], 'no jobsIn, no flows');
+  const near = engine.commuterFlows(withPlaces({ asp: { jobsIn: 1000 } }));
+  assert.ok(near.length > 0 && near.every((f) => { const d = engine.km(R.places[f.job], R.places[f.home]); return d >= 6 && d <= engine.COMMUTE.km; }), 'without names, homes are 6 to 80 km away');
+});
+
+test('SIM-039 SIM-010 parking minutes at a station are added to car time for pairs that touch it', () => {
+  const R2 = withPlaces({ asp: { park: 15 } });
+  const lines = [brtLine(['eag', 'gws', 'asp']), line('reg', ['den', 'bou'], 30)];
+  const a = engine.network(lines, {}, R), b = engine.network(lines, {}, R2);
+  const key = (p) => p.a.name + '|' + p.b.name, before = new Map(a.pairs.map((p) => [key(p), p]));
+  let touched = 0;
+  for (const p of b.pairs) {
+    const q = before.get(key(p));
+    if (!q) continue;
+    if (p.a.name === 'Aspen' || p.b.name === 'Aspen') { touched++; close(p.tCar - q.tCar, 15, 0.5, key(p)); assert.ok(p.share > q.share, key(p)); }
+    else { assert.equal(p.tCar, q.tCar, key(p)); assert.equal(p.T, q.T, key(p)); }
+  }
+  assert.ok(touched > 0);
+});
+
 test('SIM-014 high speed fares are 50% higher than regional for the same trip', () => {
   const reg = E.network([line('reg', ['den', 'cos'])]), hsr = E.network([line('hsr', ['den', 'cos'])]);
   const perRider = (r) => r.revY / (r.total * 340) * 1e6;

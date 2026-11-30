@@ -43,6 +43,7 @@
   "Glenwood Springs": 2,
   "Rifle": 0.2,
   "Aspen": 4,
+  "Snowmass Village": 6,
   "Leadville": 1,
   "Fairplay": 1,
   "Buena Vista": 1.5,
@@ -52,6 +53,17 @@
   "Kremmling": 0.5,
   "Steamboat Springs": 2.5,
   "Estes Park": 3
+ },
+ "commuters_note": "SIM-038: workers who come in each day and the places they live in. Aspen and Snowmass Village split the 7,500 workers a day the Greater Roaring Fork Regional Housing Study (2019, 2017 data) gives for the Aspen to Snowmass area; the split and the home lists are placeholders. Glenwood Springs is the same study's net import of 2,400.",
+ "commuters": {
+  "Aspen": {"jobs": 5500, "from": ["Woody Creek", "Basalt", "El Jebel", "Carbondale", "Cattle Creek", "Redstone", "Glenwood Springs", "New Castle", "Silt", "Rifle", "Parachute", "Battlement Mesa"]},
+  "Snowmass Village": {"jobs": 2000, "from": ["Woody Creek", "Basalt", "El Jebel", "Carbondale", "Cattle Creek", "Redstone", "Glenwood Springs", "New Castle", "Silt", "Rifle", "Parachute", "Battlement Mesa"]},
+  "Glenwood Springs": {"jobs": 2400, "from": ["Carbondale", "Cattle Creek", "New Castle", "Silt", "Rifle", "Parachute", "Battlement Mesa", "Gypsum", "Eagle"]}
+ },
+ "parking_note": "SIM-039: extra minutes to park and walk, beyond the 10 of SIM-010, for scarce or paid parking. Placeholders.",
+ "parking": {
+  "Aspen": 15,
+  "Snowmass Village": 10
  },
  "profiles": {
   "Denver": "commute",

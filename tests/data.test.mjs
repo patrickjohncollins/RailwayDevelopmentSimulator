@@ -62,6 +62,16 @@ test('DATA-010 WEB-006 population tags are parsed, with placeholders flagged as 
   assert.equal(by['Outside Box'], undefined, 'places outside the bounding box are dropped');
 });
 
+test('DATA-010 SIM-038 SIM-039 curated commuters and parking minutes are attached by place name', () => {
+  const curated = { commuters: { Breckenridge: { jobs: 900, from: ['Frisco'] } }, parking: { Breckenridge: 12 } };
+  const { region } = convert(readFixture(), { id: 't', name: 'T', bbox: COLORADO_BBOX, curated });
+  const by = Object.fromEntries(region.places.map((p) => [p.n, p]));
+  assert.equal(by.Breckenridge.jobsIn, 900);
+  assert.deepEqual(by.Breckenridge.jobsFrom, ['Frisco']);
+  assert.equal(by.Breckenridge.park, 12);
+  for (const k of ['jobsIn', 'jobsFrom', 'park']) assert.equal(k in by.Denver, false, 'places without them carry neither field');
+});
+
 test('DATA-011 elevations are read in metres or feet, and missing ones are estimated from neighbours', () => {
   assert.equal(parseEle('1609'), 1609);
   assert.equal(parseEle('1655 m'), 1655);

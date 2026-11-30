@@ -1,10 +1,10 @@
 # Connecting Colorado
 
-A draft proposal that connects Colorado's communities by rail and bus rapid transit: [colorado-statewide.json](colorado-statewide.json). It has 10 lines, draws 104,300 new riders a day, costs $32.9B to build and comes to $32 a trip over its life, which is a D.
+A draft proposal that connects Colorado's communities by rail and bus rapid transit: [colorado-statewide.json](colorado-statewide.json). It has 11 lines, draws 107,600 new riders a day, costs $33.3B to build and comes to $32 a trip over its life, which is a D.
 
 Open it in the simulator from [links.md](links.md), or from the proposal list in the Share tab. The file uses the current proposal format (SHR-001) with one station per text line. Like every proposal, it stores copied coordinates only (decision 0035) and is CC BY-SA 4.0 (decision 0036). The Summit County and central mountains drafts that came before it were removed on 29 November 2026 (decision 0051); the statewide draft holds all their lines.
 
-**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, as the baseline (SVC-018, decision 0044): "new riders" is the whole network's riders with the proposal minus without it.
+**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, plus the curated commuters, parking minutes and Snowmass visitors of decision 0055, which reach the app with the next data build, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, as the baseline (SVC-018, decision 0044): "new riders" is the whole network's riders with the proposal minus without it.
 
 ## The network
 
@@ -17,12 +17,13 @@ Following the brief (high speed between cities, regional rail between towns, tra
 | Colorado Springs tram | Tram, every 10 min | Manitou Springs, Old Colorado City, downtown, Citadel | 16 | 24 min | $1.0B | 7,700 |
 | College Avenue tram | Tram, every 10 min | Old Town Fort Collins to Harmony Road | 8 | 15 min | $0.3B | 2,100 |
 | Boulder tram | Tram, every 10 min | Pearl Street, the university, Boulder Junction | 5 | 9 min | $0.2B | 1,500 |
-| I-70 Mountain Rail | Regional, hourly | Denver Union Station, Golden, Idaho Springs, Georgetown, Silverthorne, Frisco, Copper Mountain, Vail, Avon, Edwards, Eagle, Eagle County Airport, Gypsum, Glenwood Springs | 312 | 3 h 45 | $13.0B | 7,700 |
-| Roaring Fork BRT | Bus rapid transit, every 15 min | Glenwood Springs, Carbondale, El Jebel, Basalt, Aspen, along CO 82 | 75 | 1 h 34 | $1.2B | 900 |
-| Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Silverthorne, along CO 9 | 24 | 32 min | $0.6B | 1,000 |
-| Snake River BRT | Bus rapid transit, every 15 min | Silverthorne, Dillon, Keystone, along US 6 | 13 | 17 min | $0.3B | 500 |
+| I-70 Mountain Rail | Regional, hourly | Denver Union Station, Golden, Idaho Springs, Georgetown, Silverthorne, Frisco, Copper Mountain, Vail, Avon, Edwards, Eagle, Eagle County Airport, Gypsum, Glenwood Springs | 312 | 3 h 45 | $13.0B | 8,000 |
+| Roaring Fork BRT | Bus rapid transit, every 15 min | Glenwood Springs, Carbondale, El Jebel, Basalt, Brush Creek, Aspen, along CO 82 | 75 | 1 h 01 | $1.2B | 3,400 |
+| Snowmass BRT | Bus rapid transit, every 15 min | Snowmass Village, Brush Creek, Aspen, along Brush Creek Road and CO 82 | 18 | 15 min | $0.4B | 1,100 |
+| Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Silverthorne, along CO 9 | 24 | 21 min | $0.6B | 1,200 |
+| Snake River BRT | Bus rapid transit, every 15 min | Silverthorne, Dillon, Keystone, along US 6 | 13 | 12 min | $0.3B | 600 |
 
-The network draws 104,300 new riders a day for $32.9B and grades D ($32 a trip), with fares covering 91% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are F on their own ($121 to $259 a trip) and pull the network down.
+The network draws 107,600 new riders a day for $33.3B and grades D ($32 a trip), with fares covering 92% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are F on their own ($121 to $259 a trip) and pull the network down.
 
 ### The mountain lines
 
@@ -69,6 +70,24 @@ Patrick asked to extend I-70 rail back to Glenwood Springs and to add a bus rapi
 | Both, as drafted | 104,300 | $32.9B | $32.3 | D |
 
 Together they add about 1,300 riders a day for $2.7B, and the network drops from C to D. On its own the BRT draws about 950 riders a day at $221 a trip. RFTA's VelociRFTA buses already run on CO 82 and are not in the baseline, so the model overstates what the BRT adds. Grand Junction stays unserved.
+
+### Roaring Fork demand
+
+Patrick judged the Roaring Fork BRT's 949 riders a day too low. RFTA's VelociRFTA buses on the same road carried about 3,100 a day in 2025. Four gaps in the model explained most of the difference, and decision 0055 fixed them:
+
+- **Buses crawled on the highway.** Every BRT ran at 50 km/h, its city speed, so Glenwood Springs to Aspen took 94 minutes. RFTA publishes "about one hour". Outside cities buses now run at 80 km/h, which gives 61 minutes (SIM-037).
+- **No commuters.** The Aspen to Snowmass area takes in about 7,500 workers a day from down the valley, and Glenwood Springs about 2,400 (Greater Roaring Fork Regional Housing Study). The gravity model only counted residents and visitors. It now adds these commuters, spread over the valley towns they live in (SIM-038).
+- **Free parking in Aspen.** Car trips into Aspen now take 15 extra minutes to park, and trips into Snowmass Village 10 (SIM-039).
+- **No Snowmass.** Snowmass Village got a visitor multiplier of 6, like Copper Mountain. A Snowmass BRT now meets the Roaring Fork BRT at the Brush Creek park and ride, a new stop.
+
+| Step | Riders per day | Build cost | Cost per trip | Grade | Roaring Fork BRT |
+| --- | --- | --- | --- | --- | --- |
+| Before | 104,297 | $32.9B | $32.3 | D | 948 |
+| Buses at highway speed outside cities | 104,720 | $32.9B | $32.2 | D | 1,127 |
+| Plus commuters, parking and Snowmass visitors | 106,553 | $32.9B | $31.5 | D | 2,853 |
+| Plus the Brush Creek stop and the Snowmass BRT, as drafted | 107,625 | $33.3B | $31.7 | D | 3,420 |
+
+The Roaring Fork and Snowmass lines now draw about 4,500 riders a day between them. That is against about 3,100 on VelociRFTA and 2,500 on RFTA's local valley route in 2025. The faster buses also lift the Blue River and Snake River lines. RFTA's buses are still not in the baseline, so these figures count riders RFTA already carries. Adding them comes next and will lower what these lines add.
 
 ### Summit County lines along the highways
 
@@ -134,4 +153,4 @@ Four things surfaced while drafting these; three are now fixed:
 
 ## How these were made
 
-Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel and Glenwood Canyon were drawn by hand. The bus rapid transit lines follow CO 9, I-70, US 6 and CO 82: their bend points come from a shortest path along those roads in the data release's base map (OpenStreetMap), simplified the same way. Decision 0038 records the first choices; decisions 0048 to 0051 record the review, the highway routes, Glenwood Springs and Aspen, and the removal of the smaller drafts.
+Stations are census places from the data release, or points placed by hand (tram stops, Denver Union Station, Farmers Korner). A station within 1 km of a station of today's services takes that station's coordinates, so the engine joins them as one interchange (SIM-035). Mountain lines got their bend points from a least-cost path on the elevation grid that penalises grades above 60% of the mode's maximum and climbing, simplified to at most 20 points per segment (SIM-021). Those weights are placeholders. The Divide tunnel, the Moffat Tunnel and Glenwood Canyon were drawn by hand. The bus rapid transit lines follow CO 9, I-70, US 6 and CO 82: their bend points come from a shortest path along those roads in the data release's base map (OpenStreetMap), simplified the same way. Decision 0038 records the first choices; decisions 0048 to 0051 record the review, the highway routes, Glenwood Springs and Aspen, and the removal of the smaller drafts; decision 0055 records the Roaring Fork demand fixes and the Snowmass line.
