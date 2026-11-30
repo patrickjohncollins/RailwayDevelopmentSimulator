@@ -25,6 +25,8 @@ How should the model grow from Colorado to the states around it: Wyoming, Nebras
 - **Chosen:** A new region, `colorado-neighbours` ("Colorado and Wyoming" to start), that gains each state in turn, while `colorado` stays buildable on its own; the site moves to it only when its data build is served
 - **Rejected:** Growing the `colorado` region itself, whose name and file names would then be wrong
 - **Chosen:** One curated file per state, joined by the build, so states share their visitor multipliers, ranges and projects across regions
+- **Rejected:** Publishing services derived from the UTA, Rio Metro and Sun Tran feeds, whose terms do not clearly allow it (checked 30 November 2026); they are listed with `publishDerived: false` until the agencies confirm
+- **Deferred:** Hand-curated existing lines (TRAX, FrontRunner, Valley Metro Rail, the Rail Runner, Sun Link) in the baseline instead, so proposals there are not scored against no transit at all
 - **Chosen:** Basemap to zoom 14 for large regions, clipped to the states' outline, with a size guard per release file
 - **Chosen:** Keep only the served release and the one before it in R2, deleting older ones after each upload
 - **Chosen:** A coarser elevation grid for large regions, the finest spacing that keeps it to 8 million points (step 2)
