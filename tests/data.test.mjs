@@ -150,7 +150,7 @@ test('SIM-019 DATA-009 the converted region runs in the engine', () => {
   const region = { ...data, terrain: E.rangesTerrain(data.ranges) };
   const den = data.places.find((p) => p.n === 'Denver'), bou = data.places.find((p) => p.n === 'Boulder');
   const st = (p) => ({ id: p.id, name: p.n, lon: p.lon, lat: p.lat });
-  const r = E.network([{ name: 'L', mode: 'reg', hw: 30, hours: 18, st: [st(den), st(bou)] }], {}, region);
+  const r = E.network([{ name: 'L', mode: 'reg', hw: 30, hours: 18, row: 'rail', st: [st(den), st(bou)] }], {}, region); // SIM-041: drawn straight, declared on the railway
   assert.ok(r.total > 0);
   assert.ok(r.A[0].segs[0].ex > 0.9, 'the line follows the fixture main line');
   const tiles = readFileSync(join(dir, 'rail.geojsonseq'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));

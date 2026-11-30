@@ -179,6 +179,20 @@ The Share tab SHALL list every proposal the app can open (SHR-005): the Colorado
 Acceptance:
 - Given the Colorado statewide draft is open, when the user ticks two real-world proposals, then both draw on the map in two colours while the scorecard still shows the statewide draft alone.
 
+### UI-025 Right of way and following a railway
+Status: Implemented · Verification: test
+
+The line card SHALL let the user choose the line's right of way (SIM-041): "Automatic", "On an existing railway", "New alignment" or "Beside a road". It SHALL also offer "Follow railways", which, for each segment, replaces the bend points with the shortest path along the region's railways between the two stations, and sets the right of way to "On an existing railway". The path SHALL:
+- use active, disused and abandoned railways;
+- start and end at the railway points nearest each station, within 2 km;
+- join a railway's end to any railway within 100 m of it, and bridge gaps between railway ends of up to 15 km at three times their length, because OpenStreetMap lines break at junctions and some stretches are missing;
+- be kept only when it is no longer than 1.5 times the straight distance, and be simplified to at most 20 bend points (SIM-021).
+
+A segment with no such path SHALL keep its bend points, and the card SHALL name it. One undo SHALL restore the line. The 100 m, 15 km, three times and 1.5 are placeholders (decision 0058).
+
+Acceptance:
+- Given a line from Greeley to Brighton drawn straight, when the user picks Follow railways, then its bend points follow the UP Greeley Subdivision and its existing-corridor share is above 0.8.
+
 ## Open questions
 
 - Is one pinned card enough, or should a user be able to compare two stations side by side?

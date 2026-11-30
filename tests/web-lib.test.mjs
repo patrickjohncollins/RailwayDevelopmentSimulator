@@ -186,3 +186,39 @@ test('UI-024 the proposal list gives each proposal a fixed colour, and shows tic
   assert.equal(line.properties.color, list[0].color);
   assert.equal(line.properties.name, 'A: L');
 });
+
+test('UI-025 SIM-041 Follow railways draws a line along the railways, across junctions and short gaps, and declares it on the railway', async () => {
+  const { followRailways, railVia, RAIL_PATH } = await import('../apps/web/src/lib/railpath.ts');
+  const E = await import('../packages/engine/src/index.ts');
+  // A bent main line, a branch meeting it mid-segment (a T-junction with no shared vertex), and a 5 km gap.
+  const region = {
+    id: 't', name: 'T', terrain: () => 0, places: [],
+    railways: [
+      { n: 'Main', k: 'main', p: [[0, 0], [0.2, 0.1], [0.2, 0.2]] },
+      { n: 'Main north', k: 'main', p: [[0.2, 0.245], [0.2, 0.4]] }, // about 5 km after the end of Main
+      { n: 'Branch', k: 'branch', p: [[0.1, 0.0505], [0.3, 0.0505]] }, // starts about 50 m from Main, between its vertices
+      { n: 'Old', k: 'heritage', p: [[0, 0], [0.2, 0.4]] }, // heritage lines are never followed
+    ],
+  };
+  const a = { name: 'A', lon: 0.005, lat: 0.003 }, b = { name: 'B', lon: 0.2, lat: 0.39 }, c = { name: 'C', lon: 0.29, lat: 0.051 };
+  const via = railVia(region, a, b);
+  assert.ok(via && via.length <= RAIL_PATH.maxBends, 'a path across the gap');
+  assert.ok(via.some(([x, y]) => Math.abs(x - 0.2) < 1e-6 && Math.abs(y - 0.1) < 1e-6), 'it turns at the corner');
+  assert.ok(railVia(region, a, c), 'and reaches the branch through the T-junction');
+  assert.equal(railVia(region, a, { name: 'far', lon: 0.5, lat: 0.5 }), null, 'no railway within 2 km of a station');
+  const line = { name: 'L', mode: 'reg', hw: 30, hours: 18, st: [a, b, { name: 'D', lon: 0.6, lat: 0.4 }] };
+  const r = followRailways(line, region);
+  assert.equal(r.line.row, 'rail');
+  assert.deepEqual(r.missed, ['B to D'], 'the segment with no railway keeps its bend points and is named');
+  const seg = E.seg(r.line.st[0], r.line.st[1], 'reg', region, undefined, 'auto');
+  assert.ok(seg.ex > 0.8, `the followed path is on the track, share ${seg.ex}`);
+  assert.equal(E.seg(a, b, 'reg', region).ex < 0.5, true, 'the straight segment mostly is not');
+  assert.equal(line.row, undefined, 'the original line is not changed');
+});
+
+test('SHR-003 SIM-041 import keeps a valid right of way and drops any other', async () => {
+  const E = await import('../packages/engine/src/index.ts');
+  const st = [{ name: 'a', lon: 0, lat: 0 }, { name: 'b', lon: 1, lat: 0 }];
+  const p = E.sanitizeProposal({ lines: ['rail', 'new', 'road', 'auto', 'tunnel', 7].map((row) => ({ mode: 'reg', st, row })) });
+  assert.deepEqual(p.lines.map((l) => l.row), ['rail', 'new', 'road', undefined, undefined, undefined]);
+});
