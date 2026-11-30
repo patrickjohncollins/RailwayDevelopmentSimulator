@@ -122,7 +122,7 @@ test('WEB-027 R2 keeps the served release, the one before it and the new upload'
 });
 
 test('DATA-017 the app takes its data file names from the served region id', () => {
-  assert.equal(REGION_ID, 'colorado');
+  assert.equal(REGION_ID, 'colorado-neighbours');
   assert.ok(manifests.includes(`${REGION_ID}.json`));
   assert.deepEqual(regionFiles('two'), { region: 'region-two.json', services: 'services-two.json', elevation: 'elevation-two.dem' });
   const app = readFileSync(join(root, 'apps/web/src/App.tsx'), 'utf8');

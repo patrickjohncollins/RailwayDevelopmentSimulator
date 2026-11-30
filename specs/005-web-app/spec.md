@@ -35,7 +35,7 @@ The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that ru
 ### WEB-002 Map and basemap
 Status: Implemented · Verification: manual
 
-The app SHALL show a MapLibre GL map of Colorado (bounding box 109.06°W to 102.04°W, 36.99°N to 41.00°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 6 through 16.
+The app SHALL show a MapLibre GL map of the served region (DATA-017; Colorado and Wyoming since decision 0053, bounding box 111.06°W to 102.04°W, 36.99°N to 45.01°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 6 through 16.
 
 ### WEB-003 No volunteer tile servers
 Status: Implemented · Verification: test
