@@ -2,7 +2,7 @@
 import { MODES, km, skey, urbanPop, type Line, type ModeId, type NetworkResult, type Proposal, type Region, type Station } from '@rds/engine';
 
 /** UI-006: catchment radius per mode, km. Placeholders, not cited walk or drive access studies. */
-export const CATCHMENT_KM: Record<ModeId, number> = { tram: 1, brt: 1, reg: 3, hsr: 10 };
+export const CATCHMENT_KM: Record<ModeId, number> = { tram: 1, brt: 1, reg: 3, hsr: 10, bus: 1 };
 
 export interface Catchment { radius: number; covered: number; towns: number; model: number }
 /**

@@ -153,7 +153,7 @@ Status: Implemented · Verification: test
 A curated project under construction (SVC-015) SHALL join today's services in the baseline (SVC-009) as an existing line at its stated headway and hours, with no capital cost (SVC-008) and run times estimated by SIM-007. It SHALL still be drawn as a project (SVC-016), but SHALL NOT offer "Add to my proposal" or open as a proposal (SHR-005), since it is already built in the model (decision 0044).
 
 ### SVC-019 Bus routes from listed feeds
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 A feed in the curated file MAY set `bus: true` and MAY give `routes`, a list of route ids or short names. For such a feed the build SHALL also keep routes whose `route_type` is 3, or an extended type from 200 to 209 or 700 to 716, and, when `routes` is given, only the listed ones. Each kept bus route SHALL become a line of mode `bus` (SIM-040) by the rules of SVC-005, and the representative day (SVC-003) SHALL count the kept routes' trips. A feed without `bus: true` SHALL keep only rail routes, as before.
 
@@ -162,7 +162,7 @@ Acceptance:
 - A feed with `bus: true` and `routes: ["BRT"]` yields a `bus` line for route BRT and none for its other bus routes.
 
 ### SVC-020 Bus stop spacing
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 So that buses do not add hundreds of stations to the engine's routing (SIM-009), a bus line SHALL keep its first and last stop and, between them, only stops at least 2 km in a straight line from the last stop kept, dropping a kept stop within 2 km of the last stop. Segment times SHALL be measured between the kept stops (SVC-005). SIM-036's 2 km links let riders reach the dropped stops' areas from the kept ones. The 2 km is a placeholder, chosen to match SIM-036.
 
