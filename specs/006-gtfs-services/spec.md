@@ -140,7 +140,7 @@ The map SHALL draw OSM railways tagged `railway=construction` as "Under construc
 ### SVC-015 Curated projects
 Status: Implemented · Verification: test
 
-A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`construction`, `funded` or `proposed`), a mode (any of SIM-002's, including `brt`), an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
+A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`existing`, `construction`, `funded` or `proposed`), a mode (any of SIM-002's, including `brt`), an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
 
 ### SVC-016 Projects on the map
 Status: Implemented · Verification: manual
@@ -179,3 +179,8 @@ Acceptance:
 - RFTA's and Bustang's feeds state no licence; CDOT's GTFS index says its feeds are "provided as-is" and lists no licence agreement. They are published under the same approach as Amtrak's (decision 0025), until an agency objects or gives written terms.
 - One representative weekday hides seasonal service such as ski trains, and the Winter Park Express in particular. See spec 001's open question on seasonal demand.
 - Decided 2026-11-28: existing services are on by default (SVC-010). They lower the ridership of new lines that duplicate them, which is the honest result.
+
+### SVC-021 Hand-entered existing lines
+Status: Implemented · Verification: test
+
+Where an agency's feed terms do not allow publishing derived data (SVC-001), a curated project MAY have status `existing`: a line running today, hand-entered from public information (its route, main stops and approximate headway and hours), not from the feed. It SHALL join the baseline like a line under construction (SVC-018), SHALL be labelled "Running today (hand-entered)", and SHALL NOT be offered as a proposal. Its note SHALL say it is hand-entered and that its headway and hours are approximate. Decision 0053.

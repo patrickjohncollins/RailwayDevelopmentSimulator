@@ -92,7 +92,7 @@ export function buildStyle(dark = false): StyleSpecification {
       ...base,
       ...railLayers(C, dark),
       // SVC-016: curated projects, dashed in their mode colour over a casing coloured by status.
-      { id: 'project-casing', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'status'], 'construction', C.construction, 'funded', '#ffffff', '#e8eef0'], 'line-width': 7, 'line-opacity': 0.9 } },
+      { id: 'project-casing', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'status'], 'construction', C.construction, 'existing', C.construction, 'funded', '#ffffff', '#e8eef0'], 'line-width': 7, 'line-opacity': 0.9 } },
       { id: 'project-lines', type: 'line', source: 'projects', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-dasharray': [2, 1.2] } },
       { id: 'project-stations', type: 'circle', source: 'projects', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': T.fill, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
       // SVC-010: today's services, beneath the user's lines and thinner than them.

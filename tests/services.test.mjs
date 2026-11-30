@@ -184,6 +184,25 @@ test('SVC-018 a project under construction joins the baseline at no capital cost
   assert.equal(E.analyzeLine(b[0], region).capex, 0, 'already built in the model');
 });
 
+test('SVC-021 hand-entered existing lines join the baseline, are not offered as proposals, and say they are approximate', async () => {
+  const { baselineLines, isProposed } = await import('../apps/web/src/lib/services.ts');
+  const pr = (status) => ({ name: status, status, mode: 'tram', hw: 15, hours: 19, source: '', st });
+  const f = { region: 'f', built: '', feeds: [], lines: [], projects: [pr('existing'), pr('proposed')] };
+  assert.deepEqual(baselineLines(f).map((l) => l.name), ['existing']);
+  assert.equal(isProposed(pr('existing')), false);
+  assert.equal(isProposed(pr('proposed')), true);
+  let n = 0;
+  for (const file of ['utah', 'new-mexico', 'arizona']) {
+    const c = JSON.parse(readFileSync(new URL(`../data/curated/${file}.json`, import.meta.url), 'utf8'));
+    for (const p of (c.projects ?? []).filter((p) => p.status === 'existing')) {
+      n++;
+      assert.match(p.note, /hand-entered/i, p.name);
+      assert.match(p.note, /approximate/i, p.name);
+    }
+  }
+  assert.ok(n >= 7, `expected the seven hand-entered lines, found ${n}`);
+});
+
 // ---------- Buses in today's services (SVC-019, SVC-020, SIM-040) ----------
 
 test('SVC-019 a feed keeps bus routes only with bus: true, and only the listed ones', () => {

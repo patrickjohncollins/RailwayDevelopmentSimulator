@@ -130,9 +130,9 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <text class="n m" x="2146" y="82" text-anchor="middle">×3</text>
 <path d="M2180 150 L2196 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
 <line x1="2188" y1="90" x2="2204" y2="90" stroke="var(--rejected)" stroke-width="4"/>
-<text class="n m" x="2196" y="82" text-anchor="middle">×4</text>
+<text class="n m" x="2196" y="82" text-anchor="middle">×5</text>
 <path d="M2180 150 L2196 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
-<text class="n" x="2196" y="216" text-anchor="middle" style="fill:var(--deferred)">×3</text>
+<text class="n" x="2196" y="216" text-anchor="middle" style="fill:var(--deferred)">×2</text>
 <path d="M2230 150 L2246 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
 <line x1="2238" y1="90" x2="2254" y2="90" stroke="var(--rejected)" stroke-width="4"/>
 <text class="n m" x="2246" y="82" text-anchor="middle">×2</text>

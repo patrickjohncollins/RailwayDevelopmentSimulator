@@ -1,6 +1,6 @@
 {
   "region": "utah",
-  "note": "Hand-curated inputs for Utah. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. UTA's TRAX, FrontRunner and S-Line are not in the baseline until UTA's feed terms are confirmed; Amtrak's California Zephyr comes from the national feed in colorado.json.",
+  "note": "Hand-curated inputs for Utah. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. UTA's TRAX, FrontRunner and S-Line are hand-entered below (SVC-021) while UTA's feed terms are unconfirmed; Amtrak's California Zephyr comes from the national feed in colorado.json.",
   "gtfs": [
     {
       "id": "uta",
@@ -14,6 +14,105 @@
     }
   ],
   "projects": [
+    {
+      "name": "TRAX Blue Line",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 15,
+      "hours": 19,
+      "note": "Salt Lake Central to Draper, main stops only. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/TRAX_(light_rail)",
+      "stops": [
+        "Salt Lake City",
+        "South Salt Lake",
+        "Murray",
+        "Midvale",
+        "Sandy",
+        "Draper"
+      ]
+    },
+    {
+      "name": "TRAX Red Line",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 15,
+      "hours": 19,
+      "note": "University of Utah to Daybreak, main stops only. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/TRAX_(light_rail)",
+      "stops": [
+        "Salt Lake City",
+        "South Salt Lake",
+        "Murray",
+        "Midvale",
+        "West Jordan",
+        "South Jordan"
+      ]
+    },
+    {
+      "name": "TRAX Green Line",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 15,
+      "hours": 19,
+      "note": "Airport to West Valley Central, main stops only; airport position approximate. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/TRAX_(light_rail)",
+      "stops": [
+        [
+          "Salt Lake City Airport",
+          -111.979,
+          40.788
+        ],
+        "Salt Lake City",
+        "South Salt Lake",
+        "West Valley City"
+      ]
+    },
+    {
+      "name": "FrontRunner",
+      "status": "existing",
+      "mode": "reg",
+      "hw": 30,
+      "hours": 18,
+      "note": "Ogden to Provo; every 30 minutes at peaks, hourly at other times. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/FrontRunner",
+      "stops": [
+        "Ogden",
+        "Roy",
+        "Clearfield",
+        "Layton",
+        "Farmington",
+        "Woods Cross",
+        "Salt Lake City",
+        "Murray",
+        "South Jordan",
+        "Draper",
+        "Lehi",
+        "American Fork",
+        "Orem",
+        "Provo"
+      ]
+    },
+    {
+      "name": "S-Line streetcar",
+      "status": "existing",
+      "mode": "tram",
+      "hw": 20,
+      "hours": 18,
+      "note": "Central Pointe to Sugar House; stop positions approximate. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
+      "source": "https://en.wikipedia.org/wiki/S_Line_(Utah_Transit_Authority)",
+      "stops": [
+        [
+          "Central Pointe",
+          -111.898,
+          40.725
+        ],
+        [
+          "Fairmont",
+          -111.857,
+          40.724
+        ]
+      ]
+    },
     {
       "name": "FrontRunner 2X, Ogden to Provo",
       "status": "proposed",
