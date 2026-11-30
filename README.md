@@ -16,7 +16,7 @@ To run it locally:
 
 ```sh
 npm ci
-npm run data      # downloads the latest Colorado data release (about 500 MB)
+npm run data      # downloads the served region's latest data release (about 750 MB for Colorado and Wyoming)
 npm run dev       # http://localhost:5173
 ```
 
