@@ -107,6 +107,39 @@ export function mergeOfficialPlaces(osmPlaces, official, bbox, matchKm = 20) {
   return { places: [...osmPlaces, ...added], matched, added: added.length, osmOnly: osmPlaces.length - matched };
 }
 
+// ---------- CAL-009 seasonal profiles per state ----------
+
+/** CAL-009: each place's state FIPS code, from the nearest official (Census) place, whose id is census/<state FIPS><place code>. */
+export function placeStates(places, official) {
+  const ref = (official?.places || []).filter((o) => /^census\/\d{7}$/.test(o.id));
+  const out = new Map();
+  if (!ref.length) return out;
+  for (const p of places) {
+    let best = null, bd = Infinity;
+    for (const o of ref) { const d = kmBetween(p, o); if (d < bd) { bd = d; best = o; } }
+    out.set(p, best.id.slice(7, 9));
+  }
+  return out;
+}
+
+/**
+ * CAL-009: profiles fitted for several states. Each state's fitted profiles are stored as <id>.<state FIPS>, and a place
+ * whose state has a fit for its profile id takes that one; a place whose state has none keeps the built-in profile.
+ */
+export function applyStateProfiles(places, fittedList, states) {
+  const profiles = {}, byState = new Map();
+  for (const f of fittedList) {
+    if (!f.state || !Object.keys(f.profiles || {}).length) continue;
+    byState.set(f.state, f);
+    for (const [cls, prof] of Object.entries(f.profiles)) profiles[`${cls}.${f.state}`] = prof;
+  }
+  for (const p of places) {
+    const st = states.get(p);
+    if (p.prof && st && byState.get(st)?.profiles?.[p.prof]) p.prof = `${p.prof}.${st}`;
+  }
+  return profiles;
+}
+
 // ---------- DATA-012 simplification ----------
 
 /** Douglas-Peucker simplification of [lon, lat] points with a tolerance in metres. Keeps both ends. */
@@ -213,9 +246,14 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
   fillElevations(places);
   places.sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
   const region = { id, name, bbox, osmDate, source: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0', ranges: curated.ranges || [], popSources, places, railways, stations };
-  if (fitted && Object.keys(fitted.profiles || {}).length) { // CAL-008: fitted profiles override the built-in placeholders
-    region.profiles = fitted.profiles;
-    region.profileSource = { source: fitted.source, year: fitted.year, counters: fitted.counters, fit: fitted.fit };
+  const fittedList = (Array.isArray(fitted) ? fitted : fitted ? [fitted] : []).filter((f) => Object.keys(f.profiles || {}).length);
+  if (fittedList.length === 1) { // CAL-008: fitted profiles override the built-in placeholders
+    const f = fittedList[0];
+    region.profiles = f.profiles;
+    region.profileSource = { source: f.source, year: f.year, counters: f.counters, fit: f.fit };
+  } else if (fittedList.length > 1) { // CAL-009: one set of fitted profiles per state
+    region.profiles = applyStateProfiles(places, fittedList, placeStates(places.filter((p) => p.prof), official));
+    region.profileSource = { source: fittedList[0].source, year: fittedList[0].year, counters: fittedList.reduce((n, f) => n + f.counters, 0), states: fittedList.map((f) => f.state) };
   }
   return { region, railTiles, stationTiles, merge };
 }
@@ -242,7 +280,8 @@ async function main(argv) {
   for await (const f of readSeq(input)) features.push(f);
   const curated = opt.curated ? JSON.parse(readFileSync(opt.curated, 'utf8')) : {};
   const official = opt.places ? JSON.parse(readFileSync(opt.places, 'utf8')) : null;
-  const fitted = opt.profiles ? JSON.parse(readFileSync(opt.profiles, 'utf8')) : null;
+  // CAL-009: several fitted files, one per state, are given comma separated.
+  const fitted = opt.profiles ? opt.profiles.split(',').map((f) => JSON.parse(readFileSync(f, 'utf8'))) : null;
   const { region, railTiles, stationTiles, merge } = convert(features, {
     id: opt.id, name: opt.name || opt.id, bbox: opt.bbox.split(',').map(Number), curated, osmDate: opt['osm-date'] || null, official, fitted,
   });
@@ -253,7 +292,7 @@ async function main(argv) {
   const est = region.places.filter((p) => p.est).length, eleEst = region.places.filter((p) => p.eleEst).length;
   console.log(`${region.places.length} places (${est} with placeholder population, ${eleEst} with estimated elevation), ` +
     `${region.railways.length} railway lines, ${region.stations.length} named stations, ${railTiles.length} railway features for tiles`);
-  if (region.profiles) console.log(`Seasonal profiles fitted from ${fitted.counters} counters: ${Object.keys(region.profiles).join(', ')} (CAL-008)`);
+  if (region.profiles) console.log(`Seasonal profiles fitted from ${region.profileSource.counters} counters: ${Object.keys(region.profiles).join(', ')} (CAL-008, CAL-009)`);
   if (merge) console.log(`${official.label}: ${merge.matched} places matched to OSM, ${merge.added} added, ${merge.osmOnly} kept from OSM alone (DATA-014)`);
 }
 

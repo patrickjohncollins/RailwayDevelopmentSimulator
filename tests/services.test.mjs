@@ -183,3 +183,56 @@ test('SVC-018 a project under construction joins the baseline at no capital cost
   assert.deepEqual(b[0].base, { hw: 4, hours: 20 });
   assert.equal(E.analyzeLine(b[0], region).capex, 0, 'already built in the model');
 });
+
+// ---------- Buses in today's services (SVC-019, SVC-020, SIM-040) ----------
+
+test('SVC-019 a feed keeps bus routes only with bus: true, and only the listed ones', () => {
+  assert.ok(G.isBusType(3) && G.isBusType(200) && G.isBusType(715) && !G.isBusType(0) && !G.isBusType(4));
+  const opts = { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' };
+  assert.equal(G.deriveLines(feed, opts).lines.filter((l) => l.mode === 'bus').length, 0, 'no bus without bus: true');
+  const withBus = G.deriveLines(feed, { ...opts, meta: { bus: true } }).lines;
+  assert.deepEqual(withBus.map((l) => l.mode), ['bus', 'tram']);
+  const bus = withBus[0];
+  assert.equal(bus.name, '9 Bus');
+  assert.deepEqual(bus.base.t, [30]);
+  assert.equal(G.deriveLines(feed, { ...opts, meta: { bus: true, routes: ['L'] } }).lines.length, 1, 'only listed bus routes');
+  assert.equal(G.deriveLines(feed, { ...opts, meta: { bus: true, routes: ['9'] } }).lines.length, 2, 'listed by short name');
+  assert.ok(G.keepRoute({ route_id: 'L', route_type: '0' }, { bus: true, routes: ['9'] }), 'rail routes are always kept');
+});
+
+test('SVC-020 bus lines keep both ends and stops at least 2 km apart, with times between kept stops', () => {
+  // 26 stops every 400 m along the equator (0.0036° ≈ 400 m), one bus every 30 min, 1 min between stops.
+  const n = 26, at = (m) => `${pad(6 + Math.floor(m / 60))}:${pad(m % 60)}:00`;
+  const rows = ['trip_id,arrival_time,departure_time,stop_id,stop_sequence'];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < n; i++) rows.push(`T${k},${at(k * 30 + i)},${at(k * 30 + i)},q${i},${i + 1}`);
+  const f = {
+    agency: csv('agency_id,agency_name\nA,Coach'), routes: csv('route_id,agency_id,route_short_name,route_long_name,route_type\nC,A,C,Coach,3'),
+    trips: csv(['route_id,service_id,trip_id,direction_id', ...[0, 1, 2, 3].map((k) => `C,wk,T${k},0`)].join('\n')),
+    stopTimes: csv(rows.join('\n')),
+    stops: csv(['stop_id,stop_name,stop_lat,stop_lon', ...Array.from({ length: n }, (_, i) => `q${i},Stop ${i},0,${(i * 0.0036).toFixed(4)}`)].join('\n')),
+    calendar: feed.calendar, calendarDates: [],
+  };
+  const [l] = G.deriveLines(f, { feedId: 'c', bbox: [-1, -1, 1, 1], osmStations: [], date: '20261208', meta: { bus: true } }).lines;
+  assert.equal(l.mode, 'bus');
+  assert.equal(l.st[0].name, 'Stop 0'); assert.equal(l.st.at(-1).name, 'Stop 25');
+  assert.ok(l.st.length >= 5 && l.st.length <= 7, `about one stop in five, got ${l.st.length}`);
+  assert.equal(l.base.t.reduce((s, x) => s + x, 0), 25, 'segment times add up to the run time');
+  for (let i = 1; i < l.st.length - 1; i++) assert.ok(G.metres(l.st[i - 1], l.st[i]) >= 2000 - 1);
+  assert.deepEqual(G.spacedStops([{ lon: 0, lat: 0 }, { lon: 0.001, lat: 0 }]), [0, 1]);
+});
+
+test('SIM-040 a bus line is baseline only: dropped on import, no local riders, and it lowers what a duplicate rail line adds', async () => {
+  const { change } = await import('../apps/web/src/lib/services.ts');
+  assert.ok(!E.DRAWABLE.includes('bus'));
+  const p = E.sanitizeProposal({ lines: [{ name: 'b', mode: 'bus', hw: 30, hours: 18, st }, { name: 'r', mode: 'reg', hw: 30, hours: 18, st }] }, region);
+  assert.deepEqual(p.lines.map((l) => l.mode), ['reg'], 'bus lines are dropped on import');
+  const bus = { name: 'Coach', mode: 'bus', hw: 30, hours: 18, st, base: { hw: 30, hours: 18, t: [50] } };
+  assert.equal(E.network([{ ...bus, st: [st[0], { name: 'Near', lon: 0.05, lat: 0 }] }], {}, region).total, 0, 'no local riders on a 5.6 km bus');
+  assert.equal(E.analyzeLine(bus, region).capex, 0);
+  assert.equal(E.seg(st[0], st[1], 'bus', region).ex, 0, 'never reuses a rail corridor');
+  const rail = { name: 'New', mode: 'reg', hw: 30, hours: 18, st };
+  const alone = E.network([rail], {}, region).total;
+  const withBus = change(E.network([bus, rail], {}, region), E.network([bus], {}, region)).total;
+  assert.ok(withBus < alone, `rail adds fewer riders beside a bus: ${withBus.toFixed(0)} < ${alone.toFixed(0)}`);
+  assert.ok(withBus > 0);
+});

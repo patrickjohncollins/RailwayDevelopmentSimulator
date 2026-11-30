@@ -1,9 +1,9 @@
 ---
 title: Bus rapid transit
 summary: What makes a bus line BRT, what it costs next to a tram, and when each is the better choice.
-modes: brt
-requirements: SIM-002, SIM-037, SVC-018
-updated: 2026-11-29
+modes: brt, bus
+requirements: SIM-002, SIM-037, SIM-040, SVC-018
+updated: 2026-11-30
 ---
 
 Bus rapid transit (BRT) runs buses like a tram: in their own lanes, from stations with level boarding and tickets bought before boarding. It costs much less than a tram to build. In the US it usually carries fewer riders than rail.
@@ -49,7 +49,13 @@ BRT wins where money is short, demand is moderate and buses can leave the corrid
 - A BRT line draws 0.8 times a tram line's local riders on the same stops. This rail preference is a placeholder (SIM-017).
 - East Colfax BRT is in the baseline as a line under construction (SVC-018), so a Colfax tram is scored on what it adds over the buses.
 
+## Ordinary buses
+
+Most transit trips in Colorado are by ordinary bus: RTD's 2024 figures give 44 million bus trips against 19.5 million on light rail and commuter rail. The simulator shows some of today's buses as existing services: RFTA's Roaring Fork Valley routes, VelociRFTA among them, and CDOT's Bustang coaches (SIM-040). You cannot draw an ordinary bus line. These buses let the model score a railway or BRT line on what it adds over the bus already running. Each bus line keeps only stops at least 2 km apart, and riders can change to a train at a station nearby. Bus costs in the model are placeholders.
+
 ## Sources
+
+- [FTA, National Transit Database profile, RTD 2024](https://www.transit.dot.gov/sites/fta.dot.gov/files/transit_agency_profile_doc/2024/80006.1.pdf)
 
 - [BRT Standard (Wikipedia, citing ITDP)](https://en.wikipedia.org/wiki/BRT_Standard)
 - [GAO-12-811, Bus Rapid Transit: Projects Improve Transit Service and Can Contribute to Economic Development](https://www.gao.gov/assets/600/593006.txt)

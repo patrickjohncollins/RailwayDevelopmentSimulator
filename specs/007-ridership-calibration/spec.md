@@ -136,9 +136,9 @@ Acceptance:
 - A region file with fitted profiles changes the factors the engine uses for those profile ids.
 
 ### CAL-009 Seasonal profiles for each state of a region
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-For a region of several US states (DATA-017), the data build SHALL fit CAL-008 seasonal profiles from each state's own TMAS counters, and a place SHALL take the profile of the state it lies in. A state whose fit fails SHALL fall back to the built-in placeholder profiles, with a warning. Visitor multipliers (CAL-005) for the new states' resort and park towns are curated placeholders like Colorado's. Decision 0053.
+For a region of several US states (DATA-017), the data build SHALL fit CAL-008 seasonal profiles from each state's own TMAS counters, and a place SHALL take the profile of the state it lies in. A place's state is that of the nearest Census place (DATA-013), whose id begins with the state's FIPS code. Each state's fitted profiles are stored in the region file as `<profile id>.<state FIPS>`, such as `commute.56`. A state whose fit fails, or that has too few counters for a profile, SHALL leave its places on the built-in placeholder profile, with a warning. A region of one state keeps CAL-008's plain profile ids. Visitor multipliers (CAL-005) for the new states' resort and park towns are curated placeholders like Colorado's. Decision 0053.
 
 ## Open questions
 

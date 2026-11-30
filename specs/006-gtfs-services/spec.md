@@ -12,6 +12,7 @@ OpenStreetMap tells us where track and stations are, but not what runs on them. 
 
 In scope:
 - rail services (tram, light rail, metro, regional, intercity, high speed) from GTFS Schedule feeds listed per region;
+- listed bus and coach routes from named feeds, as baseline-only bus lines (SIM-040);
 - matching GTFS stations to OSM stations;
 - a derived services file published with the region data;
 - using existing services in routing and the scorecard, on by default;
@@ -20,14 +21,14 @@ In scope:
 - exporting a proposal's own lines as GTFS.
 
 Out of scope:
-- bus and coach services, except as a comparison (an open question below);
+- bus and coach services, except the routes a region lists from named feeds (SVC-019, decision 0054);
 - GTFS-Realtime (SVC-013 keeps it as a placeholder);
 - ridership, which GTFS does not contain;
 - snapping GTFS shapes to OSM track.
 
 ## Parameter status
 
-The 300 m matching radius, the 160 km/h high speed threshold and the 500 KB size limit are **placeholders**, not calibrated against any source.
+The 300 m matching radius, the 160 km/h high speed threshold, the 2 km bus stop spacing and the 500 KB size limit are **placeholders**, not calibrated against any source.
 
 ## Requirements
 
@@ -151,11 +152,30 @@ Status: Implemented · Verification: test
 
 A curated project under construction (SVC-015) SHALL join today's services in the baseline (SVC-009) as an existing line at its stated headway and hours, with no capital cost (SVC-008) and run times estimated by SIM-007. It SHALL still be drawn as a project (SVC-016), but SHALL NOT offer "Add to my proposal" or open as a proposal (SHR-005), since it is already built in the model (decision 0044).
 
+### SVC-019 Bus routes from listed feeds
+Status: Implemented · Verification: test
+
+A feed in the curated file MAY set `bus: true` and MAY give `routes`, a list of route ids or short names. For such a feed the build SHALL also keep routes whose `route_type` is 3, or an extended type from 200 to 209 or 700 to 716, and, when `routes` is given, only the listed ones. Each kept bus route SHALL become a line of mode `bus` (SIM-040) by the rules of SVC-005, and the representative day (SVC-003) SHALL count the kept routes' trips. A feed without `bus: true` SHALL keep only rail routes, as before.
+
+Acceptance:
+- A feed without `bus: true` yields no bus lines.
+- A feed with `bus: true` and `routes: ["BRT"]` yields a `bus` line for route BRT and none for its other bus routes.
+
+### SVC-020 Bus stop spacing
+Status: Implemented · Verification: test
+
+So that buses do not add hundreds of stations to the engine's routing (SIM-009), a bus line SHALL keep its first and last stop and, between them, only stops at least 2 km in a straight line from the last stop kept, dropping a kept stop within 2 km of the last stop. Segment times SHALL be measured between the kept stops (SVC-005). SIM-036's 2 km links let riders reach the dropped stops' areas from the kept ones. The 2 km is a placeholder, chosen to match SIM-036.
+
+Acceptance:
+- A bus line with stops every 400 m over 10 km keeps about one stop in five, including both ends.
+- Segment times between kept stops add up to the line's scheduled run time.
+
 ## Open questions
 
 - Decided 2026-11-28: RTD and Amtrak derived data are both published, each labelled with its own agency's terms (SVC-007). RTD's grant covers redistribution. Amtrak's 2026 FOIA reply says "no restrictions currently", but ties commercial use to an "intent to benefit Amtrak", so its terms may need revisiting.
 - Parked 2026-11-28 (decision 0025): Amtrak has no written licence. Patrick chose to leave its feed published for now.
 - RTD's agreement, linked from its GTFS page, is titled "GTFS Realtime License Agreement" and grants rights to "use, reproduce, and redistribute" but says nothing of modifying or sublicensing, and asks for no attribution. Derived timetables are published under RTD's terms only, never relicensed (SVC-017). Written confirmation from RTD that it covers the schedule feed and derived timetables would remove the doubt.
-- Should Bustang and other intercity coaches appear as a comparison for rail proposals, even though they are not rail? Investigated 2026-11-30 in docs/bus-networks.md; options in decision 0055, not yet decided.
+- Decided 2026-11-30 (decision 0054): intercity and corridor buses, starting with RFTA and Bustang, join the baseline as bus lines (SVC-019). Urban buses as feeders come later.
+- RFTA's and Bustang's feeds state no licence; CDOT's GTFS index says its feeds are "provided as-is" and lists no licence agreement. They are published under the same approach as Amtrak's (decision 0025), until an agency objects or gives written terms.
 - One representative weekday hides seasonal service such as ski trains, and the Winter Park Express in particular. See spec 001's open question on seasonal demand.
 - Decided 2026-11-28: existing services are on by default (SVC-010). They lower the ridership of new lines that duplicate them, which is the honest result.

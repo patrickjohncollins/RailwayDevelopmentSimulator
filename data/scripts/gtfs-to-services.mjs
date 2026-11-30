@@ -53,6 +53,36 @@ export function isRailType(t) {
   return [0, 1, 2, 12].includes(n) || (n >= 100 && n <= 117) || (n >= 400 && n <= 405) || (n >= 900 && n <= 906);
 }
 
+// ---------- SVC-019 Bus routes from listed feeds ----------
+
+export function isBusType(t) {
+  const n = +t;
+  return n === 3 || (n >= 200 && n <= 209) || (n >= 700 && n <= 716);
+}
+
+/** SVC-002, SVC-019: whether a route is kept, given the feed's curated entry ({ bus, routes }). */
+export function keepRoute(r, meta = {}) {
+  if (isRailType(r.route_type)) return true;
+  if (meta.bus !== true || !isBusType(r.route_type)) return false;
+  const list = Array.isArray(meta.routes) ? meta.routes.map(String) : null;
+  return !list || list.includes(r.route_id) || list.includes(r.route_short_name);
+}
+
+// ---------- SVC-020 Bus stop spacing ----------
+
+export const BUS_SPACING_KM = 2; // SVC-020, placeholder matching SIM-036's 2 km
+
+/** SVC-020: indices of the stops a bus line keeps: both ends, and stops at least `km` from the last one kept. */
+export function spacedStops(pos, km = BUS_SPACING_KM) {
+  if (pos.length <= 2) return pos.map((_, i) => i);
+  const keep = [0];
+  for (let i = 1; i < pos.length - 1; i++) if (metres(pos[keep.at(-1)], pos[i]) / 1000 >= km) keep.push(i);
+  const last = pos.length - 1;
+  if (keep.length > 1 && metres(pos[keep.at(-1)], pos[last]) / 1000 < km) keep.pop();
+  keep.push(last);
+  return keep;
+}
+
 // ---------- SVC-003 Representative day ----------
 
 const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
@@ -111,8 +141,8 @@ const median = (a) => { const b = [...a].sort((x, y) => x - y), k = b.length >> 
 const kmLL = (a, b) => metres(a, b) / 1000;
 
 /** SVC-005: derive the engine lines of one feed on its representative day. */
-export function deriveLines(feed, { feedId, bbox, osmStations, date }) {
-  const routes = new Map(feed.routes.filter((r) => isRailType(r.route_type)).map((r) => [r.route_id, r]));
+export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
+  const routes = new Map(feed.routes.filter((r) => keepRoute(r, meta)).map((r) => [r.route_id, r]));
   const railTrips = feed.trips.filter((t) => routes.has(t.route_id));
   const day = date || null, on = day ? servicesOn(feed, day) : new Set();
   const trips = railTrips.filter((t) => on.has(t.service_id));
@@ -159,7 +189,12 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date }) {
     pat.seq.forEach((g, i) => {
       if (inBox(stops.get(g))) { if (cur < 0) cur = i; if (i - cur > best[1] - best[0]) best = [cur, i]; } else cur = -1;
     });
-    const seq = pat.seq.slice(best[0], best[1] + 1);
+    let seq = pat.seq.slice(best[0], best[1] + 1);
+    const bus = !isRailType(r.route_type); // SVC-019
+    if (bus) { // SVC-020: thin the stops; segment times below are then measured between the kept ones
+      const pos = seq.map((g) => { const x = stops.get(g); return { lon: +x.stop_lon, lat: +x.stop_lat }; });
+      seq = spacedStops(pos).map((i) => seq[i]);
+    }
     if (seq.length < 2) continue;
     const first = seq[0], last = seq.at(-1);
     // Trips that call at the first and last station, with their departure times by station.
@@ -178,7 +213,7 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date }) {
     const st = seq.map(station);
     const runMin = median(runs.map((m) => (m.get(last) - m.get(first)) / 60));
     const type = +r.route_type, kmh = kmLL(st[0], st.at(-1)) / (runMin / 60);
-    const mode = type === 0 || (type >= 900 && type <= 906) ? 'tram' : type === 101 || kmh > 160 ? 'hsr' : 'reg';
+    const mode = bus ? 'bus' : type === 0 || (type >= 900 && type <= 906) ? 'tram' : type === 101 || kmh > 160 ? 'hsr' : 'reg'; // SIM-040
     const color = /^[0-9a-f]{6}$/i.test(r.route_color || '') ? '#' + r.route_color.toLowerCase() : '';
     const name = (r.route_long_name && r.route_short_name ? `${r.route_short_name} ${r.route_long_name}` : r.route_short_name || r.route_long_name || rid).slice(0, 60);
     // SVC-017: a matched station is written as its OSM id alone; the app joins name and position from the region file.
@@ -234,13 +269,13 @@ function main(argv) {
     const m = meta.get(id);
     if (!m || m.publishDerived !== true) { console.log(`Skipping ${id}: publishDerived is not true (SVC-001)`); continue; }
     const feed = readFeed(dir);
-    const routes = new Set(feed.routes.filter((r) => isRailType(r.route_type)).map((r) => r.route_id));
+    const routes = new Set(feed.routes.filter((r) => keepRoute(r, m)).map((r) => r.route_id)); // SVC-019
     const date = representativeDay(feed, feed.trips.filter((t) => routes.has(t.route_id)), from);
-    const r = deriveLines(feed, { feedId: id, bbox: region.bbox, osmStations: region.stations || [], date });
+    const r = deriveLines(feed, { feedId: id, bbox: region.bbox, osmStations: region.stations || [], date, meta: m });
     result.feeds.push({ id, name: m.name, label: m.label, terms: m.terms, url: m.url, day: date, downloaded: from, lines: r.lines.length });
     result.lines.push(...r.lines);
     report.push(...r.report);
-    console.log(`${id}: ${r.lines.length} rail lines on ${date}, ${r.report.filter((x) => x.osmId).length} of ${r.report.length} stations matched to OSM`);
+    console.log(`${id}: ${r.lines.length} lines on ${date}, ${r.report.filter((x) => x.osmId).length} of ${r.report.length} stations matched to OSM`);
   }
   const file = join(out, `services-${region.id}.json`), json = JSON.stringify(result);
   writeFileSync(file, json);

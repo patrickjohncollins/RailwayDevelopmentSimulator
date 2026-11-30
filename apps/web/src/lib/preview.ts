@@ -2,7 +2,7 @@
 import { MODES, analyzeLine, km, seg, type Line, type ModeId, type Region, type Segment, type Station } from '@rds/engine';
 
 /** UI-003: minimum distance between neighbouring stations, km. Placeholders, not cited design standards. */
-export const MIN_SPACING_KM: Record<ModeId, number> = { hsr: 15, reg: 2, tram: 0.3, brt: 0.3 };
+export const MIN_SPACING_KM: Record<ModeId, number> = { hsr: 15, reg: 2, tram: 0.3, brt: 0.3, bus: 2 };
 
 /** UI-001: the map tools and their keys. */
 export type Tool = 'select' | ModeId | 'station' | 'bend' | 'remove';
