@@ -32,21 +32,21 @@ Acceptance:
 ### SIM-002 Mode parameters
 Status: Implemented · Verification: test
 
-The engine SHALL define four modes with these parameters (bus rapid transit since decision 0043, SIM-037):
+The engine SHALL define four modes with these parameters (bus rapid transit since decision 0043, SIM-037), and a fifth, `bus`, for today's buses only (SIM-040):
 
-| Parameter | High speed (`hsr`) | Regional (`reg`) | Tram (`tram`) | Bus rapid transit (`brt`) |
-| --- | --- | --- | --- | --- |
-| Top speed, km/h | 300 | 130 | 50 | 50 |
-| Maximum grade | 3.5% | 3.0% | 7.0% | 10% |
-| New build, $M per km | 60 | 20 | 30 | 10 |
-| Upgrade of an existing corridor, $M per km | 30 | 6 | 30 | 10 |
-| Station, $M each | 150 | 25 | 3 | 1.5 |
-| Train (bus for BRT), $M each | 40 | 12 | 4.5 | 1.2 |
-| Operating cost, $ per train-km | 45 | 25 | 12 | 8 |
-| Stop penalty (braking and acceleration), min | 4 | 2.5 | 0.6 | 0.6 |
-| Dwell per station, min | 2 | 1 | 0.4 | 0.4 |
-| Curvature factor (track length / straight distance) | 1.05 | 1.12 | 1.15 | 1.15 |
-| Default headway, min | 30 | 60 | 10 | 8 |
+| Parameter | High speed (`hsr`) | Regional (`reg`) | Tram (`tram`) | Bus rapid transit (`brt`) | Bus, baseline only (`bus`) |
+| --- | --- | --- | --- | --- | --- |
+| Top speed, km/h | 300 | 130 | 50 | 50 | 70 |
+| Maximum grade | 3.5% | 3.0% | 7.0% | 10% | 10% |
+| New build, $M per km | 60 | 20 | 30 | 10 | 0 |
+| Upgrade of an existing corridor, $M per km | 30 | 6 | 30 | 10 | 0 |
+| Station, $M each | 150 | 25 | 3 | 1.5 | 0 |
+| Train (bus for BRT), $M each | 40 | 12 | 4.5 | 1.2 | 0.6 |
+| Operating cost, $ per train-km | 45 | 25 | 12 | 8 | 6 |
+| Stop penalty (braking and acceleration), min | 4 | 2.5 | 0.6 | 0.6 | 0.5 |
+| Dwell per station, min | 2 | 1 | 0.4 | 0.4 | 0.5 |
+| Curvature factor (track length / straight distance) | 1.05 | 1.12 | 1.15 | 1.15 | 1.2 |
+| Default headway, min | 30 | 60 | 10 | 8 | 30 |
 
 ### SIM-003 Segment sampling
 Status: Implemented · Verification: test
@@ -378,3 +378,16 @@ Acceptance:
 - A BRT line's segments never reuse an existing rail corridor.
 
 Background: GAO-12-811 puts dedicated-lane BRT at $2M to $10M per mile and finds US BRT usually carries fewer riders than rail. Recent US lines cost $4M to $19M per mile (Oregon Metro case studies, 2024). East Colfax BRT is $255M for 8.5 miles and 28 stations, with buses every 4 minutes and 29,600 daily trips forecast, and an operating cost of $19.5M a year (FTA project profile), about $8 per bus-km. Cleveland's HealthLine went from 9,000 to 16,000 daily riders (NACTO).
+
+### SIM-040 Buses in today's services
+Status: Accepted · Verification: test
+
+The `bus` mode (SIM-002) SHALL exist only for existing-service lines: ordinary buses and coaches from listed GTFS feeds (SVC-019), such as RFTA and Bustang. A user SHALL NOT be able to draw a bus line, and importing a proposal (SHR-003) SHALL drop any line whose mode is `bus`. A bus line SHALL be scored as any existing line (SVC-008, SVC-009), with its scheduled segment times. It SHALL NOT be an urban mode: it adds no SIM-013 local riders and its pairs under 15 km still count under SIM-011. It SHALL never reuse a rail corridor (SIM-003), and its speed SHALL be its top speed where no scheduled time is given. Riders change between a bus and a train at a shared station or through SIM-036's links between nearby stations. Its parameters are placeholders (decision 0054).
+
+Acceptance:
+- A proposal that contains a `bus` line loses that line on import.
+- A regional line drawn beside an existing bus between the same towns carries fewer new riders against the baseline (SVC-009) than without the bus.
+- A bus line adds no local riders.
+
+Background: a 40-foot transit bus costs about $0.5M to $0.6M and an over-the-road coach about $0.6M to $0.8M; the $6 per bus-km is a placeholder below BRT's $8 because these buses run in traffic with fewer staffed stations. Neither is calibrated.
+
