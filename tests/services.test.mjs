@@ -89,6 +89,23 @@ test('SVC-015 project stops resolve against places, unknown places are dropped a
   assert.equal(q.st[1].name, 'Gamma');
 });
 
+test('SVC-015 a place name shared by several places resolves to the one nearest the line, not the largest', () => {
+  // Places come sorted by population, so Farmington NM (46,624) is listed before Farmington UT (24,531).
+  const places = [
+    { id: 'slc', n: 'Salt Lake City', lon: -111.887, lat: 40.760, pop: 199723 },
+    { id: 'fnm', n: 'Farmington', lon: -108.205, lat: 36.729, pop: 46624 },
+    { id: 'lay', n: 'Layton', lon: -111.974, lat: 41.075, pop: 81773 },
+    { id: 'fut', n: 'Farmington', lon: -111.887, lat: 40.980, pop: 24531 },
+    { id: 'pnm', n: 'Pueblo', lon: -105.435, lat: 35.327, pop: 88 },
+  ];
+  const [fr, alone] = G.resolveProjects([
+    { name: 'FrontRunner', status: 'existing', mode: 'reg', stops: ['Layton', 'Farmington', 'Salt Lake City'] },
+    { name: 'Only shared names', status: 'proposed', mode: 'reg', stops: ['Farmington', 'Pueblo'] },
+  ], places);
+  assert.deepEqual(fr.st.map((s) => s.id), ['lay', 'fut', 'slc']);
+  assert.deepEqual(alone.st.map((s) => s.id), ['fnm', 'pnm'], 'with no unambiguous stop, the largest place');
+});
+
 test('SVC-017 the services file holds no OSM names or positions, and the app joins them from the region file', () => {
   const { lines } = G.deriveLines(feed, { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' });
   const projects = G.resolveProjects([{ name: 'P', status: 'funded', mode: 'reg', stops: ['Alpha', 'Beta', 'Nowhere'] }], [{ id: 'a', n: 'Alpha', lon: 0, lat: 0 }, { id: 'b', n: 'Beta', lon: 1, lat: 0 }]);

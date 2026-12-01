@@ -140,7 +140,7 @@ The map SHALL draw OSM railways tagged `railway=construction` as "Under construc
 ### SVC-015 Curated projects
 Status: Implemented · Verification: test
 
-A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`existing`, `construction`, `funded` or `proposed`), a mode (any of SIM-002's, including `brt`), an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
+A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`existing`, `construction`, `funded` or `proposed`), a mode (any of SIM-002's, including `brt`), an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, resolve a name shared by several places to the one nearest the project's unambiguous stops before and after it (so FrontRunner's Farmington is Farmington, Utah, not New Mexico), or to the largest when it has none, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
 
 ### SVC-016 Projects on the map
 Status: Implemented · Verification: manual
