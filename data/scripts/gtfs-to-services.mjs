@@ -225,13 +225,26 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
 
 // ---------- SVC-015 Curated projects ----------
 
-/** SVC-015: resolve project stops against region places; unknown place names are dropped. */
+/** SVC-015: resolve project stops against region places; unknown place names are dropped.
+ *  A name shared by several places (Farmington, Utah and New Mexico) takes the one nearest the line's
+ *  unambiguous stops before and after it, so a line stays in one area; with none, the largest place. */
 export function resolveProjects(projects, places) {
+  const byName = new Map();
+  for (const pl of places) { if (!byName.has(pl.n)) byName.set(pl.n, []); byName.get(pl.n).push(pl); }
+  const d2 = (a, b) => { const k = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180); return ((a.lon - b.lon) * k) ** 2 + (a.lat - b.lat) ** 2; };
   return (projects || []).map((p) => {
-    const st = (p.stops || []).map((x) => {
-      if (Array.isArray(x)) return { name: String(x[0]), lon: +x[1], lat: +x[2] };
-      const q = places.find((pl) => pl.n === x);
-      return q ? { id: q.id } : null; // SVC-017: the place's id only; the app joins its name and position
+    const raw = (p.stops || []).map((x) => Array.isArray(x) ? [{ name: String(x[0]), lon: +x[1], lat: +x[2] }] : byName.get(x) || []);
+    const anchor = raw.map((c) => (c.length === 1 ? c[0] : null));
+    const st = raw.map((c, i) => {
+      if (!c.length) return null;
+      let q = c[0];
+      if (c.length > 1) { // SVC-015: pick by the nearest anchored stops on each side
+        const near = [];
+        for (let j = i - 1; j >= 0; j--) if (anchor[j]) { near.push(anchor[j]); break; }
+        for (let j = i + 1; j < raw.length; j++) if (anchor[j]) { near.push(anchor[j]); break; }
+        if (near.length) q = c.reduce((b, x) => (near.reduce((s, a) => s + d2(x, a), 0) < near.reduce((s, a) => s + d2(b, a), 0) ? x : b));
+      }
+      return 'id' in q ? { id: q.id } : q; // SVC-017: the place's id only; the app joins its name and position
     }).filter(Boolean);
     const hwPlaceholder = p.hw == null;
     return {
