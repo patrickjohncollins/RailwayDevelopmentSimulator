@@ -135,7 +135,7 @@ GTFS-Realtime (trip updates, vehicle positions, alerts) is out of scope for now.
 ### SVC-014 Lines under construction in OSM
 Status: Accepted · Verification: manual
 
-The map SHALL draw OSM railways tagged `railway=construction` as "Under construction", from zoom 6, in a style distinct from existing railways (WEB-005) and from the user's lines, and in the legend. Railways tagged `railway=proposed` SHALL NOT be drawn (decision 0056). Neither SHALL count in the engine's corridor reuse (DATA-009).
+The map SHALL draw OSM railways tagged `railway=construction` as "Under construction" at every zoom, in a style distinct from existing railways (WEB-005) and from the user's lines, and in the legend. Railways tagged `railway=proposed` SHALL NOT be drawn (decision 0056). Neither SHALL count in the engine's corridor reuse (DATA-009).
 
 ### SVC-015 Curated projects
 Status: Implemented · Verification: test
