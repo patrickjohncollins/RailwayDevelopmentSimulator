@@ -18,6 +18,7 @@ import { snap, type Candidate } from './lib/snap.ts';
 import { stationKind, stationTitle } from './lib/labels.ts';
 import { placeLines, type LoadedRegion } from './lib/region.ts';
 import { spikeFeatures, SPIKE_PITCH } from './lib/spikes.ts';
+import { declutter, spikeRadiusPx, townRadiusPx } from './lib/declutter.ts';
 import { overlayFeatures, type Overlay } from './lib/compare.ts';
 import { STATUS_LABEL, servicesAttribution, type Project, type ServiceFeed, type ServiceLine } from './lib/services.ts';
 
@@ -81,8 +82,16 @@ function placingMode(P: Props): ModeId | null {
   return null;
 }
 const OSM_DIMMED = 0.45; // UI-018: placeholder
+const HIT_PX = 6; // UI-026: placeholder
 const MIN_ZOOM = 3; // WEB-002: far enough out to see the region within its continent
 const EDIT_LAYERS = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'];
+
+/** UI-026: features under the pointer or, failing that, within HIT_PX of it, so thin lines are easy to click. */
+function featuresNear(map: maplibregl.Map, pt: maplibregl.Point, layers: string[]): MapGeoJSONFeature[] {
+  const at = map.queryRenderedFeatures(pt, { layers });
+  if (at.length) return at;
+  return map.queryRenderedFeatures([[pt.x - HIT_PX, pt.y - HIT_PX], [pt.x + HIT_PX, pt.y + HIT_PX]], { layers });
+}
 
 export function MapView(props: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -121,15 +130,12 @@ export function MapView(props: Props) {
       ready.current = true;
       applyTheme(); // UI-022: in case the theme changed while the map loaded
       applyTerrain();
-      (map.getSource('towns') as GeoJSONSource).setData({
-        type: 'FeatureCollection',
-        features: region.places.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id, name: p.n, pop: p.pop } })),
-      });
+      drawTowns();
       drawProposal();
       showSpikes();
       drawServices();
     });
-    map.on('zoomend', () => { if (live.current.spikes) buildSpikes(); }); // WEB-017
+    map.on('zoomend', () => { drawTowns(); if (live.current.spikes) buildSpikes(); }); // WEB-017, UI-025
 
     const candidates = (pt: maplibregl.Point) => {
       const b = map.getBounds(), near = (s: { lon: number; lat: number }) => b.contains([s.lon, s.lat]);
@@ -209,7 +215,7 @@ export function MapView(props: Props) {
         return;
       }
       const layers = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'towns', ...(P.spikes ? ['spikes'] : []), 'stations', 'project-lines', 'existing-lines'];
-      const f = map.queryRenderedFeatures(e.point, { layers })[0];
+      const f = featuresNear(map, e.point, layers)[0]; // UI-026
       map.getCanvas().style.cursor = f ? 'pointer' : P.tool !== 'select' ? 'crosshair' : '';
       if (P.tool === 'remove' && f && (f.layer.id === 'proposal-bends' || f.layer.id === 'proposal-stations') && f.properties.li === P.sel) {
         P.onHover({ x: e.point.x, y: e.point.y, html: { title: f.layer.id === 'proposal-bends' ? 'Bend point' : f.properties.name, lines: ['Click to remove'] } });
@@ -238,7 +244,7 @@ export function MapView(props: Props) {
       }
       if ((e.originalEvent.ctrlKey || e.originalEvent.metaKey) && P.drawing < 0) return; // UI-008: Ctrl-click removes, never drags
       if (P.drawing >= 0 || P.sel < 0 || P.tool === 'remove' || LINE_TOOLS.includes(P.tool)) return;
-      const f = map.queryRenderedFeatures(e.point, { layers: EDIT_LAYERS }).find((x) => x.properties.li === P.sel);
+      const f = featuresNear(map, e.point, EDIT_LAYERS).find((x) => x.properties.li === P.sel);
       if (!f) return;
       if (map.getPitch() > MAX_DRAW_PITCH) { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
       e.preventDefault(); // keep the map still while editing the selected line
@@ -280,7 +286,7 @@ export function MapView(props: Props) {
       if (skipClick) { skipClick = false; return; } // UI-008: the freehand drag already placed its station
       const ctrl = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
       if (ctrl && P.drawing < 0 && P.sel >= 0) { // UI-008: Ctrl-click (Cmd-click) removes a station or bend point of the selected line
-        const hit = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations'] }).find((x) => x.properties.li === P.sel);
+        const hit = featuresNear(map, e.point, ['proposal-bends', 'proposal-stations']).find((x) => x.properties.li === P.sel);
         const L = P.proposal.lines[P.sel];
         if (hit?.layer.id === 'proposal-bends') P.onEditLine(P.sel, removeBend(L, hit.properties.si, hit.properties.bi));
         else if (hit?.layer.id === 'proposal-stations') P.onEditLine(P.sel, removeStation(L, hit.properties.si));
@@ -296,7 +302,7 @@ export function MapView(props: Props) {
       if (map.getPitch() > MAX_DRAW_PITCH && P.tool !== 'select') { P.onHover({ x: e.point.x, y: e.point.y, html: TILT_HINT }); return; } // WEB-019
       if (LINE_TOOLS.includes(P.tool)) { P.onStartLine(candidates(e.point).station); return; } // UI-001
       if (P.tool !== 'select') { // UI-001: station, bend and remove tools work on the selected line
-        const hit = map.queryRenderedFeatures(e.point, { layers: EDIT_LAYERS });
+        const hit = featuresNear(map, e.point, EDIT_LAYERS);
         const mine = hit.find((x) => x.properties.li === P.sel), other = hit.find((x) => x.properties.li !== P.sel);
         if (!mine && other) { P.onSelect(other.properties.li as number); return; }
         if (P.sel < 0) return;
@@ -313,7 +319,7 @@ export function MapView(props: Props) {
         }
         return;
       }
-      const hits = map.queryRenderedFeatures(e.point, { layers: ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'project-lines', 'project-stations', 'overlay-lines', 'overlay-stations', 'existing-lines', 'existing-stations', 'rail-construction', ...RAIL_LAYERS] });
+      const hits = featuresNear(map, e.point, ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels', 'project-lines', 'project-stations', 'overlay-lines', 'overlay-stations', 'existing-lines', 'existing-stations', 'rail-construction', ...RAIL_LAYERS]); // UI-026
       const f = hits[0];
       if (!f || f.layer.id === 'proposal-bends') return;
       if (f.layer.id === 'proposal-lines' || f.layer.id === 'proposal-tunnels') {
@@ -493,10 +499,21 @@ export function MapView(props: Props) {
   }, [servicesCredit]);
 
   // WEB-017: clusters are rebuilt at the current zoom so they keep their screen size.
+  /** UI-025: towns whose circles would overlap a larger town's are left out at this zoom. */
+  function drawTowns() {
+    const map = mapRef.current;
+    if (!map) return;
+    const places = declutter(live.current.region.places, map.getZoom(), townRadiusPx);
+    (map.getSource('towns') as GeoJSONSource | undefined)?.setData({
+      type: 'FeatureCollection',
+      features: places.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id, name: p.n, pop: p.pop } })),
+    });
+  }
   function buildSpikes() {
     const map = mapRef.current;
     if (!map) return;
-    (map.getSource('spikes') as GeoJSONSource | undefined)?.setData(spikeFeatures(live.current.region.places, map.getZoom(), map.getCenter().lat));
+    const zoom = map.getZoom(), places = declutter(live.current.region.places, zoom, spikeRadiusPx); // UI-025
+    (map.getSource('spikes') as GeoJSONSource | undefined)?.setData(spikeFeatures(places, zoom, map.getCenter().lat));
   }
   function showSpikes() {
     const map = mapRef.current;
