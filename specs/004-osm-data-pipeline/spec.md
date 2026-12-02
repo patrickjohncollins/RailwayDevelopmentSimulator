@@ -32,7 +32,7 @@ Data SHALL be refreshed at least weekly using OSM replication diffs or fresh ext
 ### DATA-004 Self-hosted tiles
 Status: Implemented · Verification: review
 
-Railway and station tiles SHALL be built from the converter's output with tippecanoe into `rail.pmtiles`, and the basemap SHALL be cut for the region's bounding box from a Protomaps daily planet build with `pmtiles extract` into `basemap.pmtiles` (WEB-010). Both SHALL be served from our own object storage through the app's own site (WEB-023). The app SHALL NOT request tiles from tile.openstreetmap.org, OpenRailMap or other volunteer-run servers.
+Railway and station tiles SHALL be built from the converter's output with tippecanoe into `rail.pmtiles`, from zoom 3 (the map's lowest zoom, WEB-002) to 14, and the basemap SHALL be cut for the region's bounding box from a Protomaps daily planet build with `pmtiles extract` into `basemap.pmtiles` (WEB-010). Both SHALL be served from our own object storage through the app's own site (WEB-023). The app SHALL NOT request tiles from tile.openstreetmap.org, OpenRailMap or other volunteer-run servers.
 
 ### DATA-005 Licence separation and attribution
 Status: Draft · Verification: review
@@ -111,7 +111,7 @@ The region file SHALL list each source label under `popSources`, keyed by the `p
 ### DATA-015 Terrain tiles
 Status: Implemented · Verification: manual
 
-The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 5 to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (the first build, on 2026-11-28, was 139 MB) so data releases stay quick to build, copy to R2 and download.
+The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 3 (the map's lowest zoom, WEB-002) to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (the first build, on 2026-11-28, was 139 MB) so data releases stay quick to build, copy to R2 and download.
 
 ### DATA-016 Elevation credits
 Status: Implemented · Verification: review

@@ -81,6 +81,7 @@ function placingMode(P: Props): ModeId | null {
   return null;
 }
 const OSM_DIMMED = 0.45; // UI-018: placeholder
+const MIN_ZOOM = 3; // WEB-002: far enough out to see the region within its continent
 const EDIT_LAYERS = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'];
 
 export function MapView(props: Props) {
@@ -104,7 +105,7 @@ export function MapView(props: Props) {
     shownDark.current = prefersDark(); // UI-022: applyTheme repaints the map when the theme changes
     const map = new maplibregl.Map({
       container: el.current!, style: buildStyle(shownDark.current), bounds: region.bbox as [number, number, number, number],
-      minZoom: 6, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018, WEB-026: right-drag rotates and tilts once 3D enables it
+      minZoom: MIN_ZOOM, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018, WEB-026: right-drag rotates and tilts once 3D enables it
       attributionControl: false, // SVC-007: added below, and replaced when today's services change
     });
     map.touchZoomRotate.disableRotation();

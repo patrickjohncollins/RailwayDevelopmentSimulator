@@ -189,7 +189,7 @@ jobs:
 
       - name: Build railway and station tiles (WEB-005, WEB-006)
         run: |
-          tippecanoe -q -o dist/rail.pmtiles -Z5 -z14 --force \
+          tippecanoe -q -o dist/rail.pmtiles -Z3 -z14 --force \
             --attribution='© OpenStreetMap contributors' \
             -L rail:build/rail.geojsonseq -L stations:build/stations.geojsonseq \
             --drop-densest-as-needed --extend-zooms-if-still-dropping
