@@ -166,7 +166,7 @@ A "Population spikes" switch, in the map legend and in the panel's map section (
 - Each full column SHALL stand for 20,000 people and stand 50 screen pixels tall (2.5 pixels per 1,000 people) at the zoom and latitude where the columns were built; the people left over SHALL make one shorter column, so a place under 20,000 people is a single column proportional to its population. The scale SHALL be the same everywhere on the map, so heights compare any two places.
 - A cluster SHALL hold at most 61 columns. Above 1,220,000 people the 61 columns SHALL share the population equally, so each stands taller and the cluster stays proportional to population.
 - Columns SHALL be laid out on a hexagonal grid centred on the place, 6 screen pixels apart, filling the centre first and then ring by ring, so 61 columns make a hexagon four rings out. Base radius SHALL be 2.5 screen pixels.
-- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre.
+- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre. Clusters that would overlap a larger place's cluster SHALL be left out at that zoom (UI-025).
 - The legend SHALL say how many people one spike stands for while spikes are on.
 - Places with a placeholder population (`est`) SHALL be drawn in grey, and their tooltip SHALL say the figure is estimated.
 - Hovering any column of a cluster SHALL show the same tooltip as the town.

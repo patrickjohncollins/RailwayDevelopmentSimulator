@@ -143,7 +143,7 @@ Acceptance:
 ### UI-018 Map hierarchy
 Status: Implemented · Verification: manual
 
-The user's lines SHALL be the strongest marks on the map: cased, at least 4 px wide, drawn above every other railway. High speed SHALL also carry a light centre stripe and tram and bus rapid transit SHALL be drawn thinner, so modes differ by shape as well as colour. While today's services are shown, OpenStreetMap railways SHALL be drawn at reduced opacity so the services read above them. Below zoom 8, town circles and names for places under 5,000 people (placeholder) SHALL be hidden.
+The user's lines SHALL be the strongest marks on the map: cased, at least 4 px wide, drawn above every other railway. High speed SHALL also carry a light centre stripe and tram and bus rapid transit SHALL be drawn thinner, so modes differ by shape as well as colour. While today's services are shown, OpenStreetMap railways SHALL be drawn at reduced opacity so the services read above them. Below zoom 8, town circles and names for places under 5,000 people (placeholder) SHALL be hidden. On the user's lines, stations SHALL be the strongest point marks: wider than the line, with a thick ring in the line's colour (7 px radius, or 5 px for tram and bus rapid transit, ring 3 px). Bend points (WEB-016) SHALL be clearly smaller and fainter than stations (2.5 px radius, a thin ring at reduced opacity), so they read as handles rather than stops (decision 0059). The sizes are placeholders.
 
 ### UI-019 First-run screen
 Status: Implemented · Verification: manual
@@ -181,6 +181,19 @@ The Share tab SHALL list every proposal the app can open (SHR-005): the Colorado
 
 Acceptance:
 - Given the Colorado statewide draft is open, when the user ticks two real-world proposals, then both draw on the map in two colours while the scorecard still shows the statewide draft alone.
+
+### UI-025 Uncluttered places when zoomed out
+Status: Implemented · Verification: test
+
+When the map is zoomed out, town circles (WEB-006) and population spike clusters (WEB-017) SHALL NOT overlap each other. At each zoom, places SHALL be taken from the most populous down, and a place SHALL be drawn only if its mark, measured in screen pixels with a 1 pixel gap (placeholder), does not touch a mark already drawn; its name goes with it. A town's mark is its circle; a place's spike mark is the circle around its outer ring of columns. The places drawn SHALL be worked out again when a zoom ends, so every place reappears once zoomed in far enough. Places left out SHALL still be offered when drawing (WEB-007), and a hidden place's people SHALL NOT be added to a neighbour's spikes (decision 0059).
+
+Acceptance:
+- Given two towns 3 km apart at zoom 6, when the map is drawn, then only the larger one shows; zoomed in to 12, both show.
+
+### UI-026 Easier clicks on lines
+Status: Implemented · Verification: manual
+
+A click, press or hover that hits no line, station or bend point under the pointer SHALL take the nearest one within 6 screen pixels (placeholder) of it, on every layer that can be clicked: the user's lines, shown proposals, today's services, projects and OpenStreetMap railways. A hit under the pointer SHALL still win over one nearby (decision 0059).
 
 ## Open questions
 
