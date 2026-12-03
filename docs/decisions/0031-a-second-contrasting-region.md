@@ -24,6 +24,10 @@ Replace the hard-coded region with a region manifest, then add a region outside 
 
 The real test of global from day one (D02): it forces local costs, fares and GHSL population to be real.
 
+## Notes
+
+On 3 December 2026 Patrick asked for an analysis of Switzerland ([docs/switzerland.md](../switzerland.md)) and settled the scope of a Swiss first release in decision 0062. Whether to build it is still open.
+
 ## Sources
 
 - Design review of 28 November 2026, roadmap item 8
