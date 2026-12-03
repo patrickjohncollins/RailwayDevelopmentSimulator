@@ -196,3 +196,12 @@ Acceptance:
 Status: Implemented · Verification: test
 
 Where no agency feed covers a line running today (SVC-001), a curated project MAY have status `existing`: a line running today, hand-entered from public information (its route, main stops and approximate headway and hours), not from the feed. It SHALL join the baseline like a line under construction (SVC-018), SHALL be labelled "Running today (hand-entered)", and SHALL NOT be offered as a proposal. Its note SHALL say it is hand-entered and that its headway and hours are approximate. Decision 0053. Since decision 0061 the UTA, Rio Metro, Valley Metro and Sun Tran feeds replace the hand-entered lines in Utah, New Mexico and Arizona; the Oklahoma City Streetcar stays hand-entered until EMBARK's feed is listed.
+
+### SVC-023 Large feeds
+Status: Implemented · Verification: test
+
+So that a national feed such as Switzerland's (171.6 MB zipped, every operator in the country) fits on a standard build runner (16 GB of memory), the build SHALL read a feed's `trips.txt` and `stop_times.txt` line by line instead of whole. It SHALL keep only the trips of the routes it keeps (SVC-002, SVC-019) and, after choosing the representative day (SVC-003), only the stop times of the trips that run that day. Small tables (`agency.txt`, `routes.txt`, `stops.txt`, `calendar.txt`, `calendar_dates.txt`) MAY still be read whole. The lines derived SHALL be the same as from reading every table whole. Decision 0062.
+
+Acceptance:
+- On the test feed, the lines derived after streaming equal those derived from the whole feed.
+- Stop times of bus routes, of trips on other days and of unknown trips are not kept.
