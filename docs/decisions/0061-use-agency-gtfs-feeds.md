@@ -6,7 +6,7 @@ phase: hosting
 source: chat
 requirements: SVC-001, SVC-007, SVC-016, SVC-021
 specs: 006
-prs: 84
+prs: 84, 85
 size: medium
 ---
 
@@ -29,7 +29,7 @@ Should the data build use an agency's GTFS feed only once its terms clearly allo
 
 ## Consequences
 
-Reverses the rejected option in decision 0053 that left the UTA, Rio Metro and Sun Tran feeds out. Exact stop positions from the feeds end name matching for every existing line a feed covers, which is how the Farmington mix-up happened; proposed lines that no feed holds still need a guard. At world scale, GTFS becomes an available source wherever an agency publishes a feed, and the Mobility Database lists over 6,000 of them. Built in the pull request after 84; the next data build brings the feeds' lines to the map.
+Reverses the rejected option in decision 0053 that left the UTA, Rio Metro and Sun Tran feeds out. Exact stop positions from the feeds end name matching for every existing line a feed covers, which is how the Farmington mix-up happened; proposed lines that no feed holds still need a guard. At world scale, GTFS becomes an available source wherever an agency publishes a feed, and the Mobility Database lists over 6,000 of them. Built in PR 85; the next data build brings the feeds' lines to the map.
 
 Unchanged: raw feeds are still not republished (SVC-007), and the services file still holds no OpenStreetMap data (SVC-017), which is about OSM's licence, not the agencies'.
 
