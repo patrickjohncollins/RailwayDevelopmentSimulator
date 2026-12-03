@@ -173,8 +173,8 @@ jobs:
           set -o pipefail
           mkdir -p build/gtfs
           FEEDS=""
-          # SVC-001: only feeds whose terms allow publishing derived data. Raw feeds stay in build/ (SVC-007).
-          for ROW in $(node -e "for (const f of (require('./build/curated.json').gtfs || [])) if (f.publishDerived === true) console.log(f.id + '|' + f.url)"); do
+          # SVC-001: every listed feed unless its publishDerived is false (decision 0061). Raw feeds stay in build/ (SVC-007).
+          for ROW in $(node -e "for (const f of (require('./build/curated.json').gtfs || [])) if (f.publishDerived !== false) console.log(f.id + '|' + f.url)"); do
             ID="${ROW%%|*}"; URL="${ROW#*|}"
             if curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -o "build/gtfs/$ID.zip" "$URL" && unzip -o -q "build/gtfs/$ID.zip" -d "build/gtfs/$ID"; then
               DIR=$(dirname "$(find "build/gtfs/$ID" -name stops.txt | head -1)")

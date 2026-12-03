@@ -6,7 +6,7 @@ phase: hosting
 source: chat
 requirements: SVC-001, SVC-007, SVC-016, SVC-021
 specs: 006
-prs: 
+prs: 84, 85
 size: medium
 ---
 
@@ -22,11 +22,14 @@ Should the data build use an agency's GTFS feed only once its terms clearly allo
 - **Chosen:** Keep the courtesies that cost nothing: name each feed and its agency as the source, say the timetables are unofficial and not endorsed, and take a feed down if its agency objects (SVC-016)
 - **Rejected:** Publish derived data only from feeds whose terms clearly allow it, with `publishDerived: false` as the default (decisions 0053 and 0060 as first written)
 - **Rejected:** An allowlist of licences known to permit derived data, which still leaves most of the world's feeds out
-- **Deferred:** Building it. The specs change with the work: SVC-001's `publishDerived` flag defaults to `true` (or goes), the UTA, Rio Metro and Sun Tran feeds join the build, and their feeds replace the hand-entered lines of SVC-021
+- **Chosen:** Build it now (Patrick, 3 December 2026): SVC-001 uses every listed feed unless its `publishDerived` is `false`; the UTA, Rio Metro and Sun Tran feeds join the build, and their lines replace the hand-entered ones of SVC-021
+- **Chosen:** Add Valley Metro's feed too, found on Phoenix's open data portal through the Mobility Database (mdb-147, ODC-BY), so Valley Metro Rail and the Tempe Streetcar come from the feed as well
+- **Deferred:** EMBARK's feed for the Oklahoma City Streetcar, whose download address was not found; the streetcar stays hand-entered
+- **Rejected:** Keeping each hand-entered line as a fallback for when its feed fails to download. The build already warns and leaves the feed out, and the release is checked before the site switches to it
 
 ## Consequences
 
-Reverses the rejected option in decision 0053 that left the UTA, Rio Metro and Sun Tran feeds out. Exact stop positions from the feeds end name matching for every existing line a feed covers, which is how the Farmington mix-up happened; proposed lines that no feed holds still need a guard. At world scale, GTFS becomes an available source wherever an agency publishes a feed, and the Mobility Database lists over 6,000 of them. Nothing is built yet.
+Reverses the rejected option in decision 0053 that left the UTA, Rio Metro and Sun Tran feeds out. Exact stop positions from the feeds end name matching for every existing line a feed covers, which is how the Farmington mix-up happened; proposed lines that no feed holds still need a guard. At world scale, GTFS becomes an available source wherever an agency publishes a feed, and the Mobility Database lists over 6,000 of them. Built in PR 85; the next data build brings the feeds' lines to the map.
 
 Unchanged: raw feeds are still not republished (SVC-007), and the services file still holds no OpenStreetMap data (SVC-017), which is about OSM's licence, not the agencies'.
 

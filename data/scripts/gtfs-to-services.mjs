@@ -61,6 +61,9 @@ export function isBusType(t) {
 }
 
 /** SVC-002, SVC-019: whether a route is kept, given the feed's curated entry ({ bus, routes }). */
+/** SVC-001: a listed feed is used unless its publishDerived is false, which marks an agency that objected (decision 0061). */
+export function usesFeed(meta) { return !!meta && meta.publishDerived !== false; }
+
 export function keepRoute(r, meta = {}) {
   if (isRailType(r.route_type)) return true;
   if (meta.bus !== true || !isBusType(r.route_type)) return false;
@@ -280,7 +283,7 @@ function main(argv) {
   const report = [];
   for (const { id, dir } of feeds) {
     const m = meta.get(id);
-    if (!m || m.publishDerived !== true) { console.log(`Skipping ${id}: publishDerived is not true (SVC-001)`); continue; }
+    if (!usesFeed(m)) { console.log(`Skipping ${id}: not listed, or publishDerived is false (SVC-001)`); continue; }
     const feed = readFeed(dir);
     const routes = new Set(feed.routes.filter((r) => keepRoute(r, m)).map((r) => r.route_id)); // SVC-019
     const date = representativeDay(feed, feed.trips.filter((t) => routes.has(t.route_id)), from);

@@ -35,7 +35,11 @@ The 300 m matching radius, the 160 km/h high speed threshold, the 2 km bus stop 
 ### SVC-001 Feed list per region
 Status: Implemented · Verification: test
 
-A region's curated file (`data/curated/<region>.json`) SHALL be able to list GTFS feeds, each with an `id`, a download `url`, an optional Mobility Database id `mdbId`, a `terms` URL and a `publishDerived` flag. The build SHALL skip a feed whose `publishDerived` is not `true`.
+A region's curated file (`data/curated/<region>.json`) SHALL be able to list GTFS feeds, each with an `id`, a download `url`, an optional Mobility Database id `mdbId`, a `terms` URL and an optional `publishDerived` flag. The build SHALL use every listed feed, without checking its terms first, and SHALL skip only a feed whose `publishDerived` is `false`, which marks an agency that objected (SVC-007). Decision 0061.
+
+Acceptance:
+- A listed feed with no `publishDerived` flag, or with `true`, is used.
+- A feed with `publishDerived: false`, or one the curated file does not list, is skipped.
 
 ### SVC-002 Rail filter
 Status: Implemented · Verification: test
@@ -183,4 +187,4 @@ Acceptance:
 ### SVC-021 Hand-entered existing lines
 Status: Implemented · Verification: test
 
-Where an agency's feed terms do not allow publishing derived data (SVC-001), a curated project MAY have status `existing`: a line running today, hand-entered from public information (its route, main stops and approximate headway and hours), not from the feed. It SHALL join the baseline like a line under construction (SVC-018), SHALL be labelled "Running today (hand-entered)", and SHALL NOT be offered as a proposal. Its note SHALL say it is hand-entered and that its headway and hours are approximate. Decision 0053.
+Where no agency feed covers a line running today (SVC-001), a curated project MAY have status `existing`: a line running today, hand-entered from public information (its route, main stops and approximate headway and hours), not from the feed. It SHALL join the baseline like a line under construction (SVC-018), SHALL be labelled "Running today (hand-entered)", and SHALL NOT be offered as a proposal. Its note SHALL say it is hand-entered and that its headway and hours are approximate. Decision 0053. Since decision 0061 the UTA, Rio Metro, Valley Metro and Sun Tran feeds replace the hand-entered lines in Utah, New Mexico and Arizona; the Oklahoma City Streetcar stays hand-entered until EMBARK's feed is listed.

@@ -70,6 +70,15 @@ test('SVC-005 stations outside the region are clipped, and a once-a-day train ke
   assert.equal(lines[0].hours * 60 / lines[0].hw, 1, 'one trip a day');
 });
 
+test('SVC-001 every listed feed is used unless its publishDerived is false', () => {
+  assert.equal(G.usesFeed({ id: 'a' }), true, 'no flag');
+  assert.equal(G.usesFeed({ id: 'a', publishDerived: true }), true);
+  assert.equal(G.usesFeed({ id: 'a', publishDerived: false }), false, 'an agency objected');
+  assert.equal(G.usesFeed(undefined), false, 'not listed');
+  const workflow = readFileSync(new URL('../.github/workflows/data-region.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /f\.publishDerived !== false/);
+});
+
 test('SVC-001 SVC-015 the Colorado curated file lists feeds and projects', () => {
   const c = JSON.parse(readFileSync(new URL('../data/curated/colorado.json', import.meta.url), 'utf8'));
   for (const f of c.gtfs) { assert.ok(f.id && f.url && f.terms && f.label); assert.equal(typeof f.publishDerived, 'boolean'); }
@@ -217,7 +226,7 @@ test('SVC-021 hand-entered existing lines join the baseline, are not offered as 
       assert.match(p.note, /approximate/i, p.name);
     }
   }
-  assert.ok(n >= 8, `expected the eight hand-entered lines, found ${n}`);
+  assert.equal(n, 1, `expected only the Oklahoma City Streetcar, found ${n}`); // decision 0061: feeds replace the others
 });
 
 // ---------- Buses in today's services (SVC-019, SVC-020, SIM-040) ----------

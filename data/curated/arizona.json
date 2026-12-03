@@ -1,7 +1,17 @@
 {
   "region": "arizona",
-  "note": "Hand-curated inputs for Arizona. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Valley Metro Rail, the Tempe Streetcar and Tucson's Sun Link are hand-entered below (SVC-021) while the agencies' feed terms are unconfirmed; Valley Metro's feed URL and terms were not found. Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
+  "note": "Hand-curated inputs for Arizona. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. Valley Metro Rail and the Tempe Streetcar come from Valley Metro's feed, published on Phoenix's open data portal, and Tucson's Sun Link from Sun Tran's feed (decision 0061); Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
   "gtfs": [
+    {
+      "id": "valleymetro",
+      "name": "Valley Metro",
+      "url": "https://phoenixopendata.com/dataset/3eae9a4a-98b9-40c8-8df7-8c00c1756235/resource/28ccc0a5-49c8-495c-b91f-193de5ce2cb7/download/googletransit.zip",
+      "mdbId": "mdb-147",
+      "terms": "http://www.opendefinition.org/licenses/odc-by",
+      "label": "Derived from Valley Metro data under ODC-BY",
+      "publishDerived": true,
+      "note": "Used without a licence check (decision 0061, 3 December 2026). Its lines replace the hand-entered ones of SVC-021; if the agency objects, set publishDerived to false and the next build leaves them out (SVC-007)"
+    },
     {
       "id": "suntran",
       "name": "Sun Tran (Sun Link streetcar)",
@@ -9,67 +19,11 @@
       "mdbId": "mdb-2354",
       "terms": "https://suntran.com/site-policies/",
       "label": "Derived from Sun Tran (Sun Link streetcar) data under its terms",
-      "publishDerived": false,
-      "note": "Its terms do not clearly allow publishing data derived from the feed (checked 30 November 2026), so publishDerived is false and its services stay out of the baseline until the agency confirms (SVC-001)"
+      "publishDerived": true,
+      "note": "Used without a licence check (decision 0061, 3 December 2026). Its lines replace the hand-entered ones of SVC-021; if the agency objects, set publishDerived to false and the next build leaves them out (SVC-007)"
     }
   ],
   "projects": [
-    {
-      "name": "Valley Metro Rail",
-      "status": "existing",
-      "mode": "tram",
-      "hw": 12,
-      "hours": 20,
-      "note": "Phoenix to Mesa through Tempe, main stops only. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
-      "source": "https://en.wikipedia.org/wiki/Valley_Metro_Rail",
-      "stops": [
-        "Phoenix",
-        "Tempe",
-        "Mesa"
-      ]
-    },
-    {
-      "name": "Tempe Streetcar",
-      "status": "existing",
-      "mode": "tram",
-      "hw": 20,
-      "hours": 18,
-      "note": "Stop positions approximate. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
-      "source": "https://en.wikipedia.org/wiki/Tempe_Streetcar",
-      "stops": [
-        [
-          "Rio Salado and Mill",
-          -111.94,
-          33.432
-        ],
-        [
-          "Apache and Dorsey",
-          -111.917,
-          33.414
-        ]
-      ]
-    },
-    {
-      "name": "Sun Link streetcar",
-      "status": "existing",
-      "mode": "tram",
-      "hw": 15,
-      "hours": 17,
-      "note": "Mercado District to the University of Arizona; stop positions approximate. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
-      "source": "https://en.wikipedia.org/wiki/Sun_Link",
-      "stops": [
-        [
-          "Mercado District",
-          -110.987,
-          32.218
-        ],
-        [
-          "University of Arizona",
-          -110.952,
-          32.236
-        ]
-      ]
-    },
     {
       "name": "Phoenix to Tucson passenger rail",
       "status": "proposed",
