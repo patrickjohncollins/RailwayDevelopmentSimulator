@@ -1,6 +1,6 @@
 {
   "region": "new-mexico",
-  "note": "Hand-curated inputs for New Mexico. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. The New Mexico Rail Runner is hand-entered below (SVC-021) while Rio Metro's feed terms are unconfirmed; Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
+  "note": "Hand-curated inputs for New Mexico. Visitor multipliers, profile assignments and terrain ranges are placeholders, like Colorado's. The New Mexico Rail Runner comes from Rio Metro's feed (decision 0061); Amtrak's Southwest Chief and Sunset Limited come from the national feed in colorado.json.",
   "gtfs": [
     {
       "id": "riometro",
@@ -9,28 +9,11 @@
       "mdbId": "mdb-165",
       "terms": "https://riometro.org/261/GTFS-Data",
       "label": "Derived from Rio Metro (New Mexico Rail Runner) data under its terms",
-      "publishDerived": false,
-      "note": "Its terms do not clearly allow publishing data derived from the feed (checked 30 November 2026), so publishDerived is false and its services stay out of the baseline until the agency confirms (SVC-001)"
+      "publishDerived": true,
+      "note": "Used without a licence check (decision 0061, 3 December 2026). Its lines replace the hand-entered ones of SVC-021; if the agency objects, set publishDerived to false and the next build leaves them out (SVC-007)"
     }
   ],
-  "projects": [
-    {
-      "name": "New Mexico Rail Runner Express",
-      "status": "existing",
-      "mode": "reg",
-      "hw": 120,
-      "hours": 17,
-      "note": "Belen to Santa Fe, main stops only; roughly every two hours on weekdays. Hand-entered from public information, not from the agency's GTFS feed; headway and hours are approximate",
-      "source": "https://en.wikipedia.org/wiki/New_Mexico_Rail_Runner_Express",
-      "stops": [
-        "Belen",
-        "Los Lunas",
-        "Albuquerque",
-        "Bernalillo",
-        "Santa Fe"
-      ]
-    }
-  ],
+  "projects": [],
   "visitors": {
     "Santa Fe": 1.5,
     "Taos": 3,

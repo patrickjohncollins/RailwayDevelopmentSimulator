@@ -42,15 +42,18 @@ test('DATA-017 the areas\' curated files are joined, feeds once and the first ar
   assert.match(workflow, /merge-curated\.mjs "\$REGION" build\/curated\.json \$CURATED_FILES/);
 });
 
-test('DATA-017 SVC-001 the neighbouring states region joins all seven neighbours, with a curated Cheyenne link and unpublished local feeds', () => {
+test('DATA-017 SVC-001 SVC-021 the neighbouring states region joins all seven neighbours, with a curated Cheyenne link and local feeds in place of hand-entered lines', () => {
   const m = read('colorado-neighbours.json');
   assert.deepEqual(m.areas.map((a) => a.name), ['Colorado', 'Wyoming', 'Utah', 'New Mexico', 'Arizona', 'Kansas', 'Nebraska', 'Oklahoma']);
   assert.equal(buildEnv(m).CENSUS_STATES, 'Colorado:co,Wyoming:wy,Utah:ut,New_Mexico:nm,Arizona:az,Kansas:ks,Nebraska:ne,Oklahoma:ok');
-  // SVC-001: feeds whose terms do not clearly allow derived data are listed but not published.
+  // SVC-001, decision 0061: the local feeds are used, and no hand-entered line duplicates them (SVC-021).
+  const ids = [];
   for (const slug of ['utah', 'new-mexico', 'arizona', 'kansas', 'nebraska', 'oklahoma']) {
     const c = JSON.parse(readFileSync(join(root, 'data/curated', `${slug}.json`), 'utf8'));
-    for (const f of c.gtfs) { assert.equal(f.publishDerived, false, f.id); assert.match(f.terms, /^https?:\/\//); }
+    for (const f of c.gtfs) { assert.notEqual(f.publishDerived, false, f.id); assert.match(f.terms, /^https?:\/\//); assert.match(f.url, /^https:\/\//); ids.push(f.id); }
+    if (c.gtfs.length) assert.ok(!(c.projects ?? []).some((p) => p.status === 'existing'), `${slug} still has hand-entered lines`);
   }
+  assert.deepEqual(ids.sort(), ['riometro', 'suntran', 'uta', 'valleymetro']);
   const wy = JSON.parse(readFileSync(join(root, 'data/curated/wyoming.json'), 'utf8'));
   assert.deepEqual(wy.gtfs, []);
   assert.ok(wy.projects.some((p) => p.stops.includes('Cheyenne') && p.stops.includes('Fort Collins')));
