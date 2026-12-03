@@ -214,6 +214,7 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).
 - 2026-11-29: the view-based spike scale is reverted to a fixed scale, and a large place shows as a cluster of columns, one per 20,000 people, instead of one tall column (owner's choice, WEB-017, decision 0045).
 - 2026-11-28: status sweep against the deployed site (part of T020). WEB-002 and WEB-005's map layers were checked when GitHub Pages was retired (WEB-015). On https://railsimulator.pages.dev the attribution reads "© OpenStreetMap contributors" with Protomaps and the terrain credit (WEB-004); the About panel shows the OSM date and the region file is 0.19 MB gzipped (WEB-010); the scorecard, busiest trips, four scenarios, samples, saving, share link and comments are all present (WEB-011). WEB-005's click details, WEB-006's tooltips, WEB-007 and WEB-012's dragging and inserting still need a person to try them on the map.
+- 2026-12-03: R2 pruning keeps each region's newest two releases instead of the served release, the one before it and the upload, and trims every region in the bucket, not only the one built (owner's choice, WEB-027, decision 0063).
 
 ### WEB-026 Rotating the 3D map
 Status: Implemented · Verification: test
@@ -224,7 +225,7 @@ While 3D is on (WEB-018), the map SHALL rotate as well as tilt: right-drag (or C
 ### WEB-027 Pruning old releases in R2
 Status: Implemented · Verification: test
 
-After a data build uploads a release to R2 (WEB-023), it SHALL delete every other release prefix of the same region except the one served (`apps/web/data-release.json` on the default branch) and the newest one before it, so storage stays within R2's free tier as regions grow. It SHALL never delete the served prefix or the one just uploaded, and SHALL list what it deleted in the build summary. Decision 0053.
+After a data build uploads a release to R2 (WEB-023), it SHALL keep each region's newest two releases in the bucket and delete that region's older release prefixes, so storage stays within R2's 10 GB free tier as regions grow. This applies to every region in the bucket, not only the one just built, so a region that is no longer served is trimmed too. It SHALL never delete the served prefix (read from `apps/web/data-release.json` on the default branch) or the one just uploaded, SHALL leave prefixes that are not release tags alone, and SHALL list what it deleted in the build summary. The served release is the rollback once the new upload is switched on. Decisions 0053 and 0063.
 
 ### WEB-028 Elevation grid in the browser
 Status: Implemented · Verification: test
