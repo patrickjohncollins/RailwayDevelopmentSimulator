@@ -28,7 +28,7 @@ Out of scope:
 
 ## Parameter status
 
-The 300 m matching radius, the 160 km/h high speed threshold, the 2 km bus stop spacing and the 500 KB size limit are **placeholders**, not calibrated against any source.
+The 300 m matching radius, the quarter share of SVC-005's stop patterns, the 160 km/h high speed threshold, the 2 km bus stop spacing and the 500 KB size limit are **placeholders**, not calibrated against any source.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ Acceptance:
 Status: Implemented · Verification: test
 
 For each route on the representative day, the build SHALL produce one existing-service line in the proposal line format (SHR-001):
-- stations: the most frequent stop sequence in direction 0 (or the only direction given), ties broken by the earliest first departure, keeping only the longest run of consecutive stations inside the region's bounding box. A route with fewer than two stations inside the box SHALL be left out;
+- stations: among the stop sequences in direction 0 (or the only direction given) that run at least a quarter as many trips as the most frequent one, the one with the most stations, ties broken by more trips and then the earliest first departure, so a line whose trips mostly turn short keeps its outer leg (the quarter is a placeholder), keeping only the longest run of consecutive stations inside the region's bounding box. A route with fewer than two stations inside the box SHALL be left out;
 - mode: `tram` for `route_type` 0 and 900 to 906; `hsr` for extended type 101, or when the average scheduled speed over the straight distance between first and last station exceeds 160 km/h; otherwise `reg`;
 - trips `n`: the number of trips in that direction whose stops include the line's first and last station;
 - headway: for `n` of 2 or more, the span from the first to the last departure from the first station divided by `n` − 1, rounded to a whole minute; for `n` of 1, 240 minutes. It SHALL then be clamped to 2 to 240 minutes as in SHR-003;
@@ -183,6 +183,14 @@ Acceptance:
 - RFTA's and Bustang's feeds state no licence; CDOT's GTFS index says its feeds are "provided as-is" and lists no licence agreement. They are published under the same approach as Amtrak's (decision 0025), until an agency objects or gives written terms.
 - One representative weekday hides seasonal service such as ski trains, and the Winter Park Express in particular. See spec 001's open question on seasonal demand.
 - Decided 2026-11-28: existing services are on by default (SVC-010). They lower the ridership of new lines that duplicate them, which is the honest result.
+
+### SVC-022 Routes left out of a feed
+Status: Implemented · Verification: test
+
+A feed in the curated file MAY give `skipRoutes`, a list of route ids or short names. The build SHALL leave those routes out, whatever their route type, for services that are not part of the region's public transit network, such as an airport people mover (the PHX Sky Train in Valley Metro's feed).
+
+Acceptance:
+- A rail route listed in `skipRoutes` yields no line.
 
 ### SVC-021 Hand-entered existing lines
 Status: Implemented · Verification: test

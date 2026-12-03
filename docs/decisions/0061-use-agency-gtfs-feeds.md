@@ -4,7 +4,7 @@ date: 2026-12-03
 status: Accepted
 phase: hosting
 source: chat
-requirements: SVC-001, SVC-007, SVC-016, SVC-021
+requirements: SVC-001, SVC-005, SVC-007, SVC-016, SVC-021, SVC-022
 specs: 006
 prs: 84, 85
 size: medium
@@ -25,6 +25,10 @@ Should the data build use an agency's GTFS feed only once its terms clearly allo
 - **Chosen:** Build it now (Patrick, 3 December 2026): SVC-001 uses every listed feed unless its `publishDerived` is `false`; the UTA, Rio Metro and Sun Tran feeds join the build, and their lines replace the hand-entered ones of SVC-021
 - **Chosen:** Add Valley Metro's feed too, found on Phoenix's open data portal through the Mobility Database (mdb-147, ODC-BY), so Valley Metro Rail and the Tempe Streetcar come from the feed as well
 - **Deferred:** EMBARK's feed for the Oklahoma City Streetcar, whose download address was not found; the streetcar stays hand-entered
+- **Chosen:** After the first build left the Rail Runner without its Belen leg, keep each route's longest stop pattern among those run at least a quarter as often as the most frequent one (SVC-005; the quarter is a placeholder). The line's headway then counts only the trips that run all of it (Patrick asked for the fix, 3 December 2026)
+- **Rejected:** Keep the most frequent pattern, which drops outer legs that most trips skip
+- **Chosen:** Leave the PHX Sky Train airport people mover out of Valley Metro's feed with a new `skipRoutes` list (SVC-022)
+- **Deferred:** Reading `frequencies.txt`, which would give the Sky Train its real headway if it were ever wanted
 - **Rejected:** Keeping each hand-entered line as a fallback for when its feed fails to download. The build already warns and leaves the feed out, and the release is checked before the site switches to it
 
 ## Consequences
