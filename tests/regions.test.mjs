@@ -121,15 +121,22 @@ test('DATA-019 large regions get a basemap to zoom 14', () => {
   assert.match(workflow, /-gt 1900000000/);
 });
 
-test('WEB-027 R2 keeps the served release, the one before it and the new upload', () => {
-  const all = ['data-colorado-20261001', 'data-colorado-20261101', 'data-colorado-20261127', 'data-colorado-20261127-r12', 'data-colorado-20261203', 'data-wyoming-20261001', 'other'];
-  const plan = prunePlan(all, 'colorado', 'data-colorado-20261127', 'data-colorado-20261203');
-  assert.deepEqual(plan.keep, ['data-colorado-20261101', 'data-colorado-20261127', 'data-colorado-20261203']);
-  assert.deepEqual(plan.remove, ['data-colorado-20261001', 'data-colorado-20261127-r12']);
-  // A rebuild of the served tag sorts after it, so it is the upload and is kept.
-  assert.deepEqual(prunePlan(all, 'colorado', 'data-colorado-20261127', 'data-colorado-20261127-r12').remove, ['data-colorado-20261001', 'data-colorado-20261203']);
-  // Never deletes the served prefix, even when nothing is older.
-  assert.deepEqual(prunePlan(['data-colorado-20261127'], 'colorado', 'data-colorado-20261127', 'data-colorado-20261127').remove, []);
+test('WEB-027 R2 keeps each region\'s newest two releases, the served one and the new upload', () => {
+  const all = ['data-colorado-20261001', 'data-colorado-20261101', 'data-colorado-20261127', 'data-colorado-20261127-r12', 'data-colorado-20261203',
+    'data-colorado-neighbours-20261129', 'data-colorado-neighbours-20261130-r6', 'data-colorado-neighbours-20261201', 'other'];
+  // The served release is among the newest two, so the one before it goes.
+  let plan = prunePlan(all, 'data-colorado-neighbours-20261201', 'data-colorado-neighbours-20261201');
+  assert.deepEqual(plan.keep, ['data-colorado-20261127-r12', 'data-colorado-20261203', 'data-colorado-neighbours-20261130-r6', 'data-colorado-neighbours-20261201']);
+  assert.deepEqual(plan.remove, ['data-colorado-20261001', 'data-colorado-20261101', 'data-colorado-20261127', 'data-colorado-neighbours-20261129']);
+  // A served release older than the newest two is kept as well; a rebuild sorts after its tag.
+  plan = prunePlan(all, 'data-colorado-20261101', 'data-colorado-20261127-r12');
+  assert.ok(plan.keep.includes('data-colorado-20261101') && plan.keep.includes('data-colorado-20261127-r12'));
+  assert.deepEqual(plan.remove.filter((p) => p.startsWith('data-colorado-2')), ['data-colorado-20261001', 'data-colorado-20261127']);
+  // Never deletes the served prefix or the upload, and leaves prefixes that are not release tags alone.
+  assert.deepEqual(prunePlan(['data-colorado-20261127', 'other'], 'data-colorado-20261127', 'data-colorado-20261127').remove, []);
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
+  assert.match(workflow, /prune-r2\.sh "\$SERVED" "\$PREFIX"/);
+  assert.match(workflow, /git show FETCH_HEAD:apps\/web\/data-release\.json/);
 });
 
 test('DATA-017 the app takes its data file names from the served region id', () => {
