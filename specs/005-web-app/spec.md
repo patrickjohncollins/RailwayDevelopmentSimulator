@@ -1,6 +1,6 @@
 # 005 Web app, phase 1: Colorado on a real map
 
-Status: Implemented in part (WEB-005, WEB-006, WEB-007 and WEB-012 are built and await their manual checks; WEB-014 is not built yet, task T018)
+Status: Implemented in part (WEB-005, WEB-006, WEB-007 and WEB-012 are built and await their manual checks; WEB-014 is not built yet, task T018; WEB-029 and WEB-030 are Draft)
 Owner: Patrick
 Related: specs 001 to 004, [plan.md](plan.md), [tasks.md](tasks.md)
 
@@ -231,3 +231,26 @@ After a data build uploads a release to R2 (WEB-023), it SHALL keep each region'
 Status: Implemented · Verification: test
 
 The elevation grid the app loads for grades and tunnels (DATA-006, SIM-022) SHALL stay under 12 MB for any region. The data build SHALL use the finest of 400, 300, 200, 150 and 100 points per degree whose grid over the region's bounding box has at most 8 million points (placeholders: about one byte per point compressed, from Colorado's 4.5 million points in 4.6 MB), and SHALL warn if the file still reaches 12 MB. Colorado keeps 400 per degree. Colorado with all seven neighbours (about 20.6° by 13.7°) gets 150 per degree, about 740 m north to south, which makes grades and tunnel lengths coarser. The engine reads any spacing from the file's header. Loading the grid in tiles is deferred to the global data architecture (decision 0032). Decision 0053.
+
+### WEB-029 Several regions
+Status: Draft · Verification: test
+
+The site SHALL serve several regions at once, so Switzerland can be added beside Colorado and its neighbours (decision 0062):
+- `apps/web/data-release.json` SHALL list the served regions, each with its id (DATA-017), display name and R2 prefix (WEB-023), and name a default region. The data route SHALL serve `data/<region id>/<file name>` from that region's prefix, and SHALL still serve `data/<file name>` from the default region's prefix, so older links and the static-host build (WEB-001) keep working;
+- the app SHALL open the region named in the address (`?region=<id>`), or the default region, and SHALL offer a region picker that loads the chosen region's data and moves the map to it, keeping the region in the address so a link opens the same place;
+- proposals keep their copied coordinates (decision 0035), so a proposal opened in another region's map is scored against that region's data, and stations outside the region are reported as such rather than dropped;
+- WEB-027's pruning SHALL treat every served prefix in the list as served.
+
+Acceptance:
+- With two regions listed, `data/switzerland/region-switzerland.json` and `data/colorado-neighbours/region-colorado-neighbours.json` are each served from their own prefix, and `data/basemap.pmtiles` from the default region's.
+- Opening `?region=switzerland` loads the Swiss region; choosing Colorado and its neighbours in the picker loads that region and updates the address.
+- Pruning never deletes any listed prefix.
+
+### WEB-030 Money in the region's currency
+Status: Draft · Verification: test
+
+Each region SHALL show money in its own currency: US dollars in the US and Swiss francs in Switzerland (decision 0062). The engine SHALL keep computing in US dollars, so parameters stay comparable between regions. A region's manifest (DATA-017) SHALL give its currency code and the number of units to one US dollar, with the date of that rate and its source; the rate is a placeholder until a requirement fixes how it is refreshed. The app SHALL convert every amount it shows (capital cost, operating cost, revenue, cost per trip and the grade thresholds' labels) with that rate and label it with the currency, such as "CHF 1.2B". A region without a currency SHALL show US dollars, as today.
+
+Acceptance:
+- A US region shows "$1.2B" for a capital cost of 1,200 million dollars, as today.
+- With a rate of 0.80 francs to the dollar, the same cost shows "CHF 960M".

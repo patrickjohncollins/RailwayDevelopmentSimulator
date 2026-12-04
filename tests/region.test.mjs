@@ -64,13 +64,23 @@ test('WEB-008 corridor reuse weights: active and disused 1, abandoned 0.5, herit
   assert.equal(shareFor(null), 0);
 });
 
-test('WEB-008 a railway more than 3 km away does not count', () => {
+test('WEB-008 SIM-041 a railway counts within 200 m, or within 3 km when the line declares it uses the railway', () => {
   const r = flat(null);
   r.railways = [{ n: 'Far', k: 'main', p: [[0, 0.04], [0.45, 0.04]] }]; // about 4.5 km north
-  assert.equal(E.seg(at(r, 'a'), at(r, 'b'), 'reg', r).ex, 0);
+  assert.equal(E.seg(at(r, 'a'), at(r, 'b'), 'reg', r, undefined, 'rail').ex, 0, 'beyond 3 km nothing counts');
   const r2 = flat(null);
   r2.railways = [{ n: 'Near', k: 'main', p: [[0, 0.02], [0.45, 0.02]] }]; // about 2.2 km north
-  assert.equal(E.seg(at(r2, 'a'), at(r2, 'b'), 'reg', r2).ex, 1);
+  assert.equal(E.seg(at(r2, 'a'), at(r2, 'b'), 'reg', r2).ex, 0, '2.2 km away is not on the track');
+  assert.equal(E.seg(at(r2, 'a'), at(r2, 'b'), 'reg', r2, undefined, 'rail').ex, 1, 'unless the line declares it');
+  const r3 = flat(null);
+  r3.railways = [{ n: 'On', k: 'main', p: [[0, 0.001], [0.45, 0.001]] }]; // about 110 m north
+  assert.equal(E.seg(at(r3, 'a'), at(r3, 'b'), 'reg', r3).ex, 1, 'within 200 m counts');
+  assert.equal(E.seg(at(r3, 'a'), at(r3, 'b'), 'reg', r3, undefined, 'new').ex, 0, 'row new never reuses');
+  const road = E.seg(at(r, 'a'), at(r, 'b'), 'reg', r, undefined, 'road'), auto = E.seg(at(r, 'a'), at(r, 'b'), 'reg', r);
+  assert.equal(road.ex, 0);
+  assert.ok(Math.abs(road.cost / auto.cost - E.CORRIDOR.roadFactor) < 1e-9, 'beside a road, new build costs 0.85 as much');
+  assert.equal(E.seg(at(r, 'a'), at(r, 'b'), 'brt', r, undefined, 'road').cost, E.seg(at(r, 'a'), at(r, 'b'), 'brt', r).cost, 'no change for BRT');
+  assert.equal(E.COLORADO.corridorKm, 3, 'the sketch region keeps 3 km (SIM-019)');
 });
 
 test('WEB-013 scorecard for 10 lines and 100 stations computes in under 50 ms', () => {

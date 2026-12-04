@@ -1,0 +1,44 @@
+# Scaling the engine's routing to Switzerland
+
+A plan for making the scorecard fast enough for a dense baseline such as Switzerland's, the second prerequisite in [switzerland.md](switzerland.md). Written on 3 December 2026. Nothing here is a requirement yet; decision [0064](decisions/0064-scale-the-engine-routing.md) records the open choices.
+
+## What was measured
+
+`network()` (SIM-009) was timed on this project's cloud machine, not a laptop, with the released eight-state region file of 3 December 2026:
+
+| Baseline | Stations | Time per scorecard |
+| --- | --- | --- |
+| Today's eight-state services (37 lines) | 350 | about 340 ms (650 ms on the first call) |
+| Synthetic, 60 lines of 20 stations in a Swiss-sized box | 1,200 | 3.6 s |
+| Synthetic, 120 lines | 2,400 | 22 to 25 s |
+| Synthetic, 200 lines | 4,000 | 109 s |
+
+The Swiss baseline, with trams (decision 0062), is likely to have 2,500 to 4,000 stations and stops (estimate). Time grows a little faster than the square of the station count.
+
+Two findings:
+
+- **Today's baseline is already over WEB-013's 50 ms.** WEB-013 is tested with a 10-line proposal and no baseline. With today's services switched on, every edit rescores the baseline too, at about 340 ms here.
+- **The cost is in the data structures as much as the algorithm.** A profile of the 2,400-station run puts about half the time in the shortest-path loop itself and most of the rest in the heap and garbage collection. The graph uses text keys (`in:k`, `k|li`) in maps, and the heap stores arrays per entry.
+
+## Options
+
+| | What | Exact? | Expected gain | Effort |
+| --- | --- | --- | --- | --- |
+| A | **Faster data structures.** Number every graph node, store edges in flat typed arrays, use a typed binary heap, find each pair's lines only when its demand is over one trip, and build the nearby-station links of SIM-036 from a grid instead of comparing every pair | Yes: the golden fixtures must still match | 10 to 30 times (estimate, to be measured) | 2 to 3 days |
+| B | **Score in the background.** Run the engine in a Web Worker, so the map never freezes, and show the last scorecard until the new one arrives | Yes | None in speed; the app stays responsive | 1 to 2 days |
+| C | **Bounded searches.** Stop each station's search once travel time is so long that no remaining pair could reach one trip a day, from an upper bound on SIM-011's demand. Like SIM-020, the error is bounded and stated | Within a stated bound | 2 to 10 times on large regions (estimate) | 2 to 3 days |
+| D | **Score only what a proposal changes.** Keep the baseline's pair results, and rescore only pairs that touch stations whose catchment changed (SIM-034) or whose best route can use the proposal's lines | Yes, but subtle to prove | Large for small proposals | 1 to 2 weeks |
+| E | **Rust and WebAssembly.** The spike of 28 November measured 1.7 to 2.8 times faster than TypeScript in WebAssembly | Yes | 2 to 3 times | 2 to 3 weeks |
+
+## Recommendation
+
+Do A, then B, then measure on the Swiss baseline. If A gives 20 times, the 2,400-station case drops from about 24 s to about 1.2 s; with B the map stays responsive while it runs. Add C if that is still too slow, and keep D for the global architecture (decision 0032), where it is needed anyway. E stays deferred, as decision 0010 says: it multiplies whatever A to D achieve, so it comes last.
+
+WEB-013's budget should also be restated for large regions: 50 ms for the proposal's own lines, as tested today, and a separate, measured budget for the full scorecard with the baseline, run in the background.
+
+## Steps
+
+1. Spec: a Draft requirement for the scorecard with a baseline (a benchmark region and budget), and A's rules as a refactor of SIM-009 that keeps every result.
+2. A, with the golden fixtures as the check, and a benchmark test on a synthetic 2,400-station baseline.
+3. B in the app.
+4. Measure the Swiss baseline once its data builds; decide on C.

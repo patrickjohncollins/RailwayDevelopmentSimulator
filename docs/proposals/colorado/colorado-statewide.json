@@ -100,9 +100,10 @@
       "hw": 30,
       "hours": 18,
       "color": "#5a8fd6",
+      "row": "rail",
       "st": [
-        {"name":"Greeley","lon":-104.70913,"lat":40.42331,"via":[[-104.78,40.1]]},
-        {"name":"Brighton","lon":-104.81108,"lat":39.98372,"via":[[-104.92,39.85]]},
+        {"name":"Greeley","lon":-104.70913,"lat":40.42331,"via":[[-104.68883,40.42228],[-104.68307,40.40599],[-104.68316,40.39247],[-104.6952,40.37116],[-104.69724,40.35574],[-104.703,40.34846],[-104.71567,40.33518],[-104.75174,40.30332],[-104.81992,40.22417],[-104.81979,40.1924],[-104.8089,40.13985],[-104.8081,40.0274],[-104.82037,39.98717]]},
+        {"name":"Brighton","lon":-104.81108,"lat":39.98372,"via":[[-104.82037,39.98717],[-104.82771,39.96435],[-104.85749,39.91234],[-104.96105,39.7808],[-104.97506,39.77009]]},
         {"name":"Denver Union Station","lon":-105.00075,"lat":39.75363}
       ]
     },
@@ -157,5 +158,5 @@
     {"who":"Claude","at":"Roaring Fork BRT","text":"Follows CO 82 from Glenwood Springs to Aspen, as the road geometry in the map data does, and changes with I-70 rail at Glenwood Springs and with the Snowmass BRT at the Brush Creek park and ride. RFTA already runs VelociRFTA bus rapid transit on this road, about 3,100 riders a day in 2025; it is not in the baseline yet, so the model overstates what this line adds."},
     {"who":"Claude","at":"Snowmass BRT","text":"Snowmass Village to Aspen along Brush Creek Road and CO 82, every 15 minutes, meeting the Roaring Fork BRT at the Brush Creek park and ride. Trips between Snowmass and Aspen are under 15 km, so the model counts them as local riders only."},
     {"who":"Claude","at":"Front Range high speed","text":"Mostly beside the BNSF and Joint Line freight corridors. Compare with the Colorado Connector (Front Range Passenger Rail) project, which runs regional trains on existing track."},
-    {"who":"Claude","at":"Greeley regional","text":"Uses the UP Greeley Subdivision. Brighton gives an interchange with nothing yet; an N Line extension would. Every 30 minutes: in the model that adds about 4,000 riders a day and lowers the cost per trip."}]
+    {"who":"Claude","at":"Greeley regional","text":"Runs on the UP Greeley Subdivision: its bend points follow the railway in the map data, and it declares that right of way. Brighton gives an interchange with nothing yet; an N Line extension would. Every 30 minutes: in the model that adds about 4,000 riders a day and lowers the cost per trip."}]
 }

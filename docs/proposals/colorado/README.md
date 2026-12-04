@@ -1,10 +1,10 @@
 # Connecting Colorado
 
-A draft proposal that connects Colorado's communities by rail and bus rapid transit: [colorado-statewide.json](colorado-statewide.json). It has 11 lines, draws 107,600 new riders a day, costs $33.3B to build and comes to $32 a trip over its life, which is a D.
+A draft proposal that connects Colorado's communities by rail and bus rapid transit: [colorado-statewide.json](colorado-statewide.json). It has 11 lines, draws 102,400 new riders a day, costs $41.0B to build and comes to $41 a trip over its life, which is a D.
 
 Open it in the simulator from [links.md](links.md), or from the proposal list in the Share tab. The file uses the current proposal format (SHR-001) with one station per text line. Like every proposal, it stores copied coordinates only (decision 0035) and is CC BY-SA 4.0 (decision 0036). The Summit County and central mountains drafts that came before it were removed on 29 November 2026 (decision 0051); the statewide draft holds all their lines.
 
-**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, plus the curated commuters, parking minutes and Snowmass visitors of decision 0055, which reach the app with the next data build, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, as the baseline (SVC-018, decision 0044): "new riders" is the whole network's riders with the proposal minus without it.
+**Every figure here is a placeholder.** The engine's costs, speeds and demand model are not yet calibrated (SIM-017, spec 007), so the figures compare options with each other; they are not forecasts. They come from the engine in this commit, with the data release `data-colorado-20261127` and its elevation grid, plus the curated commuters, parking minutes and Snowmass visitors of decision 0055, which reach the app with the next data build, seasons on (CAL-004), shared catchments (SIM-034), and today's services plus East Colfax Bus Rapid Transit, which is under construction, plus RFTA's and Bustang's buses (SIM-040), as the baseline (SVC-018, decisions 0044 and 0054): "new riders" is the whole network's riders with the proposal minus without it.
 
 ## The network
 
@@ -12,18 +12,18 @@ Following the brief (high speed between cities, regional rail between towns, tra
 
 | Line | Mode | Route | km | Time | Build cost | Riders per day |
 | --- | --- | --- | --- | --- | --- | --- |
-| Front Range high speed | High speed, every 30 min | Fort Collins, Loveland, Longmont, Boulder, Denver Union Station, Castle Rock, Colorado Springs, Pueblo | 291 | 1 h 41 | $15.4B | 79,800 |
-| Greeley regional | Regional, every 30 min | Greeley, Brighton, Denver Union Station, on the UP Greeley Subdivision | 90 | 48 min | $1.0B | 11,700 |
-| Colorado Springs tram | Tram, every 10 min | Manitou Springs, Old Colorado City, downtown, Citadel | 16 | 24 min | $1.0B | 7,700 |
+| Front Range high speed | High speed, every 30 min | Fort Collins, Loveland, Longmont, Boulder, Denver Union Station, Castle Rock, Colorado Springs, Pueblo | 291 | 1 h 41 | $21.1B | 80,000 |
+| Greeley regional | Regional, every 30 min | Greeley, Brighton, Denver Union Station, on the UP Greeley Subdivision | 97 | 52 min | $0.9B | 11,200 |
+| Colorado Springs tram | Tram, every 10 min | Manitou Springs, Old Colorado City, downtown, Citadel | 16 | 24 min | $1.0B | 6,900 |
 | College Avenue tram | Tram, every 10 min | Old Town Fort Collins to Harmony Road | 8 | 15 min | $0.3B | 2,100 |
 | Boulder tram | Tram, every 10 min | Pearl Street, the university, Boulder Junction | 5 | 9 min | $0.2B | 1,500 |
 | I-70 Mountain Rail | Regional, hourly | Denver Union Station, Golden, Idaho Springs, Georgetown, Silverthorne, Frisco, Copper Mountain, Vail, Avon, Edwards, Eagle, Eagle County Airport, Gypsum, Glenwood Springs | 312 | 3 h 45 | $13.0B | 8,000 |
-| Roaring Fork BRT | Bus rapid transit, every 15 min | Glenwood Springs, Carbondale, El Jebel, Basalt, Brush Creek, Aspen, along CO 82 | 75 | 1 h 01 | $1.2B | 3,400 |
-| Snowmass BRT | Bus rapid transit, every 15 min | Snowmass Village, Brush Creek, Aspen, along Brush Creek Road and CO 82 | 18 | 15 min | $0.4B | 1,100 |
+| Roaring Fork BRT | Bus rapid transit, every 15 min | Glenwood Springs, Carbondale, El Jebel, Basalt, Brush Creek, Aspen, along CO 82 | 75 | 1 h 01 | $1.2B | 2,400 |
+| Snowmass BRT | Bus rapid transit, every 15 min | Snowmass Village, Brush Creek, Aspen, along Brush Creek Road and CO 82 | 18 | 15 min | $0.4B | 700 |
 | Blue River BRT | Bus rapid transit, every 15 min | Breckenridge, Farmers Korner, Frisco, Silverthorne, along CO 9 | 24 | 21 min | $0.6B | 1,200 |
 | Snake River BRT | Bus rapid transit, every 15 min | Silverthorne, Dillon, Keystone, along US 6 | 13 | 12 min | $0.3B | 600 |
 
-The network draws 107,600 new riders a day for $33.3B and grades D ($32 a trip), with fares covering 92% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are F on their own ($121 to $259 a trip) and pull the network down.
+The network draws 102,400 new riders a day for $41.0B and grades D ($41 a trip), with fares covering 88% of running costs. The Front Range line carries most of the riders: scored on its own it is a B ($15 a trip). The mountain lines are F on their own ($121 to $259 a trip) and pull the network down.
 
 ### The mountain lines
 
@@ -71,6 +71,18 @@ Patrick asked to extend I-70 rail back to Glenwood Springs and to add a bus rapi
 
 Together they add about 1,300 riders a day for $2.7B, and the network drops from C to D. On its own the BRT draws about 950 riders a day at $221 a trip. RFTA's VelociRFTA buses already run on CO 82 and are not in the baseline, so the model overstates what the BRT adds. Grand Junction stays unserved.
 
+### Existing railways and the 200 m test
+
+Patrick asked whether the lines reuse existing rights of way, and whether the Greeley line follows the Union Pacific track. It did not: it was drawn on average 2.7 km from the track, yet the engine counted 82% of it as reuse, because any railway within 3 km counted. The engine now counts a railway only within 200 m of the drawn path, and a line can declare its right of way: on an existing railway, a new alignment, or beside a road (SIM-041, decision 0065). The line card's Follow railways button redraws a line along the railways in the map data (UI-025). The Greeley line now follows the UP Greeley Subdivision this way.
+
+| Step | Riders per day | Build cost | Cost per trip | Grade | Greeley | Front Range | I-70 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Before: 3 km test, RFTA and Bustang buses in the baseline | 102,925 | $33.2B | $33.5 | D | $1.0B | $15.2B | $13.2B |
+| 200 m test, lines as drawn | 102,925 | $42.1B | $42.0 | D | $1.9B | $21.1B | $15.1B |
+| Greeley follows the UP Greeley Subdivision, as drafted | 102,374 | $41.0B | $41.4 | D | $0.9B | $21.1B | $15.1B |
+
+Following the railway makes Greeley 7 km longer and 4 minutes slower, so it loses about 550 riders but costs $1.0B less than as drawn. The Front Range line was left on its own alignment: following the freight railways would cut its cost to $12.7B, but it would be 7 minutes slower and lose 3,700 riders a day, and a 300 km/h line cannot use freight track's curves. That makes $21.1B its honest new-build price in the model. Most of I-70 has no railway to follow; only the Eagle Valley and Glenwood Canyon stretches do, and they were already drawn on the track.
+
 ### Roaring Fork demand
 
 Patrick judged the Roaring Fork BRT's 949 riders a day too low. RFTA's VelociRFTA buses on the same road carried about 3,100 a day in 2025. Four gaps in the model explained most of the difference, and decision 0055 fixed them:
@@ -87,7 +99,7 @@ Patrick judged the Roaring Fork BRT's 949 riders a day too low. RFTA's VelociRFT
 | Plus commuters, parking and Snowmass visitors | 106,553 | $32.9B | $31.5 | D | 2,853 |
 | Plus the Brush Creek stop and the Snowmass BRT, as drafted | 107,625 | $33.3B | $31.7 | D | 3,420 |
 
-The Roaring Fork and Snowmass lines now draw about 4,500 riders a day between them. That is against about 3,100 on VelociRFTA and 2,500 on RFTA's local valley route in 2025. The faster buses also lift the Blue River and Snake River lines. RFTA's buses are still not in the baseline, so these figures count riders RFTA already carries. Adding them comes next and will lower what these lines add.
+The Roaring Fork and Snowmass lines now draw about 4,500 riders a day between them. That is against about 3,100 on VelociRFTA and 2,500 on RFTA's local valley route in 2025. The faster buses also lift the Blue River and Snake River lines. RFTA's buses were not yet in the baseline for these figures. With RFTA and Bustang in the baseline (SIM-040), the Roaring Fork BRT carries 2,446 riders a day and the Snowmass BRT 721, and the network counts only riders beyond today's buses.
 
 ### Summit County lines along the highways
 
@@ -133,9 +145,9 @@ Confidence: low for the street choices, and low for College Avenue in particular
 
 | Line | Chosen | Model test (whole network's new riders, cost per trip) | Reasoning and confidence |
 | --- | --- | --- | --- |
-| Front Range high speed | Every 30 min | 15 min: 112,900, $45. **30 min: 99,600, $43.** 60 min: 75,900, $54. Alone: $22, **$15** and $18 | A half-hourly clock face is usual for intercity lines in Europe of this size. In the model it is also the cheapest per trip, both alone and in the network: every 15 minutes adds 13,000 riders but costs more per trip. High confidence that 30 min is about right *in the model*. |
-| Greeley regional | Hourly | **30 min: 103,900, $41.** Hourly: 99,600, $43. 2 hours: 94,700, $45 | Hourly is the usual minimum for a usable regional service. **The model prefers every 30 minutes,** which is cheaper per trip as well as busier, so the draft should probably change to that. **Changed to every 30 minutes after review.** |
-| I-70 Mountain Rail | Hourly | 30 min: 104,600, $43.1. Hourly: 99,600, $42.7. 2 hours: 94,300, $44.0 | The network figures are flat. Alone, every 30 minutes is better ($184 against $259 a trip). Hourly was a guess at what a long single track mountain line could run. Ski traffic peaks at weekends, so a weekend 30 minute service may suit it best. Medium confidence. |
+| Front Range high speed | High speed, every 30 min | Fort Collins, Loveland, Longmont, Boulder, Denver Union Station, Castle Rock, Colorado Springs, Pueblo | 291 | 1 h 41 | $21.1B | 80,000 |
+| Greeley regional | Regional, every 30 min | Greeley, Brighton, Denver Union Station, on the UP Greeley Subdivision | 97 | 52 min | $0.9B | 11,200 |
+| I-70 Mountain Rail | Regional, hourly | Denver Union Station, Golden, Idaho Springs, Georgetown, Silverthorne, Frisco, Copper Mountain, Vail, Avon, Edwards, Eagle, Eagle County Airport, Gypsum, Glenwood Springs | 312 | 3 h 45 | $15.1B | 7,300 |
 | Roaring Fork and Western Slope | Hourly | Under 1,000 riders a day at any frequency | Frequency does not rescue this line. |
 | City trams | Every 8 to 10 min | Every 5 or 15 minutes changes the network by about +1,900 to −1,000 riders and the cost per trip by under $1 | European trams on main streets usually run every 5 to 10 minutes. The model is nearly indifferent across that range, so this is a guess that does little harm either way. Colfax was set to 8 minutes as the busiest street. |
 | Summit trams (now BRT) | Every 15 min | 7.5 min: 1,200 riders alone. 15 min: 900. 30 min: 700 | Every 15 minutes on each tram gives every 7 to 8 minutes on the shared Frisco to Dillon stretch. Resort bus systems such as Summit Stage run less often, so this is generous. |

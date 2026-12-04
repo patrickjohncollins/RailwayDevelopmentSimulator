@@ -53,7 +53,7 @@ Status: Implemented · Verification: test
 
 For each segment between consecutive stations the engine SHALL sample 15 evenly spaced points, including both ends, and derive:
 - terrain index `m`: the mean terrain value (0 to 1) of the samples, and `mmax`, the maximum;
-- existing-corridor share: the mean over the samples of the reuse weight (WEB-008) of the best-weighted existing railway within 3 km of the sample, or 0 if there is none. Active and disused railways weigh 1, abandoned 0.5, and heritage lines and sidings 0, so with only active railways this is the fraction of samples within 3 km of one. Tram segments SHALL always have a share of 0;
+- existing-corridor share: the mean over the samples of the reuse weight (WEB-008) of the best-weighted existing railway within the corridor distance of SIM-041 (200 m, or 3 km in the built-in sketch region), or 0 if there is none. Active and disused railways weigh 1, abandoned 0.5, and heritage lines and sidings 0, so with only active railways this is the fraction of samples within 3 km of one. Tram segments SHALL always have a share of 0;
 - urban share: the fraction of samples where the urban population kernel (SIM-012) exceeds 150,000.
 
 ### SIM-004 Climb and grade
@@ -414,3 +414,20 @@ Acceptance:
 
 Background: a 40-foot transit bus costs about $0.5M to $0.6M and an over-the-road coach about $0.6M to $0.8M; the $6 per bus-km is a placeholder below BRT's $8 because these buses run in traffic with fewer staffed stations. Neither is calibrated.
 
+### SIM-041 Corridor distance and right of way
+Status: Implemented · Verification: test
+
+A sample SHALL count as on an existing railway (SIM-003) when the railway is within the region's corridor distance: 200 m by default, about a corridor's width plus mapping error, so only a path drawn along the track reuses it. The built-in Colorado sketch region SHALL keep 3 km, because its railways are hand-drawn polylines and SIM-019 must still reproduce the prototype. A line MAY declare its right of way, `row`:
+- absent or `auto`: as above;
+- `rail`: the line runs on the railway even where its drawing is schematic, so each sample counts the best railway within 3 km;
+- `new`: a new alignment, with an existing-corridor share of 0;
+- `road`: beside a highway, with a share of 0 and, for high speed and regional lines, 0.85 of the new-build cost per km, for shared land and access. For tram and bus rapid transit, `road` costs the same as `auto`.
+
+Tram and bus rapid transit keep a share of 0 whatever they declare (SIM-037). The 200 m, the 3 km and the 0.85 are placeholders (decision 0065).
+
+Acceptance:
+- A railway 2.2 km from a line does not count, unless the line declares `rail`; one 110 m away counts.
+- A line declaring `new` never reuses a railway, and one declaring `road` pays 0.85 of the new-build cost.
+- Every value in `tests/fixtures/prototype-golden.json` is unchanged.
+
+Background: the statewide draft's Greeley line was drawn on average 2.7 km from the UP Greeley Subdivision, with only 2% of it within 200 m of the track, yet the 3 km test scored 82% of it as reuse. Highway corridors are a common place for new rail, as with the I-70 Mountain Corridor studies.
