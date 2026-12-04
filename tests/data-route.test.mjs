@@ -60,8 +60,8 @@ test('WEB-023 files outside the chosen release, folders and other methods are re
 });
 
 test('WEB-023 the served release is set in one file and the bucket binding in wrangler.toml', () => {
-  const { prefix } = JSON.parse(readFileSync(new URL('../apps/web/data-release.json', import.meta.url), 'utf8'));
-  assert.match(prefix, /^data-[a-z0-9-]+-\d{8}(-r\d+)?$/);
+  const { regions } = JSON.parse(readFileSync(new URL('../apps/web/data-release.json', import.meta.url), 'utf8')); // WEB-029: one prefix per region
+  for (const { prefix } of regions) assert.match(prefix, /^data-[a-z0-9-]+-\d{8}(-r\d+)?$/);
   const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   assert.match(toml, /binding = "DATA"/);
   assert.match(toml, /pages_build_output_dir = "apps\/web\/dist"/);

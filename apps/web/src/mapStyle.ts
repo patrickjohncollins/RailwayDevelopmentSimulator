@@ -7,6 +7,7 @@ const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" r
 
 import { TOWN_RADIUS } from './lib/declutter.ts';
 import { RAIL_COLORS, mapColors, railColors, townColors, type RailColors } from './lib/colors.ts';
+import { DATA_DIR } from './lib/dataFiles.ts';
 export { RAIL_COLORS };
 
 /** WEB-017, UI-022: population spike colours for the light or dark map. */
@@ -60,7 +61,7 @@ export const RAIL_LAYERS = ['rail-main', 'rail-branch', 'rail-urban', 'rail-tunn
 // WEB-018, DATA-016: terrain from the region's terrain.pmtiles, credited while it is drawn.
 export const TERRAIN_ATTRIBUTION = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey';
 export const TERRAIN_EXAGGERATION = 1.5; // WEB-018: placeholder
-export const terrainSource = () => ({ type: 'raster-dem' as const, url: 'pmtiles://' + asset('data/terrain.pmtiles'), encoding: 'terrarium' as const, tileSize: 256, attribution: TERRAIN_ATTRIBUTION });
+export const terrainSource = () => ({ type: 'raster-dem' as const, url: 'pmtiles://' + asset(DATA_DIR + 'terrain.pmtiles'), encoding: 'terrarium' as const, tileSize: 256, attribution: TERRAIN_ATTRIBUTION });
 // MapLibre draws better when hillshade and 3D terrain read separate sources; both point at the same file.
 // UI-022: dark hillshade keeps its shadows and dims its highlights, so ridges read without glare.
 export const hillshadeLayer = (dark: boolean): LayerSpecification => {
@@ -83,8 +84,8 @@ export function buildStyle(dark = false): StyleSpecification {
     sky: skyFor(dark), // UI-022
     glyphs: asset('fonts/') + '{fontstack}/{range}.pbf',
     sources: {
-      protomaps: { type: 'vector', url: 'pmtiles://' + asset('data/basemap.pmtiles'), attribution: `${PROTOMAPS_ATTRIBUTION} ${OSM_ATTRIBUTION}` },
-      rail: { type: 'vector', url: 'pmtiles://' + asset('data/rail.pmtiles'), attribution: OSM_ATTRIBUTION },
+      protomaps: { type: 'vector', url: 'pmtiles://' + asset(DATA_DIR + 'basemap.pmtiles'), attribution: `${PROTOMAPS_ATTRIBUTION} ${OSM_ATTRIBUTION}` },
+      rail: { type: 'vector', url: 'pmtiles://' + asset(DATA_DIR + 'rail.pmtiles'), attribution: OSM_ATTRIBUTION },
       towns: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       spikes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       existing: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, // SVC-010

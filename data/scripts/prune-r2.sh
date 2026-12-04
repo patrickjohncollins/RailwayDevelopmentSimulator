@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deletes old release prefixes from the R2 bucket (WEB-027): each region keeps its newest two releases,
-# and the served release and the one just uploaded are never deleted. Prints each deleted prefix.
-# Usage: prune-r2.sh <served prefix> <uploaded prefix>
+# and the served releases (WEB-029) and the one just uploaded are never deleted. Prints each deleted prefix.
+# Usage: prune-r2.sh <served prefixes, comma separated> <uploaded prefix>
 # Needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY; R2_BUCKET defaults to rds-data.
 set -euo pipefail
 SERVED="$1"; UPLOADED="$2"

@@ -191,7 +191,7 @@ function pointOf(geom) {
 const inBox = (c, b) => c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3];
 
 /** Converts features into region data and tile features. Pure apart from its inputs. */
-export function convert(features, { id, name, bbox, curated = {}, osmDate = null, official = null, fitted = null }) {
+export function convert(features, { id, name, bbox, curated = {}, osmDate = null, official = null, fitted = null, currency = null }) {
   let places = [];
   const railways = [], stations = [], railTiles = [], stationTiles = [];
   const visitors = curated.visitors || {}, profiles = curated.profiles || {}; // CAL-003 seasonal profile per town name
@@ -246,6 +246,7 @@ export function convert(features, { id, name, bbox, curated = {}, osmDate = null
   fillElevations(places);
   places.sort((a, b) => b.pop - a.pop || a.n.localeCompare(b.n));
   const region = { id, name, bbox, osmDate, source: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', license: 'ODbL-1.0', ranges: curated.ranges || [], popSources, places, railways, stations };
+  if (currency) region.currency = currency; // WEB-030: from the manifest; without it the app shows US dollars
   const fittedList = (Array.isArray(fitted) ? fitted : fitted ? [fitted] : []).filter((f) => Object.keys(f.profiles || {}).length);
   if (fittedList.length === 1) { // CAL-008: fitted profiles override the built-in placeholders
     const f = fittedList[0];
@@ -273,7 +274,7 @@ async function main(argv) {
   const opt = {};
   for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^--/, '')] = rest[i + 1];
   if (!input || !outdir || !opt.id || !opt.bbox) {
-    console.error('Usage: osm-to-region.mjs <features.geojsonseq> <outdir> --id <id> --name <name> --bbox w,s,e,n [--curated file] [--places official.json] [--profiles fitted.json] [--osm-date iso]');
+    console.error('Usage: osm-to-region.mjs <features.geojsonseq> <outdir> --id <id> --name <name> --bbox w,s,e,n [--curated file] [--places official.json] [--profiles fitted.json] [--osm-date iso] [--currency json]');
     process.exit(2);
   }
   const features = [];
@@ -284,6 +285,7 @@ async function main(argv) {
   const fitted = opt.profiles ? opt.profiles.split(',').map((f) => JSON.parse(readFileSync(f, 'utf8'))) : null;
   const { region, railTiles, stationTiles, merge } = convert(features, {
     id: opt.id, name: opt.name || opt.id, bbox: opt.bbox.split(',').map(Number), curated, osmDate: opt['osm-date'] || null, official, fitted,
+    currency: opt.currency ? JSON.parse(opt.currency) : null, // WEB-030
   });
   mkdirSync(outdir, { recursive: true });
   writeFileSync(join(outdir, `region-${opt.id}.json`), JSON.stringify(region));

@@ -233,12 +233,12 @@ Status: Implemented · Verification: test
 The elevation grid the app loads for grades and tunnels (DATA-006, SIM-022) SHALL stay under 12 MB for any region. The data build SHALL use the finest of 400, 300, 200, 150 and 100 points per degree whose grid over the region's bounding box has at most 8 million points (placeholders: about one byte per point compressed, from Colorado's 4.5 million points in 4.6 MB), and SHALL warn if the file still reaches 12 MB. Colorado keeps 400 per degree. Colorado with all seven neighbours (about 20.6° by 13.7°) gets 150 per degree, about 740 m north to south, which makes grades and tunnel lengths coarser. The engine reads any spacing from the file's header. Loading the grid in tiles is deferred to the global data architecture (decision 0032). Decision 0053.
 
 ### WEB-029 Several regions
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
 The site SHALL serve several regions at once, so Switzerland can be added beside Colorado and its neighbours (decision 0062):
-- `apps/web/data-release.json` SHALL list the served regions, each with its id (DATA-017), display name and R2 prefix (WEB-023), and name a default region. The data route SHALL serve `data/<region id>/<file name>` from that region's prefix, and SHALL still serve `data/<file name>` from the default region's prefix, so older links and the static-host build (WEB-001) keep working;
-- the app SHALL open the region named in the address (`?region=<id>`), or the default region, and SHALL offer a region picker that loads the chosen region's data and moves the map to it, keeping the region in the address so a link opens the same place;
-- proposals keep their copied coordinates (decision 0035), so a proposal opened in another region's map is scored against that region's data, and stations outside the region are reported as such rather than dropped;
+- `apps/web/data-release.json` SHALL list the served regions under `regions`, each with its id (DATA-017), display name and R2 prefix (WEB-023), and name the default region's id under `region`. The data route SHALL serve `data/<region id>/<file name>` from that region's prefix, and SHALL still serve `data/<file name>` from the default region's prefix, so older links and the static-host build (WEB-001) keep working;
+- the app SHALL open the region named in the address (`?region=<id>`), or the default region if the address names none or one the site does not serve. It SHALL read the default region's files from `data/` and any other region's from `data/<region id>/`. When the site serves more than one region, it SHALL offer a region picker that reloads the app on the chosen region, keeping the rest of the address, including a proposal in the fragment, so a link opens the same place;
+- proposals keep their copied coordinates (decision 0035), so a proposal opened in another region's map is scored against that region's data, and stations outside the region's bounding box are counted and reported in the Lines tab rather than dropped;
 - WEB-027's pruning SHALL treat every served prefix in the list as served.
 
 Acceptance:
@@ -247,9 +247,9 @@ Acceptance:
 - Pruning never deletes any listed prefix.
 
 ### WEB-030 Money in the region's currency
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
-Each region SHALL show money in its own currency: US dollars in the US and Swiss francs in Switzerland (decision 0062). The engine SHALL keep computing in US dollars, so parameters stay comparable between regions. A region's manifest (DATA-017) SHALL give its currency code and the number of units to one US dollar, with the date of that rate and its source; the rate is a placeholder until a requirement fixes how it is refreshed. The app SHALL convert every amount it shows (capital cost, operating cost, revenue, cost per trip and the grade thresholds' labels) with that rate and label it with the currency, such as "CHF 1.2B". A region without a currency SHALL show US dollars, as today.
+Each region SHALL show money in its own currency: US dollars in the US and Swiss francs in Switzerland (decision 0062). The engine SHALL keep computing in US dollars, so parameters stay comparable between regions. A region's manifest (DATA-017) SHALL give its currency code and the number of units to one US dollar, with the date of that rate and its source; the rate is a placeholder until a requirement fixes how it is refreshed. The data build SHALL copy the manifest's `currency` into the region file, and the data workflow SHALL refuse a manifest whose currency has a malformed code, rate, date or source. The app SHALL convert every amount it shows (capital cost, operating cost, revenue, cost per trip and the grade thresholds' labels) with that rate and label it with the currency: `$` before dollar amounts, as today, and the code and a space before any other, such as "CHF 1.2B". Grades stay computed in US dollars, so a proposal gets the same grade in every currency. A region without a currency, or with a malformed one, SHALL show US dollars, as today.
 
 Acceptance:
 - A US region shows "$1.2B" for a capital cost of 1,200 million dollars, as today.
