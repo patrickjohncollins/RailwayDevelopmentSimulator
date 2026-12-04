@@ -71,7 +71,7 @@ test('DATA-017 the build settings come from the manifest, joining every area', (
   const co = read('colorado.json');
   assert.deepEqual(buildEnv(co), {
     REGION: 'colorado', REGION_NAME: 'Colorado', EXTRACT_URLS: co.areas[0].extract, OUTLINE_URLS: co.areas[0].outline,
-    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATES: '08:CO', TMAS_YEAR: '2025',
+    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATES: '08:CO', TMAS_YEAR: '2025', CURRENCY: '',
   });
   const two = { ...co, id: 'two', name: 'Two', areas: [co.areas[0], { name: 'Wyoming', extract: 'https://e.org/wyoming-latest.osm.pbf', outline: 'https://e.org/wyoming.poly', census: 'Wyoming:wy' }] };
   const env = buildEnv(two);

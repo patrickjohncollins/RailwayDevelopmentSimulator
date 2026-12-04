@@ -1,5 +1,6 @@
 // UI-016 and UI-017: today's network, the network with the proposal, and what changes. DOM-free so tests can import it.
 import { MODES, skey, type Line, type NetworkResult, type Pair } from '@rds/engine';
+import { gradeBands } from './money.ts';
 
 export interface Before { today: number; withProposal: number; change: number }
 /** UI-016: riders on today's network, with the proposal, and the change (SVC-009). Null without today's services. */
@@ -34,4 +35,4 @@ export function proposalChanges(lines: Line[]): ChangeRow[] {
 }
 
 /** SIM-015, UI-016: the grade thresholds in dollars of lifetime cost per trip, for the explanation in words. */
-export const GRADE_BANDS: [string, string][] = [['A', 'under $8'], ['B', '$8 to $15'], ['C', '$15 to $30'], ['D', '$30 to $60'], ['F', '$60 or more']];
+export const GRADE_BANDS: [string, string][] = gradeBands();

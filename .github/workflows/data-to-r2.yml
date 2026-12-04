@@ -30,4 +30,4 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           PREFIX=$(bash data/scripts/upload-r2.sh release "$TAG")
-          echo "Uploaded to R2 under \`$PREFIX/\`. To serve it, set \`prefix\` in apps/web/data-release.json to \`$PREFIX\`." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded to R2 under \`$PREFIX/\`. To serve it, set this region's \`prefix\` in apps/web/data-release.json to \`$PREFIX\`." >> "$GITHUB_STEP_SUMMARY"

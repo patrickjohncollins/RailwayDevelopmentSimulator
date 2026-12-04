@@ -38,4 +38,4 @@ node data/scripts/osm-to-region.mjs features.geojsonseq out/ \
 
 Add a manifest, `data/regions/<region>.json` (DATA-017), and a curated file, `data/curated/<region>.json`, which can be `{}` to start. The manifest lists the region's areas: for each, its Geofabrik extract and `.poly` outline, and in the US its Census redistricting folder and prefix (such as `Colorado:co`) and its FHWA TMAS FIPS code and postal code. A region of several areas merges their extracts and cuts the basemap to their joined outline (DATA-018). A region over 500,000 km² gets a basemap to zoom 14, and the build stops if any file is over 1.9 GB (DATA-019). After an upload to R2, older releases of the region are deleted, keeping the served one and the one before it (WEB-027).
 
-To serve a region, set `region` and `prefix` in `apps/web/data-release.json`.
+To serve a region, add it to `regions` in `apps/web/data-release.json` with its id, name and R2 prefix; `region` names the default one (WEB-029). A manifest may give the region's `currency` (WEB-030), such as `{ "code": "CHF", "perUsd": 0.8, "date": "2026-12-04", "source": "https://..." }`; without one the app shows US dollars.

@@ -15,6 +15,13 @@ export function checkManifest(m) {
   if (typeof m.id !== 'string' || !ID.test(m.id)) problems.push('id must be lowercase letters, digits and hyphens');
   if (typeof m.name !== 'string' || !m.name.trim()) problems.push('name is missing');
   if (m.tmasYear !== undefined && !/^\d{4}$/.test(m.tmasYear)) problems.push('tmasYear must be a four-digit year');
+  if (m.currency !== undefined) { // WEB-030
+    const c = m.currency;
+    if (!c || !/^[A-Z]{3}$/.test(c.code ?? '')) problems.push('currency.code must be a three-letter ISO 4217 code');
+    if (!(typeof c?.perUsd === 'number' && Number.isFinite(c.perUsd) && c.perUsd > 0)) problems.push('currency.perUsd must be a positive number');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c?.date ?? '')) problems.push('currency.date must be a date like 2026-12-04');
+    if (!HTTPS.test(c?.source ?? '')) problems.push('currency.source must be an https URL');
+  }
   if (!Array.isArray(m.areas) || m.areas.length === 0) return [...problems, 'areas must list at least one area'];
   m.areas.forEach((a, i) => {
     const at = `areas[${i}]`;
@@ -40,6 +47,7 @@ export function buildEnv(m) {
     CENSUS_STATES: m.areas.filter((a) => a.census).map((a) => a.census).join(','),
     TMAS_STATES: tmas.map((t) => `${t.fips}:${t.code}`).join(' '),
     TMAS_YEAR: tmas.length ? m.tmasYear : '',
+    CURRENCY: m.currency ? JSON.stringify(m.currency) : '', // WEB-030
   };
 }
 

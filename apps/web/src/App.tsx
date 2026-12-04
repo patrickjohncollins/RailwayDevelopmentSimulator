@@ -3,7 +3,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MODES, DRAWABLE, isUrban, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type RightOfWay, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
-import { regionFiles } from './lib/dataFiles.ts';
+import { regionFiles, DATA_DIR, REGION_ID, REGIONS, regionHref, outsideRegion } from './lib/dataFiles.ts';
+import { amount, currencyOf, gradeBands, money as moneyIn, USD, type Currency } from './lib/money.ts';
 // SHR-005: the Colorado drafts load on demand, so they stay out of the main bundle.
 const loadDrafts = () => import('./lib/drafts.ts');
 import { proposalFromHash, proposalHash } from './lib/share.ts';
@@ -13,7 +14,7 @@ import { useDarkTheme } from './theme.ts';
 import { removeLastStation } from './lib/bends.ts';
 import { followRailways } from './lib/railpath.ts';
 import { TOOLS, lineWarnings, toolForKey, warningSummary, type Tool } from './lib/preview.ts';
-import { beforeAfter, busiest, proposalChanges, tripChanges, GRADE_BANDS } from './lib/results.ts';
+import { beforeAfter, busiest, proposalChanges, tripChanges } from './lib/results.ts';
 import { legendGroups } from './lib/legend.ts';
 import { lineComments, stationCard } from './lib/cards.ts';
 import { setStop, timeDistance } from './lib/service.ts';
@@ -27,7 +28,9 @@ import { articleForFarebox, articleForMode, articleForWarning } from './lib/know
 
 const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'], brt: ['#c25e00', '#a34a7a', '#b8860b'], bus: ['#6b7280', '#57534e', '#78716c'] };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
-const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(m >= 10000 ? 0 : 1) + 'B' : '$' + Math.round(m) + 'M');
+// WEB-030: the served region's currency. Set once when its region file loads; choosing another region reloads the page (WEB-029).
+let CURRENCY: Currency = USD;
+const money = (m: number) => moneyIn(m, CURRENCY);
 const STORE = 'rds-web-proposals';
 const readStore = (): Proposal[] => { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; } };
 const writeStore = (a: Proposal[]) => { try { localStorage.setItem(STORE, JSON.stringify(a)); return true; } catch { return false; } };
@@ -45,22 +48,22 @@ export function App() {
   const files = regionFiles(); // DATA-017
   useEffect(() => {
     // SVC-006: optional; without it the app runs with no existing services or projects.
-    fetch(asset('data/' + files.services)).then((r) => (r.ok ? r.json() : null)).then(setRawServices).catch(() => {});
-    fetch(asset('data/' + files.region))
+    fetch(asset(DATA_DIR + files.services)).then((r) => (r.ok ? r.json() : null)).then(setRawServices).catch(() => {});
+    fetch(asset(DATA_DIR + files.region))
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<RegionFile>; })
-      .then((f) => setRegion(toRegion(f)))
+      .then((f) => { CURRENCY = currencyOf(f.currency); setRegion(toRegion(f)); })
       .catch((e) => setError(`The region data could not be loaded (${e.message}). Run "npm run data" to download it.`));
   }, []);
   // DATA-006, WEB-018: the elevation grid and terrain tiles are optional; without them the app keeps the terrain index.
   const [elevation, setElevation] = useState<LoadedRegion['elevation']>(undefined);
   const [hasTerrain, setHasTerrain] = useState(false);
   useEffect(() => {
-    fetch(asset('data/' + files.elevation))
+    fetch(asset(DATA_DIR + files.elevation))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((b) => decodeElevationFile(new Uint8Array(b), inflate))
       .then(setElevation)
       .catch((e) => console.info('No elevation grid, using the terrain index:', e.message));
-    fetch(asset('data/terrain.pmtiles'), { headers: { Range: 'bytes=0-6' } })
+    fetch(asset(DATA_DIR + 'terrain.pmtiles'), { headers: { Range: 'bytes=0-6' } })
       .then((r) => (r.ok ? r.arrayBuffer() : null))
       .then((b) => setHasTerrain(!!b && new TextDecoder().decode(b).startsWith('PMTiles')))
       .catch(() => setHasTerrain(false));
@@ -89,6 +92,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const [welcome, setWelcome] = useState(() => !fromHash && !seenWelcome()); // UI-019
   const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? blank())); // UI-019: a blank proposal unless the address holds one);
   const proposal = hist.present;
+  const outside = useMemo(() => outsideRegion(proposal.lines, region.bbox), [proposal, region]); // WEB-029
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
   const [tool, setTool] = useState<Tool>('select'); // UI-001
@@ -250,6 +254,11 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               <button onClick={() => setHist(redo)} disabled={!hist.future.length}>Redo</button>
               <button onClick={() => setFitKey((k) => k + 1)}>Show all of {region.name}</button>
             </div>
+            {/* WEB-029: the region picker reloads the app on the chosen region's data, keeping the proposal in the address */}
+            {REGIONS.length > 1 && <label className="row">Region <select value={REGION_ID} onChange={(e) => location.assign(regionHref(location.href, e.target.value))}>
+              {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select></label>}
+            {outside > 0 && <p className="small" role="status">{outside} {outside === 1 ? 'station lies' : 'stations lie'} outside {region.name}, so {outside === 1 ? 'it is' : 'they are'} scored without this region's towns and terrain.</p>}
             <p className="small">Pick <b>High speed</b>, <b>Regional</b> or <b>Tram</b> on the map (keys 1, 2, 3), then click towns or stations. {/* KB-007 */}
               Read about {DRAWABLE.map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>
           </section>
@@ -281,9 +290,9 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
             <div className="score">
               <div className="grade" aria-label={`Grade ${live.length ? grade(C.perTrip) : 'not yet'}`}>{live.length ? grade(C.perTrip) : '–'}</div>
               <div><div className="small">{B ? (seasons ? 'Extra average daily riders' : 'Extra daily riders') : seasons ? 'Average daily riders' : 'Daily riders'}</div><div className="big num">{B && C.total > 0 ? '+' : ''}{fmt(C.total)}</div>
-                <div className="small">{live.length ? `Lifetime cost ${C.perTrip < 0 ? 'covered by fares' : '$' + C.perTrip.toFixed(2) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div></div>
+                <div className="small">{live.length ? `Lifetime cost ${C.perTrip < 0 ? 'covered by fares' : amount(C.perTrip, CURRENCY) + ' per trip'} over 30 years` : 'Draw a line to see results'}</div></div>
             </div>
-            <p className="small">The grade comes from lifetime cost per trip: {GRADE_BANDS.map(([g, t]) => `${g} ${t}`).join(', ')}.</p>
+            <p className="small">The grade comes from lifetime cost per trip: {gradeBands(CURRENCY).map(([g, t]) => `${g} ${t}`).join(', ')}.</p>
             <div className="row spread"><span>Capital cost <b className="num">{money(C.capex)}</b></span></div>
             <div className="kpis">
               <div>{B ? 'Extra operating cost' : 'Operating cost'}<b>{money(C.opex)} / yr</b></div><div>{B ? 'Extra fare revenue' : 'Fare revenue'}<b>{money(C.revY)} / yr</b></div>
@@ -386,7 +395,7 @@ function Hud({ live, change, riders, capex, perTrip, onOpen }: { live: boolean; 
     {!live ? <span className="hudcell"><small>Results</small><b>Draw a line to see results</b></span> : <>
       <span className="hudcell"><small>Riders{change && <span className="wide"> added</span>}</small><b className={riders > 0 ? 'up' : undefined}>{change && riders > 0 ? '+' : ''}{fmt(riders)}<em>/day</em></b></span>
       <span className="hudcell"><small>Capital</small><b>{money(capex)}</b></span>
-      <span className="hudcell"><small>Cost<span className="wide"> per trip</span></small><b><span className="gr">{grade(perTrip)}</span>{perTrip < 0 ? 'fares cover it' : '$' + perTrip.toFixed(0)}</b></span>
+      <span className="hudcell"><small>Cost<span className="wide"> per trip</span></small><b><span className="gr">{grade(perTrip)}</span>{perTrip < 0 ? 'fares cover it' : amount(perTrip, CURRENCY, 0)}</b></span>
     </>}
   </button>;
 }
