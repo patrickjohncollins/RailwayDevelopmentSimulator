@@ -65,6 +65,8 @@ export function isBusType(t) {
 export function usesFeed(meta) { return !!meta && meta.publishDerived !== false; }
 
 export function keepRoute(r, meta = {}) {
+  // SVC-022: routes the curated file leaves out, by route id or short name
+  if (Array.isArray(meta.skipRoutes) && meta.skipRoutes.map(String).some((x) => x === r.route_id || x === r.route_short_name)) return false;
   if (isRailType(r.route_type)) return true;
   if (meta.bus !== true || !isBusType(r.route_type)) return false;
   const list = Array.isArray(meta.routes) ? meta.routes.map(String) : null;
@@ -144,6 +146,9 @@ const median = (a) => { const b = [...a].sort((x, y) => x - y), k = b.length >> 
 const kmLL = (a, b) => metres(a, b) / 1000;
 
 /** SVC-005: derive the engine lines of one feed on its representative day. */
+/** SVC-005: a stop pattern counts if it runs at least this share of the most frequent pattern's trips (placeholder). */
+export const PATTERN_SHARE = 0.25;
+
 export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
   const routes = new Map(feed.routes.filter((r) => keepRoute(r, meta)).map((r) => [r.route_id, r]));
   const railTrips = feed.trips.filter((t) => routes.has(t.route_id));
@@ -178,7 +183,8 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
     const dir = rTrips.some((t) => (t.direction_id || '0') === '0') ? '0' : '1';
     const dTrips = rTrips.filter((t) => (t.direction_id || '0') === dir);
     if (!dTrips.length) continue;
-    // Most frequent stop sequence, ties to the earliest first departure.
+    // SVC-005: the longest stop sequence among those run at least a quarter as often as the most frequent one,
+    // so a line keeps its outer leg when most trips turn short; then most trips, then the earliest first departure.
     const pats = new Map();
     for (const t of dTrips) {
       const seq = times.get(t.trip_id).map((x) => groupOf(x.stop_id)), k = seq.join('>');
@@ -186,7 +192,9 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
       const p = pats.get(k);
       if (!p) pats.set(k, { seq, n: 1, first: dep }); else { p.n++; p.first = Math.min(p.first, dep); }
     }
-    const pat = [...pats.values()].sort((a, b) => b.n - a.n || a.first - b.first)[0];
+    const top = Math.max(...[...pats.values()].map((p) => p.n));
+    const pat = [...pats.values()].filter((p) => p.n >= PATTERN_SHARE * top)
+      .sort((a, b) => b.seq.length - a.seq.length || b.n - a.n || a.first - b.first)[0];
     // Longest run of consecutive stations inside the bounding box.
     let best = [0, -1], cur = -1;
     pat.seq.forEach((g, i) => {

@@ -10,7 +10,10 @@
       "terms": "http://www.opendefinition.org/licenses/odc-by",
       "label": "Derived from Valley Metro data under ODC-BY",
       "publishDerived": true,
-      "note": "Used without a licence check (decision 0061, 3 December 2026). Its lines replace the hand-entered ones of SVC-021; if the agency objects, set publishDerived to false and the next build leaves them out (SVC-007)"
+      "note": "Used without a licence check (decision 0061). The PHX Sky Train airport people mover is left out (SVC-022)",
+      "skipRoutes": [
+        "SKYT"
+      ]
     },
     {
       "id": "suntran",

@@ -62,6 +62,27 @@ test('SVC-005 one line per route with headway, hours and median segment times', 
   assert.equal(report.find((x) => x.gtfs === 'Far Away').method, 'unmatched');
 });
 
+test('SVC-005 a line keeps its outer leg when most trips turn short, but not a rare variant', () => {
+  // L0 to L5 turn back at Middle; L6 to L8 run to Far Away: 3 of 6 is over a quarter, so the longer pattern wins.
+  const short = { ...feed, stopTimes: feed.stopTimes.filter((x) => !(x.stop_id === 's3' && /^L[0-5]$/.test(x.trip_id))) };
+  const opts = { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' };
+  const l = G.deriveLines(short, opts).lines.find((x) => x.mode === 'tram');
+  assert.equal(l.st.length, 3, 'runs to Far Away');
+  assert.equal(l.trips, 3, 'counts only the trips that run the whole line');
+  // Only L8 runs the whole line: 1 of 8 is under a quarter, so the common short pattern wins.
+  const rare = { ...feed, stopTimes: feed.stopTimes.filter((x) => !(x.stop_id === 's3' && /^L[0-7]$/.test(x.trip_id))) };
+  assert.equal(G.deriveLines(rare, opts).lines.find((x) => x.mode === 'tram').st.length, 2);
+});
+
+test('SVC-022 routes listed in skipRoutes are left out, rail or not', () => {
+  const opts = { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' };
+  assert.equal(G.deriveLines(feed, { ...opts, meta: { skipRoutes: ['L'] } }).lines.length, 0, 'by route id');
+  assert.equal(G.deriveLines(feed, { ...opts, meta: { skipRoutes: ['X'] } }).lines.length, 0, 'by short name');
+  assert.equal(G.deriveLines(feed, { ...opts, meta: {} }).lines.length, 1);
+  const az = JSON.parse(readFileSync(new URL('../data/curated/arizona.json', import.meta.url), 'utf8'));
+  assert.deepEqual(az.gtfs.find((f) => f.id === 'valleymetro').skipRoutes, ['SKYT'], 'the PHX Sky Train');
+});
+
 test('SVC-005 stations outside the region are clipped, and a once-a-day train keeps one trip', () => {
   const one = { ...feed, trips: feed.trips.filter((t) => t.trip_id === 'L0') };
   const { lines } = G.deriveLines(one, { feedId: 'test', bbox: [-1, -1, 0.07, 1], osmStations: osm, date: '20261208' });
