@@ -73,7 +73,7 @@ Together they add about 1,300 riders a day for $2.7B, and the network drops from
 
 ### Existing railways and the 200 m test
 
-Patrick asked whether the lines reuse existing rights of way, and whether the Greeley line follows the Union Pacific track. It did not: it was drawn on average 2.7 km from the track, yet the engine counted 82% of it as reuse, because any railway within 3 km counted. The engine now counts a railway only within 200 m of the drawn path, and a line can declare its right of way: on an existing railway, a new alignment, or beside a road (SIM-041, decision 0058). The line card's Follow railways button redraws a line along the railways in the map data (UI-025). The Greeley line now follows the UP Greeley Subdivision this way.
+Patrick asked whether the lines reuse existing rights of way, and whether the Greeley line follows the Union Pacific track. It did not: it was drawn on average 2.7 km from the track, yet the engine counted 82% of it as reuse, because any railway within 3 km counted. The engine now counts a railway only within 200 m of the drawn path, and a line can declare its right of way: on an existing railway, a new alignment, or beside a road (SIM-041, decision 0065). The line card's Follow railways button redraws a line along the railways in the map data (UI-025). The Greeley line now follows the UP Greeley Subdivision this way.
 
 | Step | Riders per day | Build cost | Cost per trip | Grade | Greeley | Front Range | I-70 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

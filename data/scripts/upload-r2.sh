@@ -15,5 +15,10 @@ taken() { [ -n "$(aws s3 ls "s3://$BUCKET/$1/" --endpoint-url "$ENDPOINT" 2>/dev
 PREFIX="$TAG"
 if taken "$PREFIX"; then PREFIX="$TAG-r${GITHUB_RUN_NUMBER:-$(date -u +%Y%m%d%H%M%S)}"; fi
 if taken "$PREFIX"; then echo "s3://$BUCKET/$PREFIX/ already holds files; not overwriting" >&2; exit 1; fi
-aws s3 cp "$DIR" "s3://$BUCKET/$PREFIX/" --recursive --only-show-errors --endpoint-url "$ENDPOINT" >&2
+# R2 sometimes times out on the 1 GB tile files; sync again (it skips what arrived) up to three times.
+for TRY in 1 2 3; do
+  if aws s3 sync "$DIR" "s3://$BUCKET/$PREFIX/" --only-show-errors --endpoint-url "$ENDPOINT" >&2; then break; fi
+  if [ "$TRY" = 3 ]; then echo "upload to s3://$BUCKET/$PREFIX/ failed three times" >&2; exit 1; fi
+  echo "upload attempt $TRY failed; retrying in 30 s" >&2; sleep 30
+done
 echo "$PREFIX"

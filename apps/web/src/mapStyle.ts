@@ -5,6 +5,7 @@ import { layers, namedFlavor } from '@protomaps/basemaps';
 export const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
 const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>';
 
+import { TOWN_RADIUS } from './lib/declutter.ts';
 import { RAIL_COLORS, mapColors, railColors, townColors, type RailColors } from './lib/colors.ts';
 export { RAIL_COLORS };
 
@@ -107,7 +108,7 @@ export function buildStyle(dark = false): StyleSpecification {
       { id: 'overlay-casing', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': M.surface, 'line-width': 6, 'line-opacity': 0.8 } },
       { id: 'overlay-lines', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-opacity': 0.9 } },
       { id: 'overlay-stations', type: 'circle', source: 'overlays', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
-      { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], 20, 2.5, 850, 10], 'circle-color': T.fill, 'circle-stroke-color': T.stroke, 'circle-stroke-width': 1.2, 'circle-opacity': SMALL_TOWNS_LATER(0.9), 'circle-stroke-opacity': SMALL_TOWNS_LATER(1) } },
+      { id: 'towns', type: 'circle', source: 'towns', paint: { 'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'pop']], TOWN_RADIUS.sqrtMin, TOWN_RADIUS.pxMin, TOWN_RADIUS.sqrtMax, TOWN_RADIUS.pxMax], 'circle-color': T.fill, 'circle-stroke-color': T.stroke, 'circle-stroke-width': 1.2, 'circle-opacity': SMALL_TOWNS_LATER(0.9), 'circle-stroke-opacity': SMALL_TOWNS_LATER(1) } },
       { id: 'town-labels', type: 'symbol', source: 'towns', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['get', 'pop'], 500, 11, 500000, 15], 'text-offset': [0.6, -0.6], 'text-anchor': 'bottom-left', 'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-optional': true }, paint: { 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.8, 'text-opacity': SMALL_TOWNS_LATER(1) } },
       // WEB-017: heights from the ground (base 0), so columns stand on terrain if it is added later.
       { id: 'spikes', type: 'fill-extrusion', source: 'spikes', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['case', ['get', 'est'], S.est, S.counted], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.85 } },
@@ -121,9 +122,10 @@ export function buildStyle(dark = false): StyleSpecification {
       { id: 'catchment-fill', type: 'fill', source: 'catchment', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.08 } },
       { id: 'catchment-edge', type: 'line', source: 'catchment', paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } },
       { id: 'preview', type: 'line', source: 'preview', paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.5, 1.2], 'line-opacity': 0.85 } },
-      // WEB-016: bend points, shown on the selected line only.
-      { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 4, 'circle-color': M.bend, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
-      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['in', ['get', 'mode'], ['literal', ['tram', 'brt']]], 4, 5.5], 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } },
+      // WEB-016, UI-018: bend points, on the selected line only, as small faint dots that read as handles, not stops.
+      { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 2.5, 'circle-color': M.bend, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.7 } },
+      // UI-018: stations are the strongest point marks, wider than the line they sit on, with a thick ring in its colour.
+      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['in', ['get', 'mode'], ['literal', ['tram', 'brt']]], 5, 7], 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 3 } },
     ],
   };
 }

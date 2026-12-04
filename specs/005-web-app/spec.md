@@ -1,6 +1,6 @@
 # 005 Web app, phase 1: Colorado on a real map
 
-Status: Implemented in part (WEB-005, WEB-006, WEB-007 and WEB-012 are built and await their manual checks; WEB-014 is not built yet, task T018)
+Status: Implemented in part (WEB-005, WEB-006, WEB-007 and WEB-012 are built and await their manual checks; WEB-014 is not built yet, task T018; WEB-029 and WEB-030 are Draft)
 Owner: Patrick
 Related: specs 001 to 004, [plan.md](plan.md), [tasks.md](tasks.md)
 
@@ -35,7 +35,7 @@ The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that ru
 ### WEB-002 Map and basemap
 Status: Implemented · Verification: manual
 
-The app SHALL show a MapLibre GL map of the served region (DATA-017; Colorado and Wyoming since decision 0053, bounding box 111.06°W to 102.04°W, 36.99°N to 45.01°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 6 through 16.
+The app SHALL show a MapLibre GL map of the served region (DATA-017; Colorado and Wyoming since decision 0053, bounding box 111.06°W to 102.04°W, 36.99°N to 45.01°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 3 through 16, so the region can be seen within its continent (decision 0058). Outside the region the basemap is blank, since it is cut to the region (DATA-018).
 
 ### WEB-003 No volunteer tile servers
 Status: Implemented · Verification: test
@@ -166,7 +166,7 @@ A "Population spikes" switch, in the map legend and in the panel's map section (
 - Each full column SHALL stand for 20,000 people and stand 50 screen pixels tall (2.5 pixels per 1,000 people) at the zoom and latitude where the columns were built; the people left over SHALL make one shorter column, so a place under 20,000 people is a single column proportional to its population. The scale SHALL be the same everywhere on the map, so heights compare any two places.
 - A cluster SHALL hold at most 61 columns. Above 1,220,000 people the 61 columns SHALL share the population equally, so each stands taller and the cluster stays proportional to population.
 - Columns SHALL be laid out on a hexagonal grid centred on the place, 6 screen pixels apart, filling the centre first and then ring by ring, so 61 columns make a hexagon four rings out. Base radius SHALL be 2.5 screen pixels.
-- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre.
+- Columns SHALL be rebuilt to those screen sizes when a zoom ends, using the latitude of the map's centre. Clusters that would overlap a larger place's cluster SHALL be left out at that zoom (UI-025).
 - The legend SHALL say how many people one spike stands for while spikes are on.
 - Places with a placeholder population (`est`) SHALL be drawn in grey, and their tooltip SHALL say the figure is estimated.
 - Hovering any column of a cluster SHALL show the same tooltip as the town.
@@ -214,6 +214,7 @@ Manual check: with a Denver to Breckenridge line, the busiest day is a winter we
 - 2026-11-28: population spikes scale to the places in view, so mountain towns stand out when zoomed in instead of being dwarfed by Denver (owner's choice, WEB-017).
 - 2026-11-29: the view-based spike scale is reverted to a fixed scale, and a large place shows as a cluster of columns, one per 20,000 people, instead of one tall column (owner's choice, WEB-017, decision 0045).
 - 2026-11-28: status sweep against the deployed site (part of T020). WEB-002 and WEB-005's map layers were checked when GitHub Pages was retired (WEB-015). On https://railsimulator.pages.dev the attribution reads "© OpenStreetMap contributors" with Protomaps and the terrain credit (WEB-004); the About panel shows the OSM date and the region file is 0.19 MB gzipped (WEB-010); the scorecard, busiest trips, four scenarios, samples, saving, share link and comments are all present (WEB-011). WEB-005's click details, WEB-006's tooltips, WEB-007 and WEB-012's dragging and inserting still need a person to try them on the map.
+- 2026-12-03: R2 pruning keeps each region's newest two releases instead of the served release, the one before it and the upload, and trims every region in the bucket, not only the one built (owner's choice, WEB-027, decision 0063).
 
 ### WEB-026 Rotating the 3D map
 Status: Implemented · Verification: test
@@ -224,9 +225,32 @@ While 3D is on (WEB-018), the map SHALL rotate as well as tilt: right-drag (or C
 ### WEB-027 Pruning old releases in R2
 Status: Implemented · Verification: test
 
-After a data build uploads a release to R2 (WEB-023), it SHALL delete every other release prefix of the same region except the one served (`apps/web/data-release.json` on the default branch) and the newest one before it, so storage stays within R2's free tier as regions grow. It SHALL never delete the served prefix or the one just uploaded, and SHALL list what it deleted in the build summary. Decision 0053.
+After a data build uploads a release to R2 (WEB-023), it SHALL keep each region's newest two releases in the bucket and delete that region's older release prefixes, so storage stays within R2's 10 GB free tier as regions grow. This applies to every region in the bucket, not only the one just built, so a region that is no longer served is trimmed too. It SHALL never delete the served prefix (read from `apps/web/data-release.json` on the default branch) or the one just uploaded, SHALL leave prefixes that are not release tags alone, and SHALL list what it deleted in the build summary. The served release is the rollback once the new upload is switched on. Decisions 0053 and 0063.
 
 ### WEB-028 Elevation grid in the browser
 Status: Implemented · Verification: test
 
 The elevation grid the app loads for grades and tunnels (DATA-006, SIM-022) SHALL stay under 12 MB for any region. The data build SHALL use the finest of 400, 300, 200, 150 and 100 points per degree whose grid over the region's bounding box has at most 8 million points (placeholders: about one byte per point compressed, from Colorado's 4.5 million points in 4.6 MB), and SHALL warn if the file still reaches 12 MB. Colorado keeps 400 per degree. Colorado with all seven neighbours (about 20.6° by 13.7°) gets 150 per degree, about 740 m north to south, which makes grades and tunnel lengths coarser. The engine reads any spacing from the file's header. Loading the grid in tiles is deferred to the global data architecture (decision 0032). Decision 0053.
+
+### WEB-029 Several regions
+Status: Draft · Verification: test
+
+The site SHALL serve several regions at once, so Switzerland can be added beside Colorado and its neighbours (decision 0062):
+- `apps/web/data-release.json` SHALL list the served regions, each with its id (DATA-017), display name and R2 prefix (WEB-023), and name a default region. The data route SHALL serve `data/<region id>/<file name>` from that region's prefix, and SHALL still serve `data/<file name>` from the default region's prefix, so older links and the static-host build (WEB-001) keep working;
+- the app SHALL open the region named in the address (`?region=<id>`), or the default region, and SHALL offer a region picker that loads the chosen region's data and moves the map to it, keeping the region in the address so a link opens the same place;
+- proposals keep their copied coordinates (decision 0035), so a proposal opened in another region's map is scored against that region's data, and stations outside the region are reported as such rather than dropped;
+- WEB-027's pruning SHALL treat every served prefix in the list as served.
+
+Acceptance:
+- With two regions listed, `data/switzerland/region-switzerland.json` and `data/colorado-neighbours/region-colorado-neighbours.json` are each served from their own prefix, and `data/basemap.pmtiles` from the default region's.
+- Opening `?region=switzerland` loads the Swiss region; choosing Colorado and its neighbours in the picker loads that region and updates the address.
+- Pruning never deletes any listed prefix.
+
+### WEB-030 Money in the region's currency
+Status: Draft · Verification: test
+
+Each region SHALL show money in its own currency: US dollars in the US and Swiss francs in Switzerland (decision 0062). The engine SHALL keep computing in US dollars, so parameters stay comparable between regions. A region's manifest (DATA-017) SHALL give its currency code and the number of units to one US dollar, with the date of that rate and its source; the rate is a placeholder until a requirement fixes how it is refreshed. The app SHALL convert every amount it shows (capital cost, operating cost, revenue, cost per trip and the grade thresholds' labels) with that rate and label it with the currency, such as "CHF 1.2B". A region without a currency SHALL show US dollars, as today.
+
+Acceptance:
+- A US region shows "$1.2B" for a capital cost of 1,200 million dollars, as today.
+- With a rate of 0.80 francs to the dollar, the same cost shows "CHF 960M".

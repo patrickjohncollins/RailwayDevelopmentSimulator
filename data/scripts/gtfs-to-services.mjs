@@ -61,7 +61,12 @@ export function isBusType(t) {
 }
 
 /** SVC-002, SVC-019: whether a route is kept, given the feed's curated entry ({ bus, routes }). */
+/** SVC-001: a listed feed is used unless its publishDerived is false, which marks an agency that objected (decision 0061). */
+export function usesFeed(meta) { return !!meta && meta.publishDerived !== false; }
+
 export function keepRoute(r, meta = {}) {
+  // SVC-022: routes the curated file leaves out, by route id or short name
+  if (Array.isArray(meta.skipRoutes) && meta.skipRoutes.map(String).some((x) => x === r.route_id || x === r.route_short_name)) return false;
   if (isRailType(r.route_type)) return true;
   if (meta.bus !== true || !isBusType(r.route_type)) return false;
   const list = Array.isArray(meta.routes) ? meta.routes.map(String) : null;
@@ -141,6 +146,9 @@ const median = (a) => { const b = [...a].sort((x, y) => x - y), k = b.length >> 
 const kmLL = (a, b) => metres(a, b) / 1000;
 
 /** SVC-005: derive the engine lines of one feed on its representative day. */
+/** SVC-005: a stop pattern counts if it runs at least this share of the most frequent pattern's trips (placeholder). */
+export const PATTERN_SHARE = 0.25;
+
 export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
   const routes = new Map(feed.routes.filter((r) => keepRoute(r, meta)).map((r) => [r.route_id, r]));
   const railTrips = feed.trips.filter((t) => routes.has(t.route_id));
@@ -175,7 +183,8 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
     const dir = rTrips.some((t) => (t.direction_id || '0') === '0') ? '0' : '1';
     const dTrips = rTrips.filter((t) => (t.direction_id || '0') === dir);
     if (!dTrips.length) continue;
-    // Most frequent stop sequence, ties to the earliest first departure.
+    // SVC-005: the longest stop sequence among those run at least a quarter as often as the most frequent one,
+    // so a line keeps its outer leg when most trips turn short; then most trips, then the earliest first departure.
     const pats = new Map();
     for (const t of dTrips) {
       const seq = times.get(t.trip_id).map((x) => groupOf(x.stop_id)), k = seq.join('>');
@@ -183,7 +192,9 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
       const p = pats.get(k);
       if (!p) pats.set(k, { seq, n: 1, first: dep }); else { p.n++; p.first = Math.min(p.first, dep); }
     }
-    const pat = [...pats.values()].sort((a, b) => b.n - a.n || a.first - b.first)[0];
+    const top = Math.max(...[...pats.values()].map((p) => p.n));
+    const pat = [...pats.values()].filter((p) => p.n >= PATTERN_SHARE * top)
+      .sort((a, b) => b.seq.length - a.seq.length || b.n - a.n || a.first - b.first)[0];
     // Longest run of consecutive stations inside the bounding box.
     let best = [0, -1], cur = -1;
     pat.seq.forEach((g, i) => {
@@ -225,13 +236,26 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
 
 // ---------- SVC-015 Curated projects ----------
 
-/** SVC-015: resolve project stops against region places; unknown place names are dropped. */
+/** SVC-015: resolve project stops against region places; unknown place names are dropped.
+ *  A name shared by several places (Farmington, Utah and New Mexico) takes the one nearest the line's
+ *  unambiguous stops before and after it, so a line stays in one area; with none, the largest place. */
 export function resolveProjects(projects, places) {
+  const byName = new Map();
+  for (const pl of places) { if (!byName.has(pl.n)) byName.set(pl.n, []); byName.get(pl.n).push(pl); }
+  const d2 = (a, b) => { const k = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180); return ((a.lon - b.lon) * k) ** 2 + (a.lat - b.lat) ** 2; };
   return (projects || []).map((p) => {
-    const st = (p.stops || []).map((x) => {
-      if (Array.isArray(x)) return { name: String(x[0]), lon: +x[1], lat: +x[2] };
-      const q = places.find((pl) => pl.n === x);
-      return q ? { id: q.id } : null; // SVC-017: the place's id only; the app joins its name and position
+    const raw = (p.stops || []).map((x) => Array.isArray(x) ? [{ name: String(x[0]), lon: +x[1], lat: +x[2] }] : byName.get(x) || []);
+    const anchor = raw.map((c) => (c.length === 1 ? c[0] : null));
+    const st = raw.map((c, i) => {
+      if (!c.length) return null;
+      let q = c[0];
+      if (c.length > 1) { // SVC-015: pick by the nearest anchored stops on each side
+        const near = [];
+        for (let j = i - 1; j >= 0; j--) if (anchor[j]) { near.push(anchor[j]); break; }
+        for (let j = i + 1; j < raw.length; j++) if (anchor[j]) { near.push(anchor[j]); break; }
+        if (near.length) q = c.reduce((b, x) => (near.reduce((s, a) => s + d2(x, a), 0) < near.reduce((s, a) => s + d2(b, a), 0) ? x : b));
+      }
+      return 'id' in q ? { id: q.id } : q; // SVC-017: the place's id only; the app joins its name and position
     }).filter(Boolean);
     const hwPlaceholder = p.hw == null;
     return {
@@ -267,7 +291,7 @@ function main(argv) {
   const report = [];
   for (const { id, dir } of feeds) {
     const m = meta.get(id);
-    if (!m || m.publishDerived !== true) { console.log(`Skipping ${id}: publishDerived is not true (SVC-001)`); continue; }
+    if (!usesFeed(m)) { console.log(`Skipping ${id}: not listed, or publishDerived is false (SVC-001)`); continue; }
     const feed = readFeed(dir);
     const routes = new Set(feed.routes.filter((r) => keepRoute(r, m)).map((r) => r.route_id)); // SVC-019
     const date = representativeDay(feed, feed.trips.filter((t) => routes.has(t.route_id)), from);

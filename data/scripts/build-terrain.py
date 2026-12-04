@@ -119,7 +119,7 @@ def main():
     ap.add_argument('out_dir')
     ap.add_argument('--region', required=True)
     ap.add_argument('--bbox', required=True, help='west,south,east,north')
-    ap.add_argument('--minzoom', type=int, default=5)
+    ap.add_argument('--minzoom', type=int, default=3)
     ap.add_argument('--maxzoom', type=int, default=12)
     ap.add_argument('--workers', type=int, default=16)
     ap.add_argument('--grid-per-degree', type=int, default=GRID_PER_DEGREE, help='elevation grid points per degree (WEB-028)')

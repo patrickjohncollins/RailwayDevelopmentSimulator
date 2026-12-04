@@ -187,7 +187,31 @@ test('UI-024 the proposal list gives each proposal a fixed colour, and shows tic
   assert.equal(line.properties.name, 'A: L');
 });
 
-test('UI-025 SIM-041 Follow railways draws a line along the railways, across junctions and short gaps, and declares it on the railway', async () => {
+test('UI-025 places that would overlap are thinned when zoomed out, largest first, and all return when zoomed in', async () => {
+  const D = await import('../apps/web/src/lib/declutter.ts');
+  // Two towns about 3 km apart: one mark at zoom 6, both at zoom 12.
+  const big = { id: 'a', lon: -105.0, lat: 39.74, pop: 700000 }, small = { id: 'b', lon: -105.035, lat: 39.74, pop: 20000 };
+  const far = { id: 'c', lon: -104.8, lat: 38.83, pop: 480000 };
+  assert.deepEqual(D.declutter([small, big, far], 6, D.townRadiusPx).map((p) => p.id), ['a', 'c'], 'the larger town wins, order kept');
+  assert.deepEqual(D.declutter([small, big, far], 12, D.townRadiusPx).map((p) => p.id), ['b', 'a', 'c']);
+  // Town circles match the style: 2.5 px up to 400 people, 10 px from 722,500.
+  assert.equal(D.townRadiusPx(100), 2.5);
+  assert.equal(D.townRadiusPx(1e6), 10);
+  // Spike marks: a cluster's outer ring plus a column's radius (61 columns are four rings of 6 px out), or half its
+  // tallest column (50 px for 20,000 people) if that is more.
+  assert.equal(D.spikeRadiusPx(1000), 2.5);
+  assert.equal(D.spikeRadiusPx(5000), 6.25);
+  assert.equal(D.spikeRadiusPx(20000 * 7), 25);
+  assert.equal(D.spikeRadiusPx(20000 * 61), 24 + 2.5);
+  assert.ok(D.spikeRadiusPx(5e6) > 26.5, 'above 1,220,000 people the columns stand taller');
+  // Spike clusters are wider than town circles, so fewer survive at the same zoom.
+  const metro = Array.from({ length: 40 }, (_, i) => ({ id: String(i), lon: -105 + (i % 8) * 0.05, lat: 39.6 + Math.floor(i / 8) * 0.05, pop: 30000 + i * 1000 }));
+  assert.ok(D.declutter(metro, 7, D.spikeRadiusPx).length < D.declutter(metro, 7, D.townRadiusPx).length);
+  // World pixels: zoom 0 is one 512-pixel tile.
+  assert.deepEqual(D.worldPx(0, 0, 0), [256, 256]);
+});
+
+test('UI-027 SIM-041 Follow railways draws a line along the railways, across junctions and short gaps, and declares it on the railway', async () => {
   const { followRailways, railVia, RAIL_PATH } = await import('../apps/web/src/lib/railpath.ts');
   const E = await import('../packages/engine/src/index.ts');
   // A bent main line, a branch meeting it mid-segment (a T-junction with no shared vertex), and a 5 km gap.

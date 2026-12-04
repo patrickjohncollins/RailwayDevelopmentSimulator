@@ -28,14 +28,18 @@ Out of scope:
 
 ## Parameter status
 
-The 300 m matching radius, the 160 km/h high speed threshold, the 2 km bus stop spacing and the 500 KB size limit are **placeholders**, not calibrated against any source.
+The 300 m matching radius, the quarter share of SVC-005's stop patterns, the 160 km/h high speed threshold, the 2 km bus stop spacing and the 500 KB size limit are **placeholders**, not calibrated against any source.
 
 ## Requirements
 
 ### SVC-001 Feed list per region
 Status: Implemented · Verification: test
 
-A region's curated file (`data/curated/<region>.json`) SHALL be able to list GTFS feeds, each with an `id`, a download `url`, an optional Mobility Database id `mdbId`, a `terms` URL and a `publishDerived` flag. The build SHALL skip a feed whose `publishDerived` is not `true`.
+A region's curated file (`data/curated/<region>.json`) SHALL be able to list GTFS feeds, each with an `id`, a download `url`, an optional Mobility Database id `mdbId`, a `terms` URL and an optional `publishDerived` flag. The build SHALL use every listed feed, without checking its terms first, and SHALL skip only a feed whose `publishDerived` is `false`, which marks an agency that objected (SVC-007). Decision 0061.
+
+Acceptance:
+- A listed feed with no `publishDerived` flag, or with `true`, is used.
+- A feed with `publishDerived: false`, or one the curated file does not list, is skipped.
 
 ### SVC-002 Rail filter
 Status: Implemented · Verification: test
@@ -60,7 +64,7 @@ Acceptance:
 Status: Implemented · Verification: test
 
 For each route on the representative day, the build SHALL produce one existing-service line in the proposal line format (SHR-001):
-- stations: the most frequent stop sequence in direction 0 (or the only direction given), ties broken by the earliest first departure, keeping only the longest run of consecutive stations inside the region's bounding box. A route with fewer than two stations inside the box SHALL be left out;
+- stations: among the stop sequences in direction 0 (or the only direction given) that run at least a quarter as many trips as the most frequent one, the one with the most stations, ties broken by more trips and then the earliest first departure, so a line whose trips mostly turn short keeps its outer leg (the quarter is a placeholder), keeping only the longest run of consecutive stations inside the region's bounding box. A route with fewer than two stations inside the box SHALL be left out;
 - mode: `tram` for `route_type` 0 and 900 to 906; `hsr` for extended type 101, or when the average scheduled speed over the straight distance between first and last station exceeds 160 km/h; otherwise `reg`;
 - trips `n`: the number of trips in that direction whose stops include the line's first and last station;
 - headway: for `n` of 2 or more, the span from the first to the last departure from the first station divided by `n` − 1, rounded to a whole minute; for `n` of 1, 240 minutes. It SHALL then be clamped to 2 to 240 minutes as in SHR-003;
@@ -135,12 +139,12 @@ GTFS-Realtime (trip updates, vehicle positions, alerts) is out of scope for now.
 ### SVC-014 Lines under construction in OSM
 Status: Accepted · Verification: manual
 
-The map SHALL draw OSM railways tagged `railway=construction` as "Under construction", from zoom 6, in a style distinct from existing railways (WEB-005) and from the user's lines, and in the legend. Railways tagged `railway=proposed` SHALL NOT be drawn (decision 0056). Neither SHALL count in the engine's corridor reuse (DATA-009).
+The map SHALL draw OSM railways tagged `railway=construction` as "Under construction" at every zoom, in a style distinct from existing railways (WEB-005) and from the user's lines, and in the legend. Railways tagged `railway=proposed` SHALL NOT be drawn (decision 0056). Neither SHALL count in the engine's corridor reuse (DATA-009).
 
 ### SVC-015 Curated projects
 Status: Implemented · Verification: test
 
-A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`existing`, `construction`, `funded` or `proposed`), a mode (any of SIM-002's, including `brt`), an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
+A region's curated file SHALL be able to list projects that OSM does not map as lines, each with a name, a status (`existing`, `construction`, `funded` or `proposed`), a mode (any of SIM-002's, including `brt`), an ordered list of stops (place names, or a name with a position), a headway and service hours where known, an expected opening year where known, and a source URL. The build SHALL resolve place names against the region file, drop stops it cannot find, resolve a name shared by several places to the one nearest the project's unambiguous stops before and after it (so FrontRunner's Farmington is Farmington, Utah, not New Mexico), or to the largest when it has none, and copy the projects into the services file, with each resolved stop given by its place id (SVC-017). Numbers such as headways that the source does not state SHALL be flagged as placeholders.
 
 ### SVC-016 Projects on the map
 Status: Implemented · Verification: manual
@@ -180,7 +184,15 @@ Acceptance:
 - One representative weekday hides seasonal service such as ski trains, and the Winter Park Express in particular. See spec 001's open question on seasonal demand.
 - Decided 2026-11-28: existing services are on by default (SVC-010). They lower the ridership of new lines that duplicate them, which is the honest result.
 
+### SVC-022 Routes left out of a feed
+Status: Implemented · Verification: test
+
+A feed in the curated file MAY give `skipRoutes`, a list of route ids or short names. The build SHALL leave those routes out, whatever their route type, for services that are not part of the region's public transit network, such as an airport people mover (the PHX Sky Train in Valley Metro's feed).
+
+Acceptance:
+- A rail route listed in `skipRoutes` yields no line.
+
 ### SVC-021 Hand-entered existing lines
 Status: Implemented · Verification: test
 
-Where an agency's feed terms do not allow publishing derived data (SVC-001), a curated project MAY have status `existing`: a line running today, hand-entered from public information (its route, main stops and approximate headway and hours), not from the feed. It SHALL join the baseline like a line under construction (SVC-018), SHALL be labelled "Running today (hand-entered)", and SHALL NOT be offered as a proposal. Its note SHALL say it is hand-entered and that its headway and hours are approximate. Decision 0053.
+Where no agency feed covers a line running today (SVC-001), a curated project MAY have status `existing`: a line running today, hand-entered from public information (its route, main stops and approximate headway and hours), not from the feed. It SHALL join the baseline like a line under construction (SVC-018), SHALL be labelled "Running today (hand-entered)", and SHALL NOT be offered as a proposal. Its note SHALL say it is hand-entered and that its headway and hours are approximate. Decision 0053. Since decision 0061 the UTA, Rio Metro, Valley Metro and Sun Tran feeds replace the hand-entered lines in Utah, New Mexico and Arizona; the Oklahoma City Streetcar stays hand-entered until EMBARK's feed is listed.

@@ -4,12 +4,12 @@ date: 2026-11-30
 status: Accepted
 phase: real-map
 source: chat
-requirements: SIM-003, SIM-041, UI-025, SHR-003, SHR-005
+requirements: SIM-003, SIM-041, UI-027, SHR-003, SHR-005
 specs: 001, 003, 008
 prs: 
 ---
 
-# 0058 Railway rights of way and the 200 m test
+# 0065 Railway rights of way and the 200 m test
 
 ## Question
 

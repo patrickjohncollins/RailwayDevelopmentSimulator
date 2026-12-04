@@ -423,7 +423,7 @@ A sample SHALL count as on an existing railway (SIM-003) when the railway is wit
 - `new`: a new alignment, with an existing-corridor share of 0;
 - `road`: beside a highway, with a share of 0 and, for high speed and regional lines, 0.85 of the new-build cost per km, for shared land and access. For tram and bus rapid transit, `road` costs the same as `auto`.
 
-Tram and bus rapid transit keep a share of 0 whatever they declare (SIM-037). The 200 m, the 3 km and the 0.85 are placeholders (decision 0058).
+Tram and bus rapid transit keep a share of 0 whatever they declare (SIM-037). The 200 m, the 3 km and the 0.85 are placeholders (decision 0065).
 
 Acceptance:
 - A railway 2.2 km from a line does not count, unless the line declares `rail`; one 110 m away counts.

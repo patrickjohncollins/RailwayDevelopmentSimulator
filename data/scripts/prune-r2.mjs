@@ -1,25 +1,37 @@
-// WEB-027: chooses which R2 release prefixes of a region to delete after an upload.
-// Usage: node data/scripts/prune-r2.mjs <region> <served prefix> <uploaded prefix>  (prefixes on stdin, one per line)
+// WEB-027: chooses which R2 release prefixes to delete after an upload.
+// Usage: node data/scripts/prune-r2.mjs <served prefix> <uploaded prefix>  (prefixes on stdin, one per line)
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+// Release tags are data-<region>-<yyyymmdd>, optionally -r<run>.
+const TAG = /^data-([a-z0-9-]+?)-(\d{8})(?:-r(\d+))?$/;
+
 /**
- * WEB-027: keep the served prefix, the newest one before it and the one just uploaded; delete the region's other prefixes.
- * Prefixes are release tags (data-<region>-<yyyymmdd>, optionally -r<run>), so they sort by date as text.
+ * WEB-027: each region keeps its newest two releases; the served prefix and the one just uploaded are never deleted.
+ * Other prefixes that are not release tags are left alone.
  */
-export function prunePlan(prefixes, region, served, uploaded) {
-  const re = new RegExp(`^data-${region.replace(/[^a-z0-9-]/g, '')}-(\\d{8})(?:-r(\\d+))?$`);
-  const key = (p) => { const m = re.exec(p); return m ? m[1] + String(m[2] ?? 0).padStart(8, '0') : null; };
-  const mine = [...new Set(prefixes)].filter((p) => key(p) !== null).sort((a, b) => (key(a) < key(b) ? -1 : 1));
-  const keep = new Set([served, uploaded]);
-  const before = mine.filter((p) => key(served) !== null && key(p) < key(served));
-  if (before.length) keep.add(before.at(-1));
-  return { keep: mine.filter((p) => keep.has(p)), remove: mine.filter((p) => !keep.has(p)) };
+export function prunePlan(prefixes, served, uploaded, keepPerRegion = 2) {
+  const byRegion = new Map();
+  for (const p of new Set(prefixes)) {
+    const m = TAG.exec(p);
+    if (!m) continue;
+    const key = m[2] + String(m[3] ?? 0).padStart(8, '0');
+    if (!byRegion.has(m[1])) byRegion.set(m[1], []);
+    byRegion.get(m[1]).push({ p, key });
+  }
+  const keep = [];
+  const remove = [];
+  for (const [, list] of [...byRegion].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    list.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const newest = new Set(list.slice(-keepPerRegion).map((x) => x.p));
+    for (const { p } of list) (newest.has(p) || p === served || p === uploaded ? keep : remove).push(p);
+  }
+  return { keep, remove };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [region, served, uploaded] = process.argv.slice(2);
-  if (!region || !served || !uploaded) { console.error('Usage: prune-r2.mjs <region> <served prefix> <uploaded prefix> < prefixes'); process.exit(2); }
+  const [served, uploaded] = process.argv.slice(2);
+  if (!served || !uploaded) { console.error('Usage: prune-r2.mjs <served prefix> <uploaded prefix> < prefixes'); process.exit(2); }
   const prefixes = readFileSync(0, 'utf8').split(/\s+/).map((s) => s.replace(/\/$/, '')).filter(Boolean);
-  for (const p of prunePlan(prefixes, region, served, uploaded).remove) console.log(p);
+  for (const p of prunePlan(prefixes, served, uploaded).remove) console.log(p);
 }

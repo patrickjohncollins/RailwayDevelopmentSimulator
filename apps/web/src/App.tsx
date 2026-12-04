@@ -487,7 +487,7 @@ function LineCardView({ line: l, li, proposal, region, riders, onClose, onStatio
   line: Line; li: number; proposal: Proposal; region: LoadedRegion; riders: number; onClose(): void; onStation(k: string): void; onService(): void;
   onChange(f: (l: Line) => Line): void; onExtend(): void; onDelete(): void; onLearn(id: string): void;
 }) {
-  const [missed, setMissed] = useState<string[]>([]); // UI-025
+  const [missed, setMissed] = useState<string[]>([]); // UI-027
   const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, comments = lineComments(l, proposal), dem = !!region.elevation;
   const ws = warningSummary(l, a.segs), all = lineWarnings(l, a.segs), steep = all.filter((w) => !w.text.startsWith('Stations '));
   const profile = dem ? lineProfile(l.st, a.segs) : null; // WEB-021
@@ -510,7 +510,7 @@ function LineCardView({ line: l, li, proposal, region, riders, onClose, onStatio
     <div className="row"><button onClick={onService}>Service plan</button><button onClick={onExtend}>Add stations at the end</button></div>
     <label className="small" htmlFor={`ln${li}`}>Line name</label>
     <input id={`ln${li}`} value={l.name} onChange={(e) => onChange((x) => ({ ...x, name: e.target.value.slice(0, 60) }))} />
-    {/* UI-025, SIM-041: right of way, and redrawing the line along the region's railways */}
+    {/* UI-027, SIM-041: right of way, and redrawing the line along the region's railways */}
     <label className="small" htmlFor={`row${li}`}>Right of way</label>
     <div className="row">
       <select id={`row${li}`} value={l.row ?? 'auto'} onChange={(e) => { const v = e.target.value as RightOfWay; onChange((x) => { const { row: _r, ...rest } = x; return v === 'auto' ? rest : { ...rest, row: v }; }); }}>

@@ -7,7 +7,7 @@ Builds a region's data from OpenStreetMap for the web app (spec 005, WEB-010) an
 | `region-<id>.json` | Places (OSM, plus US Census places with 2020 populations), railways (simplified), named stations and terrain ranges, in the engine's region format | Engine, for costs and ridership |
 | `rail.pmtiles` | Vector tiles with layers `rail` (every railway line, with its tags and `kind`) and `stations` | Map (WEB-005, WEB-006) |
 | `basemap.pmtiles` | Basemap extracted from a Protomaps daily build for the region's bounding box | Map (WEB-002) |
-| `terrain.pmtiles` | Terrarium-encoded lossless WebP elevation tiles, zoom 5 to 12, rounded to whole metres (DATA-015) | Map hillshade and 3D (WEB-018) |
+| `terrain.pmtiles` | Terrarium-encoded lossless WebP elevation tiles, zoom 3 to 12, rounded to whole metres (DATA-015) | Map hillshade and 3D (WEB-018) |
 | `elevation-<id>.dem` | Elevation grid every 1/400° in the format of DATA-006 | Engine grades and tunnels (SIM-022) |
 | `services-<id>.json` | Today's rail services derived from GTFS (RTD, Amtrak), each labelled with its agency's terms, plus curated projects (spec 006). No OSM names or positions: stations are OSM ids joined from the region file (SVC-017) | Engine baseline and map |
 | `gtfs-match-report.md` | How each GTFS station matched an OSM station (SVC-004) | Mappers and maintainers |

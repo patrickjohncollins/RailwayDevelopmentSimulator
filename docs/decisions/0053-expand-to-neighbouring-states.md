@@ -25,8 +25,8 @@ How should the model grow from Colorado to the states around it: Wyoming, Nebras
 - **Chosen:** A new region, `colorado-neighbours` ("Colorado and Wyoming" to start), that gains each state in turn, while `colorado` stays buildable on its own; the site moves to it only when its data build is served
 - **Rejected:** Growing the `colorado` region itself, whose name and file names would then be wrong
 - **Chosen:** One curated file per state, joined by the build, so states share their visitor multipliers, ranges and projects across regions
-- **Rejected:** Publishing services derived from the UTA, Rio Metro and Sun Tran feeds, whose terms do not clearly allow it (checked 30 November 2026); they are listed with `publishDerived: false` until the agencies confirm
-- **Chosen:** Hand-entered existing lines (TRAX, FrontRunner, the S-Line, the Rail Runner, Valley Metro Rail, the Tempe Streetcar, Sun Link) in the baseline instead, from public information, so proposals there are not scored against no transit at all (SVC-021; Patrick's choice, 30 November 2026)
+- **Rejected:** Publishing services derived from the UTA, Rio Metro and Sun Tran feeds, whose terms do not clearly allow it (checked 30 November 2026); they are listed with `publishDerived: false` until the agencies confirm. Reversed on 3 December 2026 by decision 0061
+- **Chosen:** Hand-entered existing lines (TRAX, FrontRunner, the S-Line, the Rail Runner, Valley Metro Rail, the Tempe Streetcar, Sun Link) in the baseline instead, from public information, so proposals there are not scored against no transit at all (SVC-021; Patrick's choice, 30 November 2026). Decision 0061 lets the agencies' feeds replace them once that is built
 - **Rejected:** Asking the agencies first, or leaving the lines out
 - **Chosen:** Basemap to zoom 14 for large regions, clipped to the states' outline, with a size guard per release file
 - **Chosen:** Keep only the served release and the one before it in R2, deleting older ones after each upload
@@ -41,6 +41,8 @@ The steps are one pull request each, reported between steps: (1) region manifest
 All seven states make the region about seven times Colorado's land area. Estimated sizes, scaled from the Colorado release of 27 November 2026 and not measured: about 3 to 3.5 GB per release at zoom 14, against 0.7 GB today. Nothing in the ridership model is calibrated on Colorado yet, so no fit is lost; the seasonal profiles and visitor multipliers are per state.
 
 ## Notes
+
+On 3 December 2026 Patrick reversed the choice to leave the UTA, Rio Metro and Sun Tran feeds out over their terms (decision 0061). The rest of this decision stands.
 
 Expanding to the neighbours does not replace a second region outside the US (decision 0031): it never tests non-US costs, fares or population grids.
 

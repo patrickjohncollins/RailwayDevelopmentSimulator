@@ -62,12 +62,42 @@ test('SVC-005 one line per route with headway, hours and median segment times', 
   assert.equal(report.find((x) => x.gtfs === 'Far Away').method, 'unmatched');
 });
 
+test('SVC-005 a line keeps its outer leg when most trips turn short, but not a rare variant', () => {
+  // L0 to L5 turn back at Middle; L6 to L8 run to Far Away: 3 of 6 is over a quarter, so the longer pattern wins.
+  const short = { ...feed, stopTimes: feed.stopTimes.filter((x) => !(x.stop_id === 's3' && /^L[0-5]$/.test(x.trip_id))) };
+  const opts = { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' };
+  const l = G.deriveLines(short, opts).lines.find((x) => x.mode === 'tram');
+  assert.equal(l.st.length, 3, 'runs to Far Away');
+  assert.equal(l.trips, 3, 'counts only the trips that run the whole line');
+  // Only L8 runs the whole line: 1 of 8 is under a quarter, so the common short pattern wins.
+  const rare = { ...feed, stopTimes: feed.stopTimes.filter((x) => !(x.stop_id === 's3' && /^L[0-7]$/.test(x.trip_id))) };
+  assert.equal(G.deriveLines(rare, opts).lines.find((x) => x.mode === 'tram').st.length, 2);
+});
+
+test('SVC-022 routes listed in skipRoutes are left out, rail or not', () => {
+  const opts = { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208' };
+  assert.equal(G.deriveLines(feed, { ...opts, meta: { skipRoutes: ['L'] } }).lines.length, 0, 'by route id');
+  assert.equal(G.deriveLines(feed, { ...opts, meta: { skipRoutes: ['X'] } }).lines.length, 0, 'by short name');
+  assert.equal(G.deriveLines(feed, { ...opts, meta: {} }).lines.length, 1);
+  const az = JSON.parse(readFileSync(new URL('../data/curated/arizona.json', import.meta.url), 'utf8'));
+  assert.deepEqual(az.gtfs.find((f) => f.id === 'valleymetro').skipRoutes, ['SKYT'], 'the PHX Sky Train');
+});
+
 test('SVC-005 stations outside the region are clipped, and a once-a-day train keeps one trip', () => {
   const one = { ...feed, trips: feed.trips.filter((t) => t.trip_id === 'L0') };
   const { lines } = G.deriveLines(one, { feedId: 'test', bbox: [-1, -1, 0.07, 1], osmStations: osm, date: '20261208' });
   assert.deepEqual(lines[0].st.map((s) => s.id), ['n1', 'n2']);
   assert.equal(lines[0].hw, 240);
   assert.equal(lines[0].hours * 60 / lines[0].hw, 1, 'one trip a day');
+});
+
+test('SVC-001 every listed feed is used unless its publishDerived is false', () => {
+  assert.equal(G.usesFeed({ id: 'a' }), true, 'no flag');
+  assert.equal(G.usesFeed({ id: 'a', publishDerived: true }), true);
+  assert.equal(G.usesFeed({ id: 'a', publishDerived: false }), false, 'an agency objected');
+  assert.equal(G.usesFeed(undefined), false, 'not listed');
+  const workflow = readFileSync(new URL('../.github/workflows/data-region.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /f\.publishDerived !== false/);
 });
 
 test('SVC-001 SVC-015 the Colorado curated file lists feeds and projects', () => {
@@ -87,6 +117,23 @@ test('SVC-015 project stops resolve against places, unknown places are dropped a
   assert.equal(q.status, 'proposed');
   assert.equal(q.placeholder, true);
   assert.equal(q.st[1].name, 'Gamma');
+});
+
+test('SVC-015 a place name shared by several places resolves to the one nearest the line, not the largest', () => {
+  // Places come sorted by population, so Farmington NM (46,624) is listed before Farmington UT (24,531).
+  const places = [
+    { id: 'slc', n: 'Salt Lake City', lon: -111.887, lat: 40.760, pop: 199723 },
+    { id: 'fnm', n: 'Farmington', lon: -108.205, lat: 36.729, pop: 46624 },
+    { id: 'lay', n: 'Layton', lon: -111.974, lat: 41.075, pop: 81773 },
+    { id: 'fut', n: 'Farmington', lon: -111.887, lat: 40.980, pop: 24531 },
+    { id: 'pnm', n: 'Pueblo', lon: -105.435, lat: 35.327, pop: 88 },
+  ];
+  const [fr, alone] = G.resolveProjects([
+    { name: 'FrontRunner', status: 'existing', mode: 'reg', stops: ['Layton', 'Farmington', 'Salt Lake City'] },
+    { name: 'Only shared names', status: 'proposed', mode: 'reg', stops: ['Farmington', 'Pueblo'] },
+  ], places);
+  assert.deepEqual(fr.st.map((s) => s.id), ['lay', 'fut', 'slc']);
+  assert.deepEqual(alone.st.map((s) => s.id), ['fnm', 'pnm'], 'with no unambiguous stop, the largest place');
 });
 
 test('SVC-017 the services file holds no OSM names or positions, and the app joins them from the region file', () => {
@@ -200,7 +247,7 @@ test('SVC-021 hand-entered existing lines join the baseline, are not offered as 
       assert.match(p.note, /approximate/i, p.name);
     }
   }
-  assert.ok(n >= 8, `expected the eight hand-entered lines, found ${n}`);
+  assert.equal(n, 1, `expected only the Oklahoma City Streetcar, found ${n}`); // decision 0061: feeds replace the others
 });
 
 // ---------- Buses in today's services (SVC-019, SVC-020, SIM-040) ----------

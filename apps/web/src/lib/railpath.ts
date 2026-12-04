@@ -1,9 +1,9 @@
-// UI-025: bend points that follow the region's railways between two stations. Pure, so the tests can import it.
+// UI-027: bend points that follow the region's railways between two stations. Pure, so the tests can import it.
 import { km, type Line, type LngLat, type Railway, type Region } from '@rds/engine';
 
 type Pt = { lon: number; lat: number };
 
-/** UI-025: placeholders. */
+/** UI-027: placeholders. */
 export const RAIL_PATH = {
   /** A station may be this far from the railway point the path starts or ends at, km. */
   snapKm: 2,
@@ -35,7 +35,7 @@ function project(p: Pt, a: LngLat, b: LngLat): { d: number; q: LngLat } {
 interface Graph { V: LngLat[]; E: [number, number][][] }
 const graphs = new WeakMap<Railway[], Graph>();
 
-/** UI-025: the railway graph: polyline vertices, with ends joined to touching railways and gaps bridged. */
+/** UI-027: the railway graph: polyline vertices, with ends joined to touching railways and gaps bridged. */
 function graph(railways: Railway[]): Graph {
   const hit = graphs.get(railways);
   if (hit) return hit;
@@ -111,7 +111,7 @@ function simplify(pts: LngLat[], max: number): LngLat[] {
   }
 }
 
-/** UI-025: bend points along railways from a to b, or null when there is no path within the detour limit. */
+/** UI-027: bend points along railways from a to b, or null when there is no path within the detour limit. */
 export function railVia(region: Region, a: Pt, b: Pt): LngLat[] | null {
   const g = graph(region.railways), s = nearest(g, a), t = nearest(g, b);
   if (s < 0 || t < 0) return null;
@@ -136,7 +136,7 @@ export function railVia(region: Region, a: Pt, b: Pt): LngLat[] | null {
   return path.slice(1, -1).map(([x, y]) => [r5(x), r5(y)]);
 }
 
-/** UI-025: a copy of the line with every segment that has a railway path set to follow it, row `rail`, and the segments that had none. */
+/** UI-027: a copy of the line with every segment that has a railway path set to follow it, row `rail`, and the segments that had none. */
 export function followRailways(line: Line, region: Region): { line: Line; missed: string[] } {
   const missed: string[] = [];
   const st = line.st.map((s, i) => {

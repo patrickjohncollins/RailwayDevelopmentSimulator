@@ -30,7 +30,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150 # eight states take about 50 to 90 minutes, depending on download speed
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -173,8 +173,8 @@ jobs:
           set -o pipefail
           mkdir -p build/gtfs
           FEEDS=""
-          # SVC-001: only feeds whose terms allow publishing derived data. Raw feeds stay in build/ (SVC-007).
-          for ROW in $(node -e "for (const f of (require('./build/curated.json').gtfs || [])) if (f.publishDerived === true) console.log(f.id + '|' + f.url)"); do
+          # SVC-001: every listed feed unless its publishDerived is false (decision 0061). Raw feeds stay in build/ (SVC-007).
+          for ROW in $(node -e "for (const f of (require('./build/curated.json').gtfs || [])) if (f.publishDerived !== false) console.log(f.id + '|' + f.url)"); do
             ID="${ROW%%|*}"; URL="${ROW#*|}"
             if curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -o "build/gtfs/$ID.zip" "$URL" && unzip -o -q "build/gtfs/$ID.zip" -d "build/gtfs/$ID"; then
               DIR=$(dirname "$(find "build/gtfs/$ID" -name stops.txt | head -1)")
@@ -189,7 +189,7 @@ jobs:
 
       - name: Build railway and station tiles (WEB-005, WEB-006)
         run: |
-          tippecanoe -q -o dist/rail.pmtiles -Z5 -z14 --force \
+          tippecanoe -q -o dist/rail.pmtiles -Z3 -z14 --force \
             --attribution='© OpenStreetMap contributors' \
             -L rail:build/rail.geojsonseq -L stations:build/stations.geojsonseq \
             --drop-densest-as-needed --extend-zooms-if-still-dropping
@@ -302,7 +302,9 @@ jobs:
           if [ -z "$R2_ACCOUNT_ID" ]; then echo "::warning::R2 secrets are not set, so the data was not uploaded to R2"; exit 0; fi
           PREFIX=$(bash data/scripts/upload-r2.sh dist "$TAG")
           echo "Uploaded to R2 under \`$PREFIX/\`. To serve it, set \`prefix\` in apps/web/data-release.json to \`$PREFIX\`." >> "$GITHUB_STEP_SUMMARY"
-          # WEB-027: delete this region's older releases, keeping the served one, the one before it and this upload.
-          SERVED=$(node -p "require('./apps/web/data-release.json').prefix")
-          DELETED=$(bash data/scripts/prune-r2.sh "$REGION" "$SERVED" "$PREFIX")
+          # WEB-027: each region keeps its newest two releases; never delete the served one (default branch) or this upload.
+          git fetch --quiet --depth=1 origin "${{ github.event.repository.default_branch }}"
+          SERVED=$(git show FETCH_HEAD:apps/web/data-release.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).prefix")
+          if [ -z "$SERVED" ] || [ "$SERVED" = "undefined" ]; then echo "::warning::Could not read the served prefix, so nothing was pruned"; exit 0; fi
+          DELETED=$(bash data/scripts/prune-r2.sh "$SERVED" "$PREFIX")
           echo "Deleted from R2: ${DELETED:-nothing}" | tr '\n' ' ' >> "$GITHUB_STEP_SUMMARY"
