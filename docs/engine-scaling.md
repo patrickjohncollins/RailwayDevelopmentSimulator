@@ -38,7 +38,7 @@ WEB-013's budget should also be restated for large regions: 50 ms for the propos
 
 ## Result of A
 
-A landed as SIM-041, with one addition found in the profile: a pair that could not carry a single trip even at the highest mode share is skipped before its car time, whose nine terrain samples were a third of the time. Neither change moves any result; a check of 12 scorecards (today's baseline, a 600-station synthetic network and both together, each with and without seasons, separate catchments and ski days) gave identical figures before and after.
+A landed as SIM-042, with one addition found in the profile: a pair that could not carry a single trip even at the highest mode share is skipped before its car time, whose nine terrain samples were a third of the time. Neither change moves any result; a check of 12 scorecards (today's baseline, a 600-station synthetic network and both together, each with and without seasons, separate catchments and ski days) gave identical figures before and after.
 
 | Baseline | Before | After A |
 | --- | --- | --- |

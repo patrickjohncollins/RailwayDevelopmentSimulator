@@ -36,12 +36,16 @@ export interface Region {
   profiles?: Record<string, SeasonalProfile>;
   /** Ground elevation grid (DATA-006). When present, SIM-022 replaces the terrain index for grades and tunnels. */
   elevation?: ElevationGrid;
+  /** SIM-041: how far from a railway a sample still counts as on it, km. Absent means CORRIDOR.km, 200 m. */
+  corridorKm?: number;
 }
 
 export interface Station { id?: string; name: string; lon: number; lat: number; via?: LngLat[]; pass?: boolean } // via: SIM-021 bend points to the next station; pass: SIM-033
 /** SVC-008: today's timetable for an existing-service line: headway (min), hours, scheduled segment times (min). */
 export interface BaseTimetable { hw: number; hours: number; t?: number[] }
-export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[]; base?: BaseTimetable }
+/** SIM-041: a line's right of way. Absent means `auto`. */
+export type RightOfWay = 'auto' | 'rail' | 'new' | 'road';
+export interface Line { name: string; mode: ModeId; hw: number; hours: number; color?: string; st: Station[]; base?: BaseTimetable; row?: RightOfWay }
 export interface Comment { who: string; at: string; text: string }
 export interface Proposal { name: string; author: string; lines: Line[]; comments: Comment[] } // SHR-001: no scenario since decision 0041
 /** ski: SIM-010 ski traffic on the average day. seasons: CAL-004 representative day types instead of one average day. */
@@ -193,7 +197,16 @@ function segDist(p: Pt, a: LngLat, b: LngLat): number {
 
 /** WEB-008: how much an existing railway of each kind counts as a reusable corridor. */
 export const CORRIDOR_WEIGHT: Record<RailKind, number> = { main: 1, branch: 1, urban: 1, disused: 1, abandoned: 0.5, heritage: 0, siding: 0 };
-const CORRIDOR_KM = 3;
+/** SIM-041: corridor distances, km. Placeholders. */
+export const CORRIDOR = {
+  /** A sample within this distance of a railway is on it: about a corridor's width plus mapping error. */
+  km: 0.2,
+  /** A line that declares row `rail` counts railways within this distance, as SIM-003 first did. */
+  declaredKm: 3,
+  /** A high speed or regional line built beside a highway (row `road`) pays this share of new-build cost. */
+  roadFactor: 0.85,
+};
+const CORRIDOR_KM = CORRIDOR.declaredKm; // the widest lookup the grid must cover
 const CELL = 0.05; // degrees
 const TOWN_CELL = 0.25; // degrees (SIM-020)
 const KERNEL_REACH = 15; // SIM-020: towns farther than 15 kernel radii are left out of the urban kernel
@@ -254,10 +267,11 @@ function index(region: Region): RegionIndex {
 }
 
 /** WEB-008, SIM-003: the reuse weight of the best existing railway within 3 km of a point, 0 if none. */
-export function corridorWeight(p: Pt, region: Region): number {
+/** SIM-003, SIM-041: reuse weight of the best railway within `within` km of a point (default: the region's corridor distance). */
+export function corridorWeight(p: Pt, region: Region, within = region.corridorKm ?? CORRIDOR.km): number {
   const cell = index(region).grid.get(Math.floor(p.lon / CELL) + ',' + Math.floor(p.lat / CELL));
   let w = 0;
-  if (cell) for (const [a, b, cw] of cell) if (cw > w && segDist(p, a, b) < CORRIDOR_KM) w = cw;
+  if (cell) for (const [a, b, cw] of cell) if (cw > w && segDist(p, a, b) < within) w = cw;
   return w;
 }
 
@@ -501,12 +515,13 @@ function demTrack(path: Pt[], pieces: number[], d: number, ea: number, eb: numbe
   return { climb, grade, tunnel, viaduct, runs, profile: { s, ground, track } };
 }
 
-export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?: StationCache): Segment {
+export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?: StationCache, row: RightOfWay = 'auto'): Segment {
   const M = MODES[mode], N = 14;
   // SIM-021: the path runs through a's bend points; with none it is the straight segment of SIM-003.
   const path: Pt[] = [a, ...(a.via ?? []).map(([lon, lat]) => ({ lon, lat })), b];
   const pieces = path.slice(1).map((q, k) => km(path[k], q)), d = pieces.reduce((s, x) => s + x, 0);
   let m = 0, mmax = 0, ex = 0, urb = 0;
+  const reach = row === 'rail' ? CORRIDOR.declaredKm : region.corridorKm ?? CORRIDOR.km; // SIM-041
   for (let k = 0; k < pieces.length; k++) {
     const p0 = path[k], p1 = path[k + 1], w = pieces.length === 1 ? 1 : d > 0 ? pieces[k] / d : 1 / pieces.length;
     for (let i = 0; i <= N; i++) {
@@ -514,14 +529,15 @@ export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?
       const t = region.terrain(p.lon, p.lat);
       m += (w * t) / (N + 1);
       mmax = Math.max(mmax, t);
-      ex += w * corridorWeight(p, region);
+      if (row === 'auto' || row === 'rail') ex += w * corridorWeight(p, region, reach); // SIM-041: none for `new` and `road`
       if (urbanPop(p, region) > 150000) urb += w;
     }
   }
   ex /= N + 1; urb /= N + 1;
   if (isUrban(mode) || mode === 'bus') ex = 0; // SIM-003, SIM-037, SIM-040
   const ea = elev(a, region, cache), eb = elev(b, region, cache), len = d * M.curv;
-  const base = len * ((1 - ex) * M.newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
+  const newC = row === 'road' && !isUrban(mode) ? M.newC * CORRIDOR.roadFactor : M.newC; // SIM-041
+  const base = len * ((1 - ex) * newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
   // SIM-007; SIM-037: a bus runs at highway speed outside cities, so its speed is the harmonic mean over the two shares
   const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vroad ? 1 / (urb / M.vmax + (1 - urb) / M.vroad) : M.vmax;
   const time = (len / v) * 60 + M.stop + M.dwell;
@@ -550,7 +566,7 @@ export const passes = (L: Line, i: number): boolean => !!L.st[i]?.pass && i > 0 
 export function analyzeLine(L: Line, region: Region, cache?: StationCache): LineResult {
   const M = MODES[L.mode], segs: Segment[] = [];
   for (let i = 0; i < L.st.length - 1; i++) {
-    const g = seg(L.st[i], L.st[i + 1], L.mode, region, cache), t = L.base?.t?.[i];
+    const g = seg(L.st[i], L.st[i + 1], L.mode, region, cache, L.row), t = L.base?.t?.[i];
     if (L.base) g.cost = 0; // SVC-008: existing track costs nothing
     if (t !== undefined && Number.isFinite(t) && t > 0) g.time = t; // SVC-008: scheduled time replaces SIM-007
     else if (passes(L, i + 1)) g.time -= M.stop + M.dwell; // SIM-033: no stop at a station trains pass
@@ -883,6 +899,7 @@ export function sanitizeProposal(input: unknown, region?: Region): Proposal {
         hw: Math.min(240, Math.max(2, +l.hw || 30)),
         hours: Math.min(24, Math.max(1, +l.hours || 18)), // SVC-008: no `base` survives import
         color: typeof l.color === 'string' && /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '',
+        ...(['rail', 'new', 'road'].includes(l.row) ? { row: l.row as RightOfWay } : {}), // SIM-041
         st: l.st.slice(0, 100)
           .filter((s: any) => s && Number.isFinite(+s.lon) && Number.isFinite(+s.lat) && Math.abs(+s.lat) <= 90 && Math.abs(+s.lon) <= 180)
           .map((s: any) => {

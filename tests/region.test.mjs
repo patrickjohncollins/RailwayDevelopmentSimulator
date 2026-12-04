@@ -1,4 +1,4 @@
-// Tests for SIM-019 (region data as input), WEB-008 (corridor weights), WEB-009 (engine package), WEB-013 (engine speed) and SIM-041 (dense baselines).
+// Tests for SIM-019 (region data as input), WEB-008 (corridor weights), WEB-009 (engine package), WEB-013 (engine speed) and SIM-042 (dense baselines).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -64,13 +64,23 @@ test('WEB-008 corridor reuse weights: active and disused 1, abandoned 0.5, herit
   assert.equal(shareFor(null), 0);
 });
 
-test('WEB-008 a railway more than 3 km away does not count', () => {
+test('WEB-008 SIM-041 a railway counts within 200 m, or within 3 km when the line declares it uses the railway', () => {
   const r = flat(null);
   r.railways = [{ n: 'Far', k: 'main', p: [[0, 0.04], [0.45, 0.04]] }]; // about 4.5 km north
-  assert.equal(E.seg(at(r, 'a'), at(r, 'b'), 'reg', r).ex, 0);
+  assert.equal(E.seg(at(r, 'a'), at(r, 'b'), 'reg', r, undefined, 'rail').ex, 0, 'beyond 3 km nothing counts');
   const r2 = flat(null);
   r2.railways = [{ n: 'Near', k: 'main', p: [[0, 0.02], [0.45, 0.02]] }]; // about 2.2 km north
-  assert.equal(E.seg(at(r2, 'a'), at(r2, 'b'), 'reg', r2).ex, 1);
+  assert.equal(E.seg(at(r2, 'a'), at(r2, 'b'), 'reg', r2).ex, 0, '2.2 km away is not on the track');
+  assert.equal(E.seg(at(r2, 'a'), at(r2, 'b'), 'reg', r2, undefined, 'rail').ex, 1, 'unless the line declares it');
+  const r3 = flat(null);
+  r3.railways = [{ n: 'On', k: 'main', p: [[0, 0.001], [0.45, 0.001]] }]; // about 110 m north
+  assert.equal(E.seg(at(r3, 'a'), at(r3, 'b'), 'reg', r3).ex, 1, 'within 200 m counts');
+  assert.equal(E.seg(at(r3, 'a'), at(r3, 'b'), 'reg', r3, undefined, 'new').ex, 0, 'row new never reuses');
+  const road = E.seg(at(r, 'a'), at(r, 'b'), 'reg', r, undefined, 'road'), auto = E.seg(at(r, 'a'), at(r, 'b'), 'reg', r);
+  assert.equal(road.ex, 0);
+  assert.ok(Math.abs(road.cost / auto.cost - E.CORRIDOR.roadFactor) < 1e-9, 'beside a road, new build costs 0.85 as much');
+  assert.equal(E.seg(at(r, 'a'), at(r, 'b'), 'brt', r, undefined, 'road').cost, E.seg(at(r, 'a'), at(r, 'b'), 'brt', r).cost, 'no change for BRT');
+  assert.equal(E.COLORADO.corridorKm, 3, 'the sketch region keeps 3 km (SIM-019)');
 });
 
 test('WEB-013 scorecard for 10 lines and 100 stations computes in under 50 ms', () => {
@@ -158,7 +168,7 @@ test('WEB-009 the engine is a package with no runtime dependencies, and the buil
   for (const fn of ['function network', 'function sanitizeProposal', 'function analyzeLine']) assert.ok(prototype.includes(fn), fn);
 });
 
-// SIM-041: a dense, Swiss-sized baseline: 120 lines of 20 stations in a 4° by 2° box of the synthetic region.
+// SIM-042: a dense, Swiss-sized baseline: 120 lines of 20 stations in a 4° by 2° box of the synthetic region.
 function dense(nLines, per, seed = 42) {
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   return Array.from({ length: nLines }, (_, i) => {
@@ -175,7 +185,7 @@ function dense(nLines, per, seed = 42) {
   });
 }
 
-test('SIM-041 a 2,400-station baseline in a 20,000-town region scores in under 1.5 s', () => {
+test('SIM-042 a 2,400-station baseline in a 20,000-town region scores in under 1.5 s', () => {
   const r = synthetic(20000), lines = dense(120, 20), budget = process.env.CI ? 3000 : 1500;
   const ms = medianMs(() => E.network(lines, {}, r), 3);
   assert.ok(ms < budget, `median ${ms.toFixed(0)} ms, budget ${budget} ms`);
