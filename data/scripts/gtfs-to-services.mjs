@@ -5,7 +5,8 @@
 // Each --feed points at an unzipped feed folder. Feed URLs, terms and labels come from the curated file (SVC-001).
 // Writes services-<region>.json and gtfs-match-report.md. Raw feeds are never written out (SVC-007),
 // and the services file holds no OpenStreetMap names or positions (SVC-017).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +45,66 @@ export function readFeed(dir) {
     stopTimes: readTable(dir, 'stop_times.txt'), stops: readTable(dir, 'stops.txt'),
     calendar: readTable(dir, 'calendar.txt'), calendarDates: readTable(dir, 'calendar_dates.txt'),
   };
+}
+
+/** Splits one CSV line into fields (RFC 4180 quotes; no line breaks inside fields). */
+export function splitCsvLine(line) {
+  const out = [];
+  let field = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"') { if (line[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { out.push(field); field = ''; }
+    else field += c;
+  }
+  out.push(field);
+  return out;
+}
+
+/**
+ * SVC-023: reads a table line by line and keeps only the rows whose `field` is in `values`, so a national feed's
+ * stop_times.txt never has to fit in memory whole. The field is checked before a row object is built.
+ */
+export async function streamTable(dir, name, field, values) {
+  const file = join(dir, name);
+  if (!existsSync(file)) return [];
+  const lines = createInterface({ input: createReadStream(file, 'utf8'), crlfDelay: Infinity });
+  let head = null, at = -1;
+  const rows = [];
+  for await (let line of lines) {
+    if (head === null) {
+      if (line.charCodeAt(0) === 0xfeff) line = line.slice(1);
+      head = splitCsvLine(line).map((h) => h.trim());
+      at = head.indexOf(field);
+      continue;
+    }
+    if (!line.trim()) continue;
+    const f = splitCsvLine(line);
+    if (!values.has((f[at] ?? '').trim())) continue;
+    rows.push(Object.fromEntries(head.map((h, i) => [h, (f[i] ?? '').trim()])));
+  }
+  return rows;
+}
+
+/**
+ * SVC-023: reads only what one feed needs: its small tables whole, then the trips of kept routes (SVC-002, SVC-019),
+ * the representative day (SVC-003), and the stop times of the trips that run that day.
+ */
+export async function readFeedFor(dir, meta, from) {
+  const feed = {
+    agency: readTable(dir, 'agency.txt'), routes: readTable(dir, 'routes.txt'), stops: readTable(dir, 'stops.txt'),
+    calendar: readTable(dir, 'calendar.txt'), calendarDates: readTable(dir, 'calendar_dates.txt'),
+  };
+  const kept = new Set(feed.routes.filter((r) => keepRoute(r, meta)).map((r) => r.route_id));
+  feed.trips = await streamTable(dir, 'trips.txt', 'route_id', kept);
+  const date = representativeDay(feed, feed.trips, from);
+  const on = date ? servicesOn(feed, date) : new Set();
+  const running = new Set(feed.trips.filter((t) => on.has(t.service_id)).map((t) => t.trip_id));
+  feed.stopTimes = await streamTable(dir, 'stop_times.txt', 'trip_id', running);
+  return { feed, date };
 }
 
 // ---------- SVC-002 Rail filter ----------
@@ -280,7 +341,7 @@ export const REPORT_NOTICE = 'The GTFS station column is derived from each agenc
 
 // ---------- Main ----------
 
-function main(argv) {
+async function main(argv) {
   const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
   const feeds = argv.flatMap((a, i) => (a === '--feed' ? [argv[i + 1]] : [])).map((x) => { const [id, dir] = x.split('='); return { id, dir }; });
   const region = JSON.parse(readFileSync(opt('--region'), 'utf8'));
@@ -292,9 +353,7 @@ function main(argv) {
   for (const { id, dir } of feeds) {
     const m = meta.get(id);
     if (!usesFeed(m)) { console.log(`Skipping ${id}: not listed, or publishDerived is false (SVC-001)`); continue; }
-    const feed = readFeed(dir);
-    const routes = new Set(feed.routes.filter((r) => keepRoute(r, m)).map((r) => r.route_id)); // SVC-019
-    const date = representativeDay(feed, feed.trips.filter((t) => routes.has(t.route_id)), from);
+    const { feed, date } = await readFeedFor(dir, m, from); // SVC-023: stream the large tables
     const r = deriveLines(feed, { feedId: id, bbox: region.bbox, osmStations: region.stations || [], date, meta: m });
     result.feeds.push({ id, name: m.name, label: m.label, terms: m.terms, url: m.url, day: date, downloaded: from, lines: r.lines.length });
     result.lines.push(...r.lines);
@@ -311,4 +370,4 @@ function main(argv) {
   writeFileSync(join(out, 'gtfs-match-report.md'), md.join('\n') + '\n');
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2));
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2)).catch((e) => { console.error(e); process.exit(1); });

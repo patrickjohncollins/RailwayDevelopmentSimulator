@@ -1,7 +1,9 @@
-// Tests for spec 006: GTFS rail services (SVC-001 to SVC-006, SVC-015) and existing lines in the engine (SVC-008).
+// Tests for spec 006: GTFS rail services (SVC-001 to SVC-006, SVC-015, SVC-023) and existing lines in the engine (SVC-008).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import * as G from '../data/scripts/gtfs-to-services.mjs';
 import * as E from '../packages/engine/src/index.ts';
 import { readServices, servicesAttribution } from '../apps/web/src/lib/services.ts';
@@ -301,4 +303,23 @@ test('SIM-040 a bus line is baseline only: dropped on import, no local riders, a
   const withBus = change(E.network([bus, rail], {}, region), E.network([bus], {}, region)).total;
   assert.ok(withBus < alone, `rail adds fewer riders beside a bus: ${withBus.toFixed(0)} < ${alone.toFixed(0)}`);
   assert.ok(withBus > 0);
+});
+
+// ---------- Large feeds (SVC-023) ----------
+
+test('SVC-023 streaming a feed keeps only the stop times it needs and derives the same lines', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gtfs-'));
+  const cell = (v) => (/[",]/.test(v ?? '') ? `"${String(v).replace(/"/g, '""')}"` : (v ?? ''));
+  const toCsv = (rows) => { const h = Object.keys(rows[0]); return [h.join(','), ...rows.map((r) => h.map((k) => cell(r[k])).join(','))].join('\r\n') + '\r\n'; };
+  const extra = Array.from({ length: 20000 }, (_, i) => ({ trip_id: `Z${i}`, arrival_time: '05:00:00', departure_time: '05:00:00', stop_id: 's2', stop_sequence: '1' }));
+  const files = { 'agency.txt': feed.agency, 'routes.txt': feed.routes, 'trips.txt': feed.trips, 'stop_times.txt': [...feed.stopTimes, ...extra],
+    'stops.txt': feed.stops, 'calendar.txt': feed.calendar, 'calendar_dates.txt': feed.calendarDates };
+  for (const [n, rows] of Object.entries(files)) writeFileSync(join(dir, n), '﻿' + toCsv(rows));
+  const { feed: f, date } = await G.readFeedFor(dir, {}, '2026-11-28');
+  assert.equal(date, '20261208');
+  assert.ok(f.stopTimes.every((x) => /^[LR]\d$/.test(x.trip_id)), 'only the rail trips that run that day, in both directions');
+  assert.equal(f.stopTimes.length, 29, '9 trips of 3 stops and 1 of 2');
+  const opts = { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date };
+  assert.deepEqual(G.deriveLines(f, opts).lines, G.deriveLines(G.readFeed(dir), opts).lines);
+  assert.deepEqual(G.splitCsvLine('a,"b,""c""",d'), ['a', 'b,"c"', 'd']);
 });

@@ -4,7 +4,7 @@ date: 2026-12-03
 status: Accepted
 phase: hosting
 source: chat
-requirements: WEB-029, WEB-030
+requirements: SVC-023, WEB-029, WEB-030
 specs: 
 prs: 
 size: large, in steps
