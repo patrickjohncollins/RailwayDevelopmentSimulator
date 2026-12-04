@@ -4,7 +4,7 @@ date: 2026-12-03
 status: Proposed
 phase: future
 source: chat
-requirements: SIM-009, WEB-013
+requirements: SIM-009, SIM-041, WEB-013
 specs: 001, 005
 prs: 
 size: medium, measure first
@@ -26,7 +26,7 @@ Switzerland's baseline, with trams (decision 0062), will have several thousand s
 
 ## Consequences
 
-Nothing is decided yet. Whatever is chosen, WEB-013's 50 ms budget should be split into one for the proposal's own lines and a measured one for the full scorecard with the baseline.
+The first step, faster data structures, landed as SIM-041 because it changes no result and so needs no choice: today's baseline went from about 340 ms to about 170 ms, and a synthetic 2,350-station network from 22 to 25 s to about 3.3 s. The other options are still open. Whatever is chosen, WEB-013's 50 ms budget should be split into one for the proposal's own lines and a measured one for the full scorecard with the baseline.
 
 ## Sources
 

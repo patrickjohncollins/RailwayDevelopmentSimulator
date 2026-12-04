@@ -584,40 +584,57 @@ export interface NetworkResult {
   joins: Map<string, string>;
 }
 
-/** Minimal binary heap for Dijkstra. Ties pop in insertion order, so results are deterministic (SIM-016). */
+/** Minimal binary heap of graph node numbers for Dijkstra, in typed arrays. Ties pop in insertion order, so results are deterministic (SIM-016). */
 class Heap {
-  private h: [string, number, number][] = [];
+  private v = new Int32Array(64);
+  private d = new Float64Array(64);
+  private s = new Float64Array(64);
   private n = 0;
-  get size() { return this.h.length; }
-  push(k: string, d: number) {
-    const h = this.h; h.push([k, d, this.n++]);
-    let i = h.length - 1;
-    while (i > 0) { const p = (i - 1) >> 1; if (!less(h[i], h[p])) break; [h[i], h[p]] = [h[p], h[i]]; i = p; }
+  private seq = 0;
+  /** The distance of the node the last pop returned. */
+  top = 0;
+  get size() { return this.n; }
+  clear() { this.n = 0; this.seq = 0; }
+  private less(i: number, j: number) { return this.d[i] < this.d[j] || (this.d[i] === this.d[j] && this.s[i] < this.s[j]); }
+  private swap(i: number, j: number) {
+    const v = this.v[i], d = this.d[i], s = this.s[i];
+    this.v[i] = this.v[j]; this.d[i] = this.d[j]; this.s[i] = this.s[j];
+    this.v[j] = v; this.d[j] = d; this.s[j] = s;
   }
-  pop(): [string, number] {
-    const h = this.h, top = h[0], last = h.pop()!;
-    if (h.length) {
-      h[0] = last;
+  push(node: number, dist: number) {
+    if (this.n === this.v.length) {
+      const v = new Int32Array(this.n * 2), d = new Float64Array(this.n * 2), s = new Float64Array(this.n * 2);
+      v.set(this.v); d.set(this.d); s.set(this.s); this.v = v; this.d = d; this.s = s;
+    }
+    let i = this.n++;
+    this.v[i] = node; this.d[i] = dist; this.s[i] = this.seq++;
+    while (i > 0) { const p = (i - 1) >> 1; if (!this.less(i, p)) break; this.swap(i, p); i = p; }
+  }
+  pop(): number {
+    const node = this.v[0];
+    this.top = this.d[0];
+    const last = --this.n;
+    if (last > 0) {
+      this.v[0] = this.v[last]; this.d[0] = this.d[last]; this.s[0] = this.s[last];
       let i = 0;
       for (;;) {
         const l = 2 * i + 1, r = l + 1;
         let m = i;
-        if (l < h.length && less(h[l], h[m])) m = l;
-        if (r < h.length && less(h[r], h[m])) m = r;
+        if (l < last && this.less(l, m)) m = l;
+        if (r < last && this.less(r, m)) m = r;
         if (m === i) break;
-        [h[i], h[m]] = [h[m], h[i]]; i = m;
+        this.swap(i, m); i = m;
       }
     }
-    return [top[0], top[1]];
+    return node;
   }
 }
-const less = (a: [string, number, number], b: [string, number, number]) => a[1] < b[1] || (a[1] === b[1] && a[2] < b[2]);
 
-/** SIM-009: the lines a shortest path to station b rides, from the Dijkstra predecessors. */
-function pathLines(prev: Map<string, string>, b: string): number[] {
+/** SIM-009: the lines a shortest path to a node rides, from the Dijkstra predecessors (−1 at the start). */
+function pathLines(prev: Int32Array, lineOf: Int32Array, out: number): number[] {
   const used = new Set<number>();
-  let u = 'out:' + b;
-  while (prev.has(u)) { const p = u.split('|'); if (p.length > 1) used.add(+p[1]); u = prev.get(u)!; }
+  let u = out;
+  while (prev[u] !== -1) { if (lineOf[u] >= 0) used.add(lineOf[u]); u = prev[u]; }
   return [...used];
 }
 
@@ -658,8 +675,10 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
   const cache = stationCache(); // SIM-020
   const A = lines.map((l) => analyzeLine(l, region, cache));
   // SIM-009: expanded graph. "in:k" is the platform before boarding, "k|li" is on line li, "out:k" after alighting.
-  const nodes = new Set<string>(), adj = new Map<string, [string, number][]>(), info = new Map<string, Station>();
-  const add = (u: string, v: string, w: number) => { let a = adj.get(u); if (!a) adj.set(u, (a = [])); a.push([v, w]); };
+  // The nodes are numbered as they are first met, and each keeps its edges in the order they were added.
+  const nodes = new Set<string>(), info = new Map<string, Station>(), ids = new Map<string, number>(), names: string[] = [], adj: number[][] = [];
+  const id = (u: string) => { let i = ids.get(u); if (i === undefined) { ids.set(u, (i = names.length)); names.push(u); adj.push([]); } return i; };
+  const add = (u: string, v: string, w: number) => { const a = adj[id(u)]; a.push(id(v), w); };
   lines.forEach((L, li) => {
     if (L.st.length < 2) return;
     L.st.forEach((s, i) => {
@@ -690,6 +709,11 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
       add('out:' + ks[i], 'out:' + ks[j], t); add('out:' + ks[j], 'out:' + ks[i], t);
     }
   }
+  // Flatten the edges into typed arrays for the searches below
+  const N = names.length, off = new Int32Array(N + 1), lineOf = new Int32Array(N);
+  for (let u = 0; u < N; u++) { off[u + 1] = off[u] + adj[u].length / 2; const p = names[u].split('|'); lineOf[u] = p.length > 1 ? +p[1] : -1; }
+  const to = new Int32Array(off[N]), wt = new Float64Array(off[N]);
+  for (let u = 0; u < N; u++) for (let e = 0, a = adj[u]; e < a.length; e += 2) { to[off[u] + e / 2] = a[e]; wt[off[u] + e / 2] = a[e + 1]; }
   const keys = [...nodes], lineRiders = lines.map(() => 0), pairs: Pair[] = [];
   // SIM-034: share each place between the stations riders can board, so extra stops only add the people they newly serve
   const shared = opt.catchments !== 'each';
@@ -719,15 +743,14 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
   let total = 0, rev = 0, carKm = 0;
   // CAL-004: SIM-011 ridership for each day type, × √(fa × fb), with ski traffic on ski days.
   // Kept out of the pair loop so the average-day path stays as fast as before (WEB-013).
-  const seasonal = (sa: Station, sb: Station, b: string, d: number, dCar: number, tRail: number, tCarN: number, tCarS: number, base: number, comm: number, prev: Map<string, string>) => {
-    const fa = fac(sa), fb = fac(sb);
+  const seasonal = (sa: Station, sb: Station, out: number, d: number, dCar: number, tRail: number, tCarN: number, tCarS: number, base: number, comm: number, fa: number[], fb: number[]) => {
     let used: number[] | null = null, hsr = false, Tavg = 0;
     for (let k = 0; k < types.length; k++) {
       const share = 0.5 / (1 + Math.exp((tRail - (types[k].ski ? tCarS : tCarN)) / 25));
       const T = (base * Math.sqrt(fa[k] * fb[k]) + comm) * share; // SIM-038: commuters are the same every day type
       if (T < 1) continue;
       if (!used) {
-        used = pathLines(prev, b);
+        used = pathLines(prev, lineOf, out);
         if (!used.length) break; // SIM-036
         if (d < 15 && used.every((i) => isUrban(lines[i].mode))) break; // SIM-037
         hsr = used.some((i) => lines[i].mode === 'hsr');
@@ -742,24 +765,33 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
     }
     if (Tavg > 0) pairs.push({ a: sa, b: sb, T: Tavg, tRail, tCar: tCarN, share: 0.5 / (1 + Math.exp((tRail - tCarN) / 25)) });
   };
-  for (const a of keys) {
-    const dist = new Map<string, number>([['in:' + a, 0]]), prev = new Map<string, string>(), done = new Set<string>();
-    const q = new Heap(); q.push('in:' + a, 0);
+  const inId = keys.map((k) => ids.get('in:' + k)!), outId = keys.map((k) => ids.get('out:' + k)!);
+  const dist = new Float64Array(N), prev = new Int32Array(N), done = new Uint8Array(N), q = new Heap();
+  keys.forEach((a, ai) => {
+    dist.fill(1e9); prev.fill(-1); done.fill(0); q.clear();
+    dist[inId[ai]] = 0; q.push(inId[ai], 0);
     while (q.size) {
-      const [u, du] = q.pop();
-      if (done.has(u)) continue;
-      done.add(u);
-      for (const [v, w] of adj.get(u) || []) {
-        const nd = du + w;
-        if (nd < (dist.get(v) ?? 1e9)) { dist.set(v, nd); prev.set(v, u); q.push(v, nd); }
+      const u = q.pop(), du = q.top;
+      if (done[u]) continue;
+      done[u] = 1;
+      for (let e = off[u], end = off[u + 1]; e < end; e++) {
+        const v = to[e], nd = du + wt[e];
+        if (nd < dist[v]) { dist[v] = nd; prev[v] = u; q.push(v, nd); }
       }
     }
-    for (const b of keys) {
-      if (b <= a) continue;
-      const tr = dist.get('out:' + b);
-      if (tr == null) continue;
+    keys.forEach((b, bi) => {
+      if (b <= a) return;
+      const tr = dist[outId[bi]];
+      if (tr === 1e9) return; // not reached
       const sa = info.get(a)!, sb = info.get(b)!, d = km(sa, sb);
-      if (d < 6) continue;
+      if (d < 6) return;
+      const base = (0.012 * mass(a, sa) * mass(b, sb)) / Math.pow(Math.max(d, 5), 1.4); // SIM-011, SIM-034
+      const comm = comms.size ? comms.get(a + '>' + b) ?? 0 : 0; // SIM-038 (keys are a < b here)
+      // SIM-011: the mode share is below one half, so a pair whose trips at one half stay under 1 has none on any day type.
+      // Skipping it before the car time changes no result and saves most of the work on a large network.
+      const fa = opt.seasons ? fac(sa) : null, fb = opt.seasons ? fac(sb) : null;
+      if (!fa || !fb) { if ((base + comm) * 0.5 < 1) return; }
+      else if (types.every((_, k) => (base * Math.sqrt(fa[k] * fb[k]) + comm) * 0.5 < 1)) return;
       // SIM-010 car time
       let m = 0;
       for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
@@ -767,16 +799,14 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
       const drive = (dCar / vCar) * 60 + 10, pk = Math.max(park(a, sa), park(b, sb)); // SIM-039
       const tCarN = drive + pk, tCarS = (m > 0.15 ? drive * 1.35 : drive) + pk;
       const tRail = tr + 8;
-      const base = (0.012 * mass(a, sa) * mass(b, sb)) / Math.pow(Math.max(d, 5), 1.4); // SIM-011, SIM-034
-      const comm = comms.size ? comms.get(a + '>' + b) ?? 0 : 0; // SIM-038 (keys are a < b here)
-      if (!opt.seasons) {
+      if (!fa || !fb) {
         // SIM-011 ridership on the one average day, kept as lean as before seasons existed (WEB-013)
         const tCar = opt.ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
         const T = (base + comm) * share;
-        if (T < 1) continue;
-        const used = pathLines(prev, b);
-        if (!used.length) continue; // SIM-036: a trip made only by getting to another station rides no line
-        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) continue; // SIM-037
+        if (T < 1) return;
+        const used = pathLines(prev, lineOf, outId[bi]);
+        if (!used.length) return; // SIM-036: a trip made only by getting to another station rides no line
+        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) return; // SIM-037
         const hsr = used.some((i) => lines[i].mode === 'hsr');
         for (const i of used) lineRiders[i] += 2 * T;
         total += 2 * T;
@@ -784,11 +814,11 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
         rev += 2 * T * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
         carKm += 2 * T * dCar * 0.6;
         pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
-        continue;
+        return;
       }
-      seasonal(sa, sb, b, d, dCar, tRail, tCarN, tCarS, base, comm, prev);
-    }
-  }
+      seasonal(sa, sb, outId[bi], d, dCar, tRail, tCarN, tCarS, base, comm, fa, fb);
+    });
+  });
   // SIM-013 tram local riders (the same on every day type). SIM-034: tram stops share their people with each other.
   const tramStops = new Map<string, Station>();
   if (shared) lines.forEach((L) => { if (isUrban(L.mode) && L.st.length > 1) L.st.forEach((s, i) => { if (!passes(L, i)) tramStops.set(skey(s), s); }); });
