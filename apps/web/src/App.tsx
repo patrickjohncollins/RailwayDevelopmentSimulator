@@ -1,6 +1,6 @@
 // The web app (spec 005): the map with a heads-up strip and tool bar, and a tabbed panel beside it (a bottom sheet on phones, UI-020).
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { MODES, DRAWABLE, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type Station } from '@rds/engine';
+import { MODES, DRAWABLE, isUrban, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type RightOfWay, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
 import { regionFiles } from './lib/dataFiles.ts';
@@ -11,6 +11,7 @@ import { start, push, undo, redo, type History } from './lib/history.ts';
 import { asset, spikeColors } from './mapStyle.ts';
 import { useDarkTheme } from './theme.ts';
 import { removeLastStation } from './lib/bends.ts';
+import { followRailways } from './lib/railpath.ts';
 import { TOOLS, lineWarnings, toolForKey, warningSummary, type Tool } from './lib/preview.ts';
 import { beforeAfter, busiest, proposalChanges, tripChanges, GRADE_BANDS } from './lib/results.ts';
 import { legendGroups } from './lib/legend.ts';
@@ -221,7 +222,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         <Toolbar tool={tool} onPick={pickTool} />
         <DrawBanner tool={tool} line={drawing >= 0 ? proposal.lines[drawing] : undefined} onDone={finish} onUndo={undoStation} />
         {card?.kind === 'station' && <StationCardView k={card.key} proposal={proposal} R={R} region={region} onClose={() => setCard(null)} onLine={(li) => { setSel(li); setCard({ kind: 'line', li }); }} />}
-        {card?.kind === 'line' && proposal.lines[card.li] && <LineCardView line={proposal.lines[card.li]} li={card.li} proposal={proposal} region={region}
+        {card?.kind === 'line' && proposal.lines[card.li] && <LineCardView key={card.li} line={proposal.lines[card.li]} li={card.li} proposal={proposal} region={region}
           riders={ridersOf(proposal.lines[card.li])} onClose={() => setCard(null)} onLearn={setKb}
           onStation={(k) => setCard({ kind: 'station', key: k })} onService={() => setCard({ kind: 'service', li: (card as { li: number }).li })}
           onChange={(f) => edit((p) => { p.lines[card.li] = f(p.lines[card.li]); return p; })}
@@ -486,6 +487,7 @@ function LineCardView({ line: l, li, proposal, region, riders, onClose, onStatio
   line: Line; li: number; proposal: Proposal; region: LoadedRegion; riders: number; onClose(): void; onStation(k: string): void; onService(): void;
   onChange(f: (l: Line) => Line): void; onExtend(): void; onDelete(): void; onLearn(id: string): void;
 }) {
+  const [missed, setMissed] = useState<string[]>([]); // UI-027
   const a = analyzeLine(l, region), color = l.color || MODES[l.mode].col, comments = lineComments(l, proposal), dem = !!region.elevation;
   const ws = warningSummary(l, a.segs), all = lineWarnings(l, a.segs), steep = all.filter((w) => !w.text.startsWith('Stations '));
   const profile = dem ? lineProfile(l.st, a.segs) : null; // WEB-021
@@ -508,6 +510,18 @@ function LineCardView({ line: l, li, proposal, region, riders, onClose, onStatio
     <div className="row"><button onClick={onService}>Service plan</button><button onClick={onExtend}>Add stations at the end</button></div>
     <label className="small" htmlFor={`ln${li}`}>Line name</label>
     <input id={`ln${li}`} value={l.name} onChange={(e) => onChange((x) => ({ ...x, name: e.target.value.slice(0, 60) }))} />
+    {/* UI-027, SIM-041: right of way, and redrawing the line along the region's railways */}
+    <label className="small" htmlFor={`row${li}`}>Right of way</label>
+    <div className="row">
+      <select id={`row${li}`} value={l.row ?? 'auto'} onChange={(e) => { const v = e.target.value as RightOfWay; onChange((x) => { const { row: _r, ...rest } = x; return v === 'auto' ? rest : { ...rest, row: v }; }); }}>
+        <option value="auto">Automatic (track within 200 m)</option>
+        <option value="rail">On an existing railway</option>
+        <option value="new">New alignment</option>
+        <option value="road">Beside a road</option>
+      </select>
+      {!isUrban(l.mode) && <button onClick={() => { const r = followRailways(l, region); setMissed(r.missed); onChange(() => r.line); }}>Follow railways</button>}
+    </div>
+    {missed.length > 0 && <p className="small warnline">No railway to follow from {missed.join(', ')}; those segments keep their bend points.</p>}
     <div className="small mt">Stations</div>
     <ol className="cardstops">{l.st.map((s, i) => <li key={i}><button className="linkish" onClick={() => onStation(skey(s))}>{s.name}</button>{passes(l, i) && <span className="small"> (trains pass)</span>}</li>)}</ol>
     {profile && <Profile p={profile} color={color} maxGrade={MODES[l.mode].grade} />}

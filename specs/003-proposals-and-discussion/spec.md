@@ -26,6 +26,7 @@ Importing a proposal from someone else SHALL validate and limit it:
 - reject input that is not an object with a `lines` array;
 - drop lines with an unknown mode and stations with non-numeric or out-of-range coordinates;
 - clamp headway to 2 to 240 minutes and service hours to 1 to 24;
+- keep a line's right of way (SIM-041) only when it is `rail`, `new` or `road`;
 - accept only `#rrggbb` colors, and drop any `scen` field (decision 0041);
 - keep a station's `id` only if the current region has a place with that id;
 - keep `pass` only when it is exactly `true`, and drop any line's `base` (SVC-008);

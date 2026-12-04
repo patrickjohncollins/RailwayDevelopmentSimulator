@@ -61,4 +61,5 @@ const RAILWAYS: Railway[] = [
   { n: 'RTD light rail south', k: 'urban', p: [P('den'), [-104.99, 39.66], [-104.92, 39.58], [-104.88, 39.55]] },
 ];
 
-export const COLORADO: Region = { id: 'colorado', name: 'Colorado', places: PLACES, railways: RAILWAYS, terrain };
+// SIM-041: the sketched railways here are approximate polylines, so the built-in region keeps SIM-003's original 3 km
+export const COLORADO: Region = { id: 'colorado', name: 'Colorado', places: PLACES, railways: RAILWAYS, terrain, corridorKm: 3 };

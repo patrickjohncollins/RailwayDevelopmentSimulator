@@ -195,6 +195,20 @@ Status: Implemented · Verification: manual
 
 A click, press or hover that hits no line, station or bend point under the pointer SHALL take the nearest one within 6 screen pixels (placeholder) of it, on every layer that can be clicked: the user's lines, shown proposals, today's services, projects and OpenStreetMap railways. A hit under the pointer SHALL still win over one nearby (decision 0059).
 
+### UI-027 Right of way and following a railway
+Status: Implemented · Verification: test
+
+The line card SHALL let the user choose the line's right of way (SIM-041): "Automatic", "On an existing railway", "New alignment" or "Beside a road". It SHALL also offer "Follow railways", which, for each segment, replaces the bend points with the shortest path along the region's railways between the two stations, and sets the right of way to "On an existing railway". The path SHALL:
+- use active, disused and abandoned railways;
+- start and end at the railway points nearest each station, within 2 km;
+- join a railway's end to any railway within 100 m of it, and bridge gaps between railway ends of up to 15 km at three times their length, because OpenStreetMap lines break at junctions and some stretches are missing;
+- be kept only when it is no longer than 1.5 times the straight distance, and be simplified to at most 20 bend points (SIM-021).
+
+A segment with no such path SHALL keep its bend points, and the card SHALL name it. One undo SHALL restore the line. The 100 m, 15 km, three times and 1.5 are placeholders (decision 0065).
+
+Acceptance:
+- Given a line from Greeley to Brighton drawn straight, when the user picks Follow railways, then its bend points follow the UP Greeley Subdivision and its existing-corridor share is above 0.8.
+
 ## Open questions
 
 - Is one pinned card enough, or should a user be able to compare two stations side by side?
