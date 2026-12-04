@@ -1,0 +1,22 @@
+{
+  "region": "switzerland",
+  "note": "Hand-curated inputs for Switzerland (decision 0062). Today's trains and trams come from the national GTFS feed published by opentransportdata.swiss, under its terms: open use, naming the source (decision 0061). Terrain ranges are placeholders, used only when the elevation grid is missing. Populations come from OpenStreetMap until the BFS places script exists, and visitor multipliers, seasonal profiles, commuters and parking are not curated yet.",
+  "gtfs": [
+    {
+      "id": "ch",
+      "name": "Swiss public transport (opentransportdata.swiss)",
+      "url": "https://data.opentransportdata.swiss/dataset/timetable-2026-gtfs2020/permalink",
+      "mdbId": "mdb-2898",
+      "terms": "https://opentransportdata.swiss/en/terms-of-use/",
+      "label": "Derived from the Swiss public transport timetable, source: opentransportdata.swiss",
+      "publishDerived": true,
+      "note": "One feed for every operator in the country. Only rail routes are kept (SVC-002); funiculars and cable cars wait for their mode (decision 0062). The permalink names the 2026 timetable year and must move to the 2027 dataset when it is published"
+    }
+  ],
+  "ranges": [
+    [7.9, 46.5, 0.9, 0.25, 1, "Bernese and Valais Alps"],
+    [9.5, 46.6, 0.7, 0.35, 0.9, "Graubünden Alps"],
+    [8.6, 46.7, 0.35, 0.2, 0.8, "Glarus and Uri Alps"],
+    [6.9, 47.0, 0.6, 0.2, 0.35, "Jura"]
+  ]
+}

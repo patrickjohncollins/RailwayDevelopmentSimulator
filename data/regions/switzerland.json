@@ -1,0 +1,18 @@
+{
+  "id": "switzerland",
+  "name": "Switzerland",
+  "currency": {
+    "code": "CHF",
+    "perUsd": 0.85,
+    "date": "2026-12-03",
+    "source": "https://www.ofx.com/en-us/exchange-rates/chf-to-usd/"
+  },
+  "areas": [
+    {
+      "name": "Switzerland",
+      "extract": "https://download.geofabrik.de/europe/switzerland-latest.osm.pbf",
+      "outline": "https://download.geofabrik.de/europe/switzerland.poly",
+      "curated": "switzerland"
+    }
+  ]
+}
