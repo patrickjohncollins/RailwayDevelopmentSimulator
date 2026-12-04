@@ -1,4 +1,4 @@
-// Tests for SIM-019 (region data as input), WEB-008 (corridor weights), WEB-009 (engine package) and WEB-013 (engine speed).
+// Tests for SIM-019 (region data as input), WEB-008 (corridor weights), WEB-009 (engine package), WEB-013 (engine speed) and SIM-042 (dense baselines).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -166,4 +166,27 @@ test('WEB-009 the engine is a package with no runtime dependencies, and the buil
   assert.deepEqual(src.match(/^import .* from ['"][^.][^'"]*['"]/gm) ?? [], []);
   const prototype = readFileSync(new URL('../prototype/index.html', import.meta.url), 'utf8');
   for (const fn of ['function network', 'function sanitizeProposal', 'function analyzeLine']) assert.ok(prototype.includes(fn), fn);
+});
+
+// SIM-042: a dense, Swiss-sized baseline: 120 lines of 20 stations in a 4° by 2° box of the synthetic region.
+function dense(nLines, per, seed = 42) {
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  return Array.from({ length: nLines }, (_, i) => {
+    let lon = 8 + rnd() * 4, lat = 46 + rnd() * 2;
+    const a = rnd() * 2 * Math.PI;
+    return {
+      name: 'B' + i, mode: ['reg', 'tram', 'reg', 'brt'][i % 4], hw: 15 + (i % 4) * 15, hours: 18,
+      st: Array.from({ length: per }, (_, j) => {
+        const s = { name: 'b' + i + '-' + j, lon: +lon.toFixed(4), lat: +lat.toFixed(4) };
+        lon += Math.cos(a) * 0.03 + (rnd() - 0.5) * 0.01; lat += Math.sin(a) * 0.02 + (rnd() - 0.5) * 0.01;
+        return s;
+      }),
+    };
+  });
+}
+
+test('SIM-042 a 2,400-station baseline in a 20,000-town region scores in under 1.5 s', () => {
+  const r = synthetic(20000), lines = dense(120, 20), budget = process.env.CI ? 3000 : 1500;
+  const ms = medianMs(() => E.network(lines, {}, r), 3);
+  assert.ok(ms < budget, `median ${ms.toFixed(0)} ms, budget ${budget} ms`);
 });

@@ -431,3 +431,14 @@ Acceptance:
 - Every value in `tests/fixtures/prototype-golden.json` is unchanged.
 
 Background: the statewide draft's Greeley line was drawn on average 2.7 km from the UP Greeley Subdivision, with only 2% of it within 200 m of the track, yet the 3 km test scored 82% of it as reuse. Highway corridors are a common place for new rail, as with the I-70 Mountain Corridor studies.
+
+### SIM-042 Scoring a dense baseline
+Status: Implemented · Verification: test
+
+The routing of SIM-009 SHALL number the graph's nodes, keep each node's edges in the order they were added, and run each shortest-path search over typed arrays with a heap whose ties pop in insertion order (SIM-016). A station pair whose trips would stay under 1 at a mode share of one half, on every day type, SHALL be skipped before its car time (SIM-010) is computed: SIM-011's share is always below one half, so such a pair carries no riders and the skip changes no result. Both rules change speed only; every scorecard SHALL be identical to the one SIM-009 to SIM-040 describe.
+
+Acceptance:
+- The golden fixtures (SIM-019) and every other engine test give the same results as before.
+- With the deterministic synthetic region of 20,000 towns used by SIM-020, a baseline of 120 lines and 2,400 stations scores in under 1.5 s on a mid-range laptop (median of 3 runs, 3 s on shared CI runners). The budget is a placeholder (decision 0064).
+
+Background: on a cloud machine in December 2026, a synthetic 2,350-station network in the eight-state region took 22 to 25 s before this rule and about 3.3 s after; today's eight-state baseline went from about 340 ms to about 170 ms. Details in [docs/engine-scaling.md](../../docs/engine-scaling.md).

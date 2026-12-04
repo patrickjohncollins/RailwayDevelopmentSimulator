@@ -36,6 +36,18 @@ Do A, then B, then measure on the Swiss baseline. If A gives 20 times, the 2,400
 
 WEB-013's budget should also be restated for large regions: 50 ms for the proposal's own lines, as tested today, and a separate, measured budget for the full scorecard with the baseline, run in the background.
 
+## Result of A
+
+A landed as SIM-042, with one addition found in the profile: a pair that could not carry a single trip even at the highest mode share is skipped before its car time, whose nine terrain samples were a third of the time. Neither change moves any result; a check of 12 scorecards (today's baseline, a 600-station synthetic network and both together, each with and without seasons, separate catchments and ski days) gave identical figures before and after.
+
+| Baseline | Before | After A |
+| --- | --- | --- |
+| Today's eight-state services, 350 stations | about 340 ms | about 170 ms |
+| Synthetic, 2,350 stations in the eight-state region | 22 to 25 s | about 3.3 s |
+| Synthetic, 2,400 stations in the SIM-020 test region | about 2.8 s | about 0.85 s |
+
+The rest of the time is now the shortest-path searches themselves and the heap. A Swiss baseline of 3,000 to 4,000 stations would take several seconds, so B (a Web Worker) is still needed, and C may be.
+
 ## Steps
 
 1. Spec: a Draft requirement for the scorecard with a baseline (a benchmark region and budget), and A's rules as a refactor of SIM-009 that keeps every result.
