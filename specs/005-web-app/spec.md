@@ -254,3 +254,13 @@ Each region SHALL show money in its own currency: US dollars in the US and Swiss
 Acceptance:
 - A US region shows "$1.2B" for a capital cost of 1,200 million dollars, as today.
 - With a rate of 0.80 francs to the dollar, the same cost shows "CHF 960M".
+
+### WEB-031 Scoring in the background
+Status: Implemented · Verification: test
+
+When a region has today's services (SVC-008), the app SHALL score the baseline and the proposal in a Web Worker, so the map shows and can be panned, zoomed and drawn on while scoring runs (decision 0064). The worker SHALL receive the region and its elevation grid once, and the baseline only when it or the scoring options change; each edit sends only the proposal's lines. While a scorecard is being worked out, the app SHALL keep showing the last one with a note that it is updating, and before the first one arrives it SHALL say that today's services are being scored. When several edits arrive while the worker is busy, it SHALL score only the newest, and the app SHALL ignore any result older than the one it shows. Results SHALL be the same as scoring on the page. A region without today's services SHALL keep scoring on the page, since its scorecard takes milliseconds (WEB-013).
+
+Acceptance:
+- Scoring a request in the worker gives the same result as `network()` on the page.
+- Of several requests sent while the worker is busy, only the newest is scored.
+- With the Swiss data, the map shows and responds while today's services are scored.

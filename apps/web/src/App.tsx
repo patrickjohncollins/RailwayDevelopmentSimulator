@@ -23,6 +23,7 @@ import { Profile } from './Profile.tsx';
 import { baselineLines, change, isProposed, projectLine, projectProposal, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
 import { overlaysFor, proposalList } from './lib/compare.ts';
 import { Knowledge } from './Knowledge.tsx';
+import { useScore } from './useScore.ts';
 import { ARTICLES } from './articles.ts';
 import { articleForFarebox, articleForMode, articleForWarning } from './lib/knowledge.ts';
 
@@ -147,12 +148,11 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   // SVC-008, SVC-009: today's services run underneath the proposal; headline figures are the change they make.
   const existing = useMemo(() => (existingOn ? services.lines : []), [existingOn, services]);
   const baseline = useMemo(() => (existingOn ? baselineLines(services) : []), [existingOn, services]); // SVC-018
-  // SIM-042: today's services are scored only once the proposal has a line, since nothing compares against them before that
-  const drawn = live.length > 0, scored = useMemo(() => (drawn ? baseline : []), [drawn, baseline]);
-  const B = useMemo(() => (scored.length ? network(scored, { ski, seasons }, region) : null), [scored, ski, seasons, region]);
-  const R = useMemo(() => network([...scored, ...live], { ski, seasons }, region), [scored, live, ski, seasons, region]);
-  const C = change(R, B), off = scored.length;
-  const ridersOf = (l: Line) => (live.indexOf(l) >= 0 ? R.lineRiders[off + live.indexOf(l)] : 0);
+  // WEB-031: with today's services the scorecard is worked out in a Web Worker, starting as soon as the region loads,
+  // so the map stays usable and the first line waits only for its own scorecard. SIM-042: the page itself never scores them.
+  const { B, R, off, n: scoredLines, updating } = useScore(baseline, live, ski, seasons, region);
+  const C = change(R, B);
+  const ridersOf = (l: Line) => { const i = live.indexOf(l); return i >= 0 && i < scoredLines ? R.lineRiders[off + i] : 0; };
   const adopt = (pi: number) => {
     const pr = services.projects[pi], n = proposal.lines.filter((l) => l.mode === pr.mode).length;
     edit((p) => { p.lines.push(projectLine(pr, PALETTE[pr.mode][n % 3])); return p; });
@@ -224,7 +224,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           onFinish={finish} onSelect={setSel} onHover={setHover}
           onEditLine={(li, line) => edit((p) => { p.lines[li] = line; return p; })} />
         {hover && <div className={'tip' + (hover.html.warn ? ' warn' : '')} style={{ left: hover.x + 14, top: hover.y + 14 }}><b>{hover.html.title}</b>{hover.html.lines.map((l, i) => <div key={i} className={l.startsWith('⚠') ? 'w' : undefined}>{l}</div>)}</div>}
-        <Hud live={live.length > 0} change={!!B} riders={C.total} capex={C.capex} perTrip={C.perTrip} onOpen={() => openTab('results')} />
+        <Hud live={live.length > 0} change={!!B} riders={C.total} capex={C.capex} perTrip={C.perTrip} updating={updating} onOpen={() => openTab('results')} />
         <Toolbar tool={tool} onPick={pickTool} />
         <DrawBanner tool={tool} line={drawing >= 0 ? proposal.lines[drawing] : undefined} onDone={finish} onUndo={undoStation} />
         {card?.kind === 'station' && <StationCardView k={card.key} proposal={proposal} R={R} region={region} onClose={() => setCard(null)} onLine={(li) => { setSel(li); setCard({ kind: 'line', li }); }} />}
@@ -289,6 +289,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
             <div><small>Change</small><b className={before.change > 0 ? 'up' : undefined}>{before.change > 0 ? '+' : ''}{fmt(before.change)}</b></div>
           </div><p className="small">{seasons ? 'Average daily riders over the year' : 'Daily riders'} on rail and bus rapid transit in the region. The change is what your proposal adds (SVC-009).</p></section>}
           <section className="sec">
+            {live.length > 0 && updating && <p className="small updating" role="status">{updating === 'baseline' ? 'Scoring today\u2019s services. Until then, the figures below are for your proposal on its own.' : 'Updating. The figures below are the last ones worked out.'}</p>}
             <div className="score">
               <div className="grade" aria-label={`Grade ${live.length ? grade(C.perTrip) : 'not yet'}`}>{live.length ? grade(C.perTrip) : '–'}</div>
               <div><div className="small">{B ? (seasons ? 'Extra average daily riders' : 'Extra daily riders') : seasons ? 'Average daily riders' : 'Daily riders'}</div><div className="big num">{B && C.total > 0 ? '+' : ''}{fmt(C.total)}</div>
@@ -390,17 +391,24 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
 }
 
 /** UI-013: the figures a player watches, along the top of the map. */
-function Hud({ live, change, riders, capex, perTrip, onOpen }: { live: boolean; change: boolean; riders: number; capex: number; perTrip: number; onOpen(): void }) {
-  const said = live ? `${change && riders > 0 ? 'Plus ' : ''}${fmt(riders)} riders a day, ${money(capex)} to build, grade ${grade(perTrip)}.` : 'Draw a line to see results.';
+function Hud({ live, change, riders, capex, perTrip, updating, onOpen }: { live: boolean; change: boolean; riders: number; capex: number; perTrip: number; updating: Updating; onOpen(): void }) {
+  const note = live ? updatingNote(updating) : '';
+  const said = live ? `${note ? note + ' ' : ''}${change && riders > 0 ? 'Plus ' : ''}${fmt(riders)} riders a day, ${money(capex)} to build, grade ${grade(perTrip)}.` : 'Draw a line to see results.';
   return <button className="hud" onClick={onOpen} aria-label={`Results: ${said} Open the Results tab`}>
     <span className="sr" aria-live="polite">{said}</span>
     {!live ? <span className="hudcell"><small>Results</small><b>Draw a line to see results</b></span> : <>
       <span className="hudcell"><small>Riders{change && <span className="wide"> added</span>}</small><b className={riders > 0 ? 'up' : undefined}>{change && riders > 0 ? '+' : ''}{fmt(riders)}<em>/day</em></b></span>
       <span className="hudcell"><small>Capital</small><b>{money(capex)}</b></span>
       <span className="hudcell"><small>Cost<span className="wide"> per trip</span></small><b><span className="gr">{grade(perTrip)}</span>{perTrip < 0 ? 'fares cover it' : amount(perTrip, CURRENCY, 0)}</b></span>
+ 
+      {note && <span className="hudcell updating"><small>{note}</small></span>}
     </>}
   </button>;
 }
+
+type Updating = false | 'baseline' | 'proposal';
+/** WEB-031: what the scorecard is waiting for, in words; empty when it is up to date. */
+const updatingNote = (u: Updating) => (u === 'baseline' ? 'Scoring today\u2019s services\u2026' : u === 'proposal' ? 'Updating\u2026' : '');
 
 /** UI-014: the panel's four tabs, with arrow-key movement (WAI-ARIA tabs). */
 function Tabs({ tab, onTab }: { tab: Tab; onTab(t: Tab): void }) {
