@@ -85,7 +85,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
    <div class="steps"><i class="on"></i><i></i><i></i><i></i></div>
    <h2>Pick a place</h2><p class="lead">Where would you like to build railways?</p>
    <button class="big" data-go="s2"><b>Colorado</b><span>Front Range cities and ski towns along I-70</span></button>
-   <button class="big" data-href="https://railsimulator.pages.dev"><b>Switzerland</b><span>Opens in the live app</span></button>
+   <a class="big" href="https://railsimulator.pages.dev" target="_blank" rel="noopener" style="text-decoration:none"><b>Switzerland</b><span>Opens in the live app</span></a>
    <button class="big" aria-disabled="true"><b>More regions</b><span>The Netherlands is proposed next</span></button>
   </div></section>
   <section class="scr off" id="s2"><div class="pad">
@@ -124,7 +124,6 @@ $('challenges').innerHTML = CH.map(c => `<button class="big" data-ch="${c.id}"><
 function go(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('off', s.id !== id)); if (id === 's3') build(); if (id === 's4') results(); }
 document.addEventListener('click', e => {
  const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
- const h = e.target.closest('[data-href]'); if (h) window.open(h.dataset.href, '_blank', 'noopener');
  const c = e.target.closest('[data-ch]'); if (c) { ch = CH.find(x => x.id === c.dataset.ch); lines = [newLine(ch.mode, ch.start)]; cur = 0; go('s3'); }
 });
 function newLine(mode, ids = []) { const n = lines.filter(l => l.mode === mode).length; return { name: `${MODES[mode].n} line ${n + 1}`, mode, hw: MODES[mode].hw, hours: 18, color: PALETTE[mode][n % 3], st: ids.map(T) }; }

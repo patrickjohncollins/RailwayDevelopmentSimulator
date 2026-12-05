@@ -147,7 +147,8 @@ $('copy').onclick = () => {
  if (note.trim()) lines.push('', 'Notes: ' + note.trim());
  if (lines.length === 1) lines.push('(nothing ticked yet)');
  const text = lines.join('\n'), done = () => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = 'Copied. Paste it into the project chat.'; document.body.append(t); setTimeout(() => t.remove(), 2400); };
- navigator.clipboard ? navigator.clipboard.writeText(text).then(done, () => prompt('Copy your picks:', text)) : prompt('Copy your picks:', text);
+ const show = () => { $('note').value = note + (note ? '\n\n' : '') + text; $('note').select(); };
+ navigator.clipboard ? navigator.clipboard.writeText(text).then(done, show) : show();
 };
 render();
 </script>

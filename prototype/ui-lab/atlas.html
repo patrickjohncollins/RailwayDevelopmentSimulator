@@ -1208,16 +1208,15 @@ function drawWorld() {
  for (let lon = -180; lon <= 180; lon += 30) s += `<path class="grat" d="M${lon} -84V68"/>`;
  for (let lat = -60; lat <= 80; lat += 20) s += `<path class="grat" d="M-180 ${-lat}H180"/>`;
  s += CITIES.map(([lon, lat, r]) => `<circle class="city" cx="${lon}" cy="${-lat}" r="${r * .55}" opacity="${.35 + r * .15}"/>`).join('');
- s += REGIONS.map(r => `<g class="pin ${r.off ? 'off' : ''}" data-region="${r.id}" tabindex="0" role="button" aria-label="${esc(r.n)}">${r.off ? '' : `<circle class="pulse" cx="${r.lon}" cy="${-r.lat}" r="2.4" fill="none" stroke="var(--signal)" stroke-width=".6" style="fill:none"/>`}<circle cx="${r.lon}" cy="${-r.lat}" r="2.4"/><text x="${r.lon + 4}" y="${-r.lat + 1.6}" style="font-size:5px;stroke-width:1.4px">${esc(r.n)}</text></g>`).join('');
+ s += REGIONS.map(r => (r.href ? `<a href="${r.href}" target="_blank" rel="noopener">` : '') + `<g class="pin ${r.off ? 'off' : ''}" ${r.href ? '' : `data-region="${r.id}"`} tabindex="0" role="button" aria-label="${esc(r.n)}">${r.off ? '' : `<circle class="pulse" cx="${r.lon}" cy="${-r.lat}" r="2.4" fill="none" stroke="var(--signal)" stroke-width=".6" style="fill:none"/>`}<circle cx="${r.lon}" cy="${-r.lat}" r="2.4"/><text x="${r.lon + 4}" y="${-r.lat + 1.6}" style="font-size:5px;stroke-width:1.4px">${esc(r.n)}</text></g>` + (r.href ? '</a>' : '')).join('');
  $('globe').innerHTML = s;
 }
 function listRegions() {
  const q = $('q').value.trim().toLowerCase();
- $('regions').innerHTML = REGIONS.filter(r => !q || (r.n + r.d).toLowerCase().includes(q)).map(r => `<button class="region" data-region="${r.id}" ${r.off ? 'aria-disabled="true"' : ''}><b>${esc(r.n)}</b><span class="tag">${r.tag}</span><small>${esc(r.d)}</small></button>`).join('') || '<p>No region by that name yet.</p>';
+ $('regions').innerHTML = REGIONS.filter(r => !q || (r.n + r.d).toLowerCase().includes(q)).map(r => r.href ? `<a class="region" href="${r.href}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><b>${esc(r.n)}</b><span class="tag">${r.tag}</span><small>${esc(r.d)}</small></a>` : `<button class="region" data-region="${r.id}" ${r.off ? 'aria-disabled="true"' : ''}><b>${esc(r.n)}</b><span class="tag">${r.tag}</span><small>${esc(r.d)}</small></button>`).join('') || '<p>No region by that name yet.</p>';
 }
 function pickRegion(id) {
  const r = REGIONS.find(x => x.id === id); if (!r || r.off) return;
- if (r.href) { window.open(r.href, '_blank', 'noopener'); return; }
  $('world').classList.add('hidden'); $('mapscreen').classList.remove('hidden'); pz.set(); render();
 }
 document.addEventListener('click', e => { const r = e.target.closest('[data-region]'); if (r) pickRegion(r.dataset.region); });

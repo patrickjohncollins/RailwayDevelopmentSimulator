@@ -67,7 +67,7 @@ tr[data-sel]{cursor:pointer}tr[data-sel]:hover td{background:#f3f6f9}
  <button id="dup" title="Copy this scenario into a new one">Duplicate scenario</button>
  <span class="sp"></span>
  <label><input type="checkbox" id="cmp" checked> Compare with <span id="cmpName"></span></label>
- <button id="csv">Export CSV</button>
+ <button id="csv">Copy trips as CSV</button>
 </header>
 <main>
  <section class="pane">
@@ -1255,7 +1255,9 @@ function renderScore() {
 }
 $('cmp').onchange = renderScore;
 $('csv').onclick = () => { const R = SC[cur].R, rows = [['from', 'to', 'trips_per_day', 'rail_min', 'car_min'], ...R.pairs.map(p => [p.a.name, p.b.name, Math.round(p.T), Math.round(p.tRail), Math.round(p.tCar)])];
- const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'trips.csv'; a.click(); };
+ const text = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'), b = $('csv');
+ const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy trips as CSV', 1800); };
+ navigator.clipboard ? navigator.clipboard.writeText(text).then(() => say('Copied'), () => say('Copy blocked')) : say('Copy blocked'); };
 // ---------- Scenarios ----------
 function renderTabs() { $('tabs').innerHTML = scen.map((s, i) => `<button aria-pressed="${i === cur}" data-scen="${i}">${esc(s.label)}</button>`).join(''); $('cmpName').textContent = scen[1 - cur].label; $('pname').value = P().name; }
 $('tabs').onclick = e => { const b = e.target.closest('[data-scen]'); if (b) { cur = +b.dataset.scen; sel = Math.min(sel, P().lines.length - 1); render(); } };
