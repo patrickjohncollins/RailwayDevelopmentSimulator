@@ -23,6 +23,7 @@ import { Profile } from './Profile.tsx';
 import { baselineLines, change, isProposed, projectLine, projectProposal, readServices, EMPTY_SERVICES, STATUS_LABEL, type ServicesFile } from './lib/services.ts';
 import { overlaysFor, proposalList } from './lib/compare.ts';
 import { Knowledge } from './Knowledge.tsx';
+import { TERRAIN_SOURCE } from './lib/basemap.ts';
 import { useScore } from './useScore.ts';
 import { ARTICLES } from './articles.ts';
 import { articleForFarebox, articleForMode, articleForWarning } from './lib/knowledge.ts';
@@ -52,7 +53,7 @@ export function App() {
     fetch(asset(DATA_DIR + files.services)).then((r) => (r.ok ? r.json() : null)).then(setRawServices).catch(() => {});
     fetch(asset(DATA_DIR + files.region))
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<RegionFile>; })
-      .then((f) => { CURRENCY = currencyOf(f.currency); setRegion(toRegion(f)); })
+      .then((f) => { CURRENCY = currencyOf(f.currency); document.title = `Railway Development Simulator: ${REGIONS.find((r) => r.id === REGION_ID)?.name ?? f.name}`; setRegion(toRegion(f)); }) // WEB-029: the tab names the region
       .catch((e) => setError(`The region data could not be loaded (${e.message}). Run "npm run data" to download it.`));
   }, []);
   // DATA-006, WEB-018: the elevation grid and terrain tiles are optional; without them the app keeps the terrain index.
@@ -64,6 +65,8 @@ export function App() {
       .then((b) => decodeElevationFile(new Uint8Array(b), inflate))
       .then(setElevation)
       .catch((e) => console.info('No elevation grid, using the terrain index:', e.message));
+    // WEB-018, decision 0068: AWS Terrain Tiles cover every region; only the stored fallback needs the file checked
+    if (TERRAIN_SOURCE?.trim() !== 'region') { setHasTerrain(true); return; }
     fetch(asset(DATA_DIR + 'terrain.pmtiles'), { headers: { Range: 'bytes=0-6' } })
       .then((r) => (r.ok ? r.arrayBuffer() : null))
       .then((b) => setHasTerrain(!!b && new TextDecoder().decode(b).startsWith('PMTiles')))
@@ -377,7 +380,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
           </section>
           <section className="sec">
             <h2>About the data</h2>
-            <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}{Object.values(region.popSources).every((l) => l.includes('Census')) ? ', public domain' : ''}, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. {(hasTerrain || region.elevation) && <>Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey. </>}{region.profileSource && <>Seasonal profiles: FHWA traffic counts, a US government work. </>}<a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
+            <p className="small">Railways, stations and towns: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, as of {region.osmDate ? new Date(region.osmDate).toLocaleDateString('en-US', { dateStyle: 'long' }) : 'an unknown date'}. Basemap: Protomaps. {Object.values(region.popSources).length > 0 && <>Town populations: {Object.values(region.popSources).join(', ')}{Object.values(region.popSources).every((l) => l.includes('Census')) ? ', public domain' : ''}, where available. </>} {region.places.filter((p) => p.est).length} towns have estimated populations. {(hasTerrain || region.elevation) && <>Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey, with <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">other sources credited here</a>. </>}{region.profileSource && <>Seasonal profiles: FHWA traffic counts, a US government work. </>}<a href="https://github.com/patrickjohncollins/RailwayDevelopmentSimulator" target="_blank" rel="noopener">Source code</a>, AGPL-3.0.</p>
             {/* SVC-007, SVC-010: each agency's data under its own terms, never the project's licences */}
             {services.feeds.map((f) => <p className="small" key={f.id}>{f.name} services: {f.label} (<a href={f.terms} target="_blank" rel="noopener">terms</a>), timetable for {f.day ? `${f.day.slice(0, 4)}-${f.day.slice(4, 6)}-${f.day.slice(6)}` : 'an unknown day'}.</p>)}
             {services.feeds.length > 0 && <p className="small">These timetables are unofficial: they are not provided or endorsed by {services.feeds.map((f) => f.name).join(' or ')}, and are not under this project's licences. Check each agency's own timetable before you travel.</p>}

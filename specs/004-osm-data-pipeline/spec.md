@@ -117,7 +117,7 @@ The region file SHALL list each source label under `popSources`, keyed by the `p
 ### DATA-015 Terrain tiles
 Status: Implemented · Verification: manual
 
-The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 3 (the map's lowest zoom, WEB-002) to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (the first build, on 2026-11-28, was 139 MB) so data releases stay quick to build, copy to R2 and download.
+The data build SHALL produce `terrain.pmtiles` for the region's bounding box for the map's hillshade and 3D view (WEB-018): 256-pixel raster tiles from zoom 3 (the map's lowest zoom, WEB-002) to 12, terrarium-encoded, with elevations rounded to whole metres and stored as lossless WebP. Colorado's file SHALL stay under 200 MB (the first build, on 2026-11-28, was 139 MB) so data releases stay quick to build, copy to R2 and download. Since decision 0068 the app reads AWS Terrain Tiles directly (WEB-018), and this file is kept only as the fallback.
 
 ### DATA-016 Elevation credits
 Status: Implemented · Verification: review

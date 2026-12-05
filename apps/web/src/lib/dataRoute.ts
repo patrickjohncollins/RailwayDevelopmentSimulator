@@ -11,8 +11,11 @@ export interface ByteRange { offset: number; length: number }
 
 // Data files are flat names such as basemap.pmtiles or region-colorado.json: no folders, no "..".
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-// Placeholder cache time: one hour, so a new data release reaches visitors within the hour.
+// Placeholder cache times: one hour for tiles, so a new data release reaches visitors within the hour, and five minutes
+// for the region, services and elevation files, which keep the same URL when data-release.json points at a new release.
 export const CACHE_CONTROL = 'public, max-age=3600';
+export const CACHE_CONTROL_SHORT = 'public, max-age=300';
+export const cacheControl = (name: string) => (name.endsWith('.pmtiles') ? CACHE_CONTROL : CACHE_CONTROL_SHORT);
 
 export function contentType(name: string): string {
   if (name.endsWith('.json')) return 'application/json';
@@ -57,7 +60,7 @@ export async function handleDataRequest(request: Request, bucket: DataBucket, pr
   const key = `${prefix}/${name}`;
   const meta = await bucket.head(key);
   if (!meta) return notFound();
-  const headers = new Headers({ 'Accept-Ranges': 'bytes', ETag: meta.httpEtag, 'Cache-Control': CACHE_CONTROL, 'Content-Type': contentType(name) });
+  const headers = new Headers({ 'Accept-Ranges': 'bytes', ETag: meta.httpEtag, 'Cache-Control': cacheControl(name), 'Content-Type': contentType(name) });
   const ifNoneMatch = request.headers.get('If-None-Match');
   if (ifNoneMatch && etagMatches(ifNoneMatch, meta.httpEtag)) return new Response(null, { status: 304, headers });
   const range = parseRange(request.headers.get('Range'), meta.size);

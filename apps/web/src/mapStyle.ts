@@ -8,7 +8,7 @@ const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" r
 import { TOWN_RADIUS } from './lib/declutter.ts';
 import { RAIL_COLORS, mapColors, railColors, townColors, type RailColors } from './lib/colors.ts';
 import { DATA_DIR } from './lib/dataFiles.ts';
-import { basemapUrl, PROTOMAPS_KEY } from './lib/basemap.ts';
+import { basemapUrl, PROTOMAPS_KEY, terrainTiles, TERRAIN_SOURCE } from './lib/basemap.ts';
 export { RAIL_COLORS };
 
 /** WEB-017, UI-022: population spike colours for the light or dark map. */
@@ -59,10 +59,11 @@ const SMALL_TOWNS_LATER = (v: number): ExpressionSpecification => ['step', ['zoo
 /** Every OSM railway layer, for hit testing. */
 export const RAIL_LAYERS = ['rail-main', 'rail-branch', 'rail-urban', 'rail-tunnel', 'rail-disused', 'rail-heritage', 'rail-abandoned', 'rail-siding', 'rail-other'];
 
-// WEB-018, DATA-016: terrain from the region's terrain.pmtiles, credited while it is drawn.
-export const TERRAIN_ATTRIBUTION = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a>, 3DEP data courtesy of the U.S. Geological Survey';
+// WEB-018, DATA-016: terrain from AWS Terrain Tiles, credited while it is drawn.
+export const TERRAIN_ATTRIBUTION = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a> (3DEP data courtesy of the U.S. Geological Survey; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">other sources</a>)';
 export const TERRAIN_EXAGGERATION = 1.5; // WEB-018: placeholder
-export const terrainSource = () => ({ type: 'raster-dem' as const, url: 'pmtiles://' + asset(DATA_DIR + 'terrain.pmtiles'), encoding: 'terrarium' as const, tileSize: 256, attribution: TERRAIN_ATTRIBUTION });
+// WEB-018, decision 0068: AWS Terrain Tiles directly, or the region's stored copy when the build asks for it
+export const terrainSource = () => ({ type: 'raster-dem' as const, ...terrainTiles(TERRAIN_SOURCE, asset(DATA_DIR + 'terrain.pmtiles')), encoding: 'terrarium' as const, tileSize: 256, attribution: TERRAIN_ATTRIBUTION });
 // MapLibre draws better when hillshade and 3D terrain read separate sources; both point at the same file.
 // UI-022: dark hillshade keeps its shadows and dims its highlights, so ridges read without glare.
 export const hillshadeLayer = (dark: boolean): LayerSpecification => {

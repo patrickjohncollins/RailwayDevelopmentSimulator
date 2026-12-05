@@ -39,7 +39,8 @@ test('WEB-003 the map style loads glyphs and data tiles from the site itself', o
   assert.doesNotMatch(js, /fonts\.googleapis|fonts\.gstatic|protomaps\.github\.io/);
   // WEB-002, decision 0067: the only outside tile host is Protomaps' API, for the basemap alone
   const hosts = new Set([...js.matchAll(/https:\/\/([a-z0-9.-]*tiles?[a-z0-9.-]*|api\.[a-z0-9.-]+)\//gi)].map((m) => m[1].toLowerCase()));
-  assert.deepEqual([...hosts].filter((h) => h !== 'api.protomaps.com'), []);
+  // WEB-018, decision 0068: and AWS Terrain Tiles' public bucket for terrain
+  assert.deepEqual([...hosts].filter((h) => h !== 'api.protomaps.com' && h !== 'elevation-tiles-prod.s3.amazonaws.com'), []);
 });
 
 test('WEB-013 the app JavaScript is under 1.5 MB gzipped', opts, () => {
