@@ -40,7 +40,7 @@ Today (phase 1):
 | Hosting | Cloudflare Pages on the free plan, with a preview per pull request | WEB-015, WEB-024 |
 | Data storage | Cloudflare R2, one prefix per data release, served on the app's own site by a Pages Function | WEB-023 |
 | Basemap | Protomaps' hosted API, free for non-commercial use. The key is held by Patrick's personal Protomaps account, which he signed into with his personal GitHub account. It lives in the Cloudflare Pages variable `VITE_PROTOMAPS_KEY` (Production and Preview), never in the repository, and is limited to `https://railsimulator.pages.dev`, `https://*.railsimulator.pages.dev`, `http://localhost:5173` and `http://localhost:4173`. Without the key, the region's own `basemap.pmtiles` is used | WEB-002, decision 0067 |
-| Terrain | AWS Terrain Tiles, read from the public bucket for hillshade and 3D; the region's own `terrain.pmtiles` is the fallback (`VITE_TERRAIN_SOURCE=region`) | WEB-018, decision 0068 |
+| Terrain | Mapterhorn's hosted terrain tiles for hillshade and 3D; AWS Terrain Tiles (`VITE_TERRAIN_SOURCE=aws`) or the region's own `terrain.pmtiles` (`VITE_TERRAIN_SOURCE=region`) as fallbacks | WEB-018, decision 0068 |
 
 There is no server-side database. Proposals live in the browser and travel as share codes (spec 003).
 

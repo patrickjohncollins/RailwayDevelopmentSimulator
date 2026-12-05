@@ -15,16 +15,24 @@ export function basemapUrl(key: string | undefined, localPmtiles: string): strin
 /** The key the build was given in VITE_PROTOMAPS_KEY, if any (Cloudflare Pages variable, or .env.local for development). */
 export const PROTOMAPS_KEY: string | undefined = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PROTOMAPS_KEY;
 
-/** WEB-018: AWS Terrain Tiles (terrarium PNG, 256 px, zoom 0 to 15, worldwide), read straight from the public bucket (decision 0068). */
-export const HOSTED_TERRAIN = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
-export const HOSTED_TERRAIN_MAXZOOM = 15;
+/** WEB-018: Mapterhorn's terrain (terrarium WebP, 512 px), worldwide to zoom 12 and to 16 or 17 where national lidar models exist (decision 0068). */
+export const MAPTERHORN_TERRAIN = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+/** Zoom 14 is the deepest level every served region has (Switzerland and the US are covered to 16 or more); MapLibre overzooms beyond it. */
+export const MAPTERHORN_MAXZOOM = 14;
+/** AWS Terrain Tiles (terrarium PNG, 256 px, zoom 0 to 15, worldwide), the first fallback. */
+export const AWS_TERRAIN = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
+
+export type TerrainTiles = ({ url: string } | { tiles: string[]; maxzoom: number }) & { tileSize: number };
 
 /**
- * WEB-018: where hillshade and 3D terrain come from. AWS Terrain Tiles unless the build sets VITE_TERRAIN_SOURCE=region,
- * which falls back to the region's own `terrain.pmtiles` (the same AWS data, cut and stored at build time).
+ * WEB-018: where hillshade and 3D terrain come from. Mapterhorn by default; a build with VITE_TERRAIN_SOURCE=aws
+ * uses AWS Terrain Tiles, and VITE_TERRAIN_SOURCE=region the region's own `terrain.pmtiles` (AWS data cut at build time).
  */
-export function terrainTiles(setting: string | undefined, localPmtiles: string): { url: string } | { tiles: string[]; maxzoom: number } {
-  return setting?.trim() === 'region' ? { url: 'pmtiles://' + localPmtiles } : { tiles: [HOSTED_TERRAIN], maxzoom: HOSTED_TERRAIN_MAXZOOM };
+export function terrainTiles(setting: string | undefined, localPmtiles: string): TerrainTiles {
+  const v = setting?.trim();
+  if (v === 'region') return { url: 'pmtiles://' + localPmtiles, tileSize: 256 };
+  if (v === 'aws') return { tiles: [AWS_TERRAIN], maxzoom: 15, tileSize: 256 };
+  return { tiles: [MAPTERHORN_TERRAIN], maxzoom: MAPTERHORN_MAXZOOM, tileSize: 512 };
 }
 
 /** The terrain setting the build was given in VITE_TERRAIN_SOURCE, if any. */

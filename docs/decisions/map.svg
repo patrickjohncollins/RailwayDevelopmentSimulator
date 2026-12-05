@@ -297,7 +297,7 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <text class="n" x="2780" y="174" text-anchor="middle">66</text></g>
 <g><title>0067 Take the basemap from Protomaps' hosted API</title><circle cx="2830" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
 <text class="n" x="2830" y="174" text-anchor="middle">67</text></g>
-<g><title>0068 Read 3D terrain from AWS Terrain Tiles directly</title><circle cx="2880" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<g><title>0068 Read 3D terrain from Mapterhorn's hosted tiles</title><circle cx="2880" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
 <text class="n" x="2880" y="174" text-anchor="middle">68</text></g>
 <line x1="2920" y1="124" x2="2920" y2="176" stroke="var(--ink)" stroke-width="2"/>
 <text class="n" x="2920" y="118" text-anchor="middle">today</text>

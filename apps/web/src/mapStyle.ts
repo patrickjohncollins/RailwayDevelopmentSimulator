@@ -59,11 +59,13 @@ const SMALL_TOWNS_LATER = (v: number): ExpressionSpecification => ['step', ['zoo
 /** Every OSM railway layer, for hit testing. */
 export const RAIL_LAYERS = ['rail-main', 'rail-branch', 'rail-urban', 'rail-tunnel', 'rail-disused', 'rail-heritage', 'rail-abandoned', 'rail-siding', 'rail-other'];
 
-// WEB-018, DATA-016: terrain from AWS Terrain Tiles, credited while it is drawn.
-export const TERRAIN_ATTRIBUTION = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a> (3DEP data courtesy of the U.S. Geological Survey; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">other sources</a>)';
+// WEB-018, DATA-016: terrain from Mapterhorn (or a fallback), credited while it is drawn.
+export const TERRAIN_ATTRIBUTION = TERRAIN_SOURCE?.trim() === 'aws' || TERRAIN_SOURCE?.trim() === 'region'
+  ? 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles" target="_blank" rel="noopener">AWS Terrain Tiles</a> (3DEP data courtesy of the U.S. Geological Survey; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">other sources</a>)'
+  : 'Terrain: <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">© Mapterhorn and its sources</a>';
 export const TERRAIN_EXAGGERATION = 1.5; // WEB-018: placeholder
-// WEB-018, decision 0068: AWS Terrain Tiles directly, or the region's stored copy when the build asks for it
-export const terrainSource = () => ({ type: 'raster-dem' as const, ...terrainTiles(TERRAIN_SOURCE, asset(DATA_DIR + 'terrain.pmtiles')), encoding: 'terrarium' as const, tileSize: 256, attribution: TERRAIN_ATTRIBUTION });
+// WEB-018, decision 0068: Mapterhorn, or AWS Terrain Tiles or the region's stored copy when the build asks for them
+export const terrainSource = () => ({ type: 'raster-dem' as const, ...terrainTiles(TERRAIN_SOURCE, asset(DATA_DIR + 'terrain.pmtiles')), encoding: 'terrarium' as const, attribution: TERRAIN_ATTRIBUTION });
 // MapLibre draws better when hillshade and 3D terrain read separate sources; both point at the same file.
 // UI-022: dark hillshade keeps its shadows and dims its highlights, so ridges read without glare.
 export const hillshadeLayer = (dark: boolean): LayerSpecification => {
