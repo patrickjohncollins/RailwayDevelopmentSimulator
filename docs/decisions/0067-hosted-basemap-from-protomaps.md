@@ -6,7 +6,7 @@ phase: hosting
 source: chat
 requirements: WEB-002, WEB-003
 specs: 005
-prs: 
+prs: 104
 size: small
 ---
 
@@ -25,10 +25,11 @@ Each region's data release carries its own basemap, cut from the Protomaps plane
 
 ## Consequences
 
-The basemap URL is chosen when the app is built. With `VITE_PROTOMAPS_KEY` set (a Cloudflare Pages variable for Production and Preview, or `.env.local` for development), the app loads Protomaps' API; without it, the app uses the region's own `basemap.pmtiles`, as before. The key's allowed origins are `https://railsimulator.pages.dev`, `https://*.railsimulator.pages.dev`, `http://localhost:5173` and `http://localhost:4173`. An origin check binds only browsers, so a copied key could use up the monthly allowance, and Protomaps may block a key that does; a new key replaces it. Protomaps has no public status page, and a search of its issue trackers since December 2025 found no reports of the hosted API being down. Confidence in its uptime is low to medium, since there is no measured record. The data build keeps cutting basemaps until the hosted one has run well for a few weeks; dropping them then frees about 3.5 GB of R2 and makes a world view possible without a new data build.
+The Protomaps account that holds the key is Patrick's own: he signed in to Protomaps with his personal GitHub account on 5 December 2026. Anyone who needs to replace or rotate the key needs that account, or a new key from another account entered in the same Cloudflare variable. The basemap URL is chosen when the app is built. With `VITE_PROTOMAPS_KEY` set (a Cloudflare Pages variable for Production and Preview, or `.env.local` for development), the app loads Protomaps' API; without it, the app uses the region's own `basemap.pmtiles`, as before. The key's allowed origins are `https://railsimulator.pages.dev`, `https://*.railsimulator.pages.dev`, `http://localhost:5173` and `http://localhost:4173`. An origin check binds only browsers, so a copied key could use up the monthly allowance, and Protomaps may block a key that does; a new key replaces it. Protomaps has no public status page, and a search of its issue trackers since December 2025 found no reports of the hosted API being down. Confidence in its uptime is low to medium, since there is no measured record. The data build keeps cutting basemaps until the hosted one has run well for a few weeks; dropping them then frees about 3.5 GB of R2 and makes a world view possible without a new data build.
 
 ## Sources
 
+- Project chat, 5 December 2026: Patrick: "it would be a good idea to record that I signed into Protomaps using my personal github account"
 - Project chat, 5 December 2026: Patrick: "the tile server adds a lot of data storage. arguably, this is not needed", then "free only for non-commercial use - this project meets that criteria"; and the key form's "List of allowed CORS origins"
 - [Protomaps API](https://protomaps.com/api) and [FAQ](https://protomaps.com/faq)
 - [OpenFreeMap terms](https://openfreemap.org/tos/)
