@@ -3,11 +3,11 @@
 
 // ---------- Types ----------
 
-export type ModeId = 'hsr' | 'reg' | 'tram' | 'brt' | 'bus';
+export type ModeId = 'hsr' | 'reg' | 'tram' | 'brt' | 'bus' | 'cable';
 /** SIM-037: urban modes, tram and bus rapid transit, share the local-service rules. */
 export const isUrban = (m: ModeId): boolean => m === 'tram' || m === 'brt';
 /** SIM-040: modes a user can draw. `bus` exists only for today's buses in the baseline. */
-export const DRAWABLE: ModeId[] = ['hsr', 'reg', 'tram', 'brt'];
+export const DRAWABLE: ModeId[] = ['hsr', 'reg', 'tram', 'brt', 'cable']; // SIM-043: funiculars and cable cars
 export type LngLat = [number, number];
 
 /**
@@ -108,6 +108,8 @@ export const MODES: Record<ModeId, Mode> = {
   brt: { n: 'Bus rapid transit', vmax: 50, grade: 0.1, newC: 10, upgC: 10, st: 1.5, train: 1.2, tkm: 8, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#c25e00', hw: 8, local: 0.8, vroad: 80 },
   // SIM-040: today's buses and coaches, baseline only; every number a placeholder (decision 0054)
   bus: { n: 'Bus', vmax: 70, grade: 0.1, newC: 0, upgC: 0, st: 0, train: 0.6, tkm: 6, stop: 0.5, dwell: 0.5, curv: 1.2, col: '#6b7280', hw: 30 },
+  // SIM-043: funiculars and passenger aerial lifts; no grade limit; every number a placeholder (decision 0062)
+  cable: { n: 'Funicular and cable car', vmax: 30, grade: Infinity, newC: 30, upgC: 30, st: 10, train: 3, tkm: 10, stop: 0.5, dwell: 1, curv: 1, col: '#7c3aed', hw: 10 },
 };
 
 // ---------- SIM-019 Terrain from mountain ranges ----------
@@ -517,6 +519,10 @@ function demTrack(path: Pt[], pieces: number[], d: number, ea: number, eb: numbe
 
 export function seg(a: Station, b: Station, mode: ModeId, region: Region, cache?: StationCache, row: RightOfWay = 'auto'): Segment {
   const M = MODES[mode], N = 14;
+  if (mode === 'cable') { // SIM-043: a straight rope between stations, measured along the slope, with no terrain, tunnels or viaducts
+    const d = km(a, b), rise = Math.abs(elev(a, region, cache) - elev(b, region, cache)), len = Math.sqrt(d * d + (rise / 1000) ** 2);
+    return { d, len, m: 0, ex: 0, urb: 0, climb: rise, grade: rise / (d * 1000 || 1), tunnel: 0, viaduct: 0, cost: len * M.newC, time: (len / M.vmax) * 60 + M.stop + M.dwell, v: M.vmax };
+  }
   // SIM-021: the path runs through a's bend points; with none it is the straight segment of SIM-003.
   const path: Pt[] = [a, ...(a.via ?? []).map(([lon, lat]) => ({ lon, lat })), b];
   const pieces = path.slice(1).map((q, k) => km(path[k], q)), d = pieces.reduce((s, x) => s + x, 0);

@@ -10,7 +10,7 @@
       "terms": "https://opentransportdata.swiss/en/terms-of-use/",
       "label": "Derived from the Swiss public transport timetable, source: opentransportdata.swiss",
       "publishDerived": true,
-      "note": "One feed for every operator in the country. Only rail routes are kept (SVC-002); funiculars and cable cars wait for their mode (decision 0062). The permalink names the 2026 timetable year and must move to the 2027 dataset when it is published"
+      "note": "One feed for every operator in the country. Rail routes (SVC-002) and funiculars and passenger aerial lifts (SVC-024) are kept; chair and drag lifts are not. The permalink names the 2026 timetable year and must move to the 2027 dataset when it is published"
     }
   ],
   "ranges": [

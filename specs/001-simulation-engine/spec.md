@@ -444,7 +444,7 @@ Acceptance:
 Background: on a cloud machine in December 2026, a synthetic 2,350-station network in the eight-state region took 22 to 25 s before this rule and about 3.3 s after; today's eight-state baseline went from about 340 ms to about 170 ms. Details in [docs/engine-scaling.md](../../docs/engine-scaling.md).
 
 ### SIM-043 Funiculars and cable cars
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
 The engine SHALL have a further mode, `cable`, named "Funicular and cable car", the fifth a user can draw beside the four of SIM-002 (`bus` is baseline only): a line pulled by a rope, on rails up a slope or in cabins hanging from it (constitution principle 2, decision 0062). One mode covers funiculars and passenger aerial lifts, since both are short, steep and priced by the line rather than the ground beneath. Its parameters in SIM-002's terms SHALL be:
 

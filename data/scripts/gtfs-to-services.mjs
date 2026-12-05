@@ -114,6 +114,14 @@ export function isRailType(t) {
   return [0, 1, 2, 12].includes(n) || (n >= 100 && n <= 117) || (n >= 400 && n <= 405) || (n >= 900 && n <= 906);
 }
 
+// ---------- SVC-024 Funiculars and cable cars ----------
+
+/** SVC-024: funiculars (7, 1400) and passenger aerial lifts (6, 1300 to 1303); chair and drag lifts (1304 to 1306) stay out. */
+export function isCableType(t) {
+  const n = +t;
+  return n === 6 || n === 7 || n === 1400 || (n >= 1300 && n <= 1303);
+}
+
 // ---------- SVC-019 Bus routes from listed feeds ----------
 
 export function isBusType(t) {
@@ -128,7 +136,7 @@ export function usesFeed(meta) { return !!meta && meta.publishDerived !== false;
 export function keepRoute(r, meta = {}) {
   // SVC-022: routes the curated file leaves out, by route id or short name
   if (Array.isArray(meta.skipRoutes) && meta.skipRoutes.map(String).some((x) => x === r.route_id || x === r.route_short_name)) return false;
-  if (isRailType(r.route_type)) return true;
+  if (isRailType(r.route_type) || isCableType(r.route_type)) return true; // SVC-002, SVC-024
   if (meta.bus !== true || !isBusType(r.route_type)) return false;
   const list = Array.isArray(meta.routes) ? meta.routes.map(String) : null;
   return !list || list.includes(r.route_id) || list.includes(r.route_short_name);
@@ -262,7 +270,7 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
       if (inBox(stops.get(g))) { if (cur < 0) cur = i; if (i - cur > best[1] - best[0]) best = [cur, i]; } else cur = -1;
     });
     let seq = pat.seq.slice(best[0], best[1] + 1);
-    const bus = !isRailType(r.route_type); // SVC-019
+    const bus = !isRailType(r.route_type) && !isCableType(r.route_type); // SVC-019, SVC-024
     if (bus) { // SVC-020: thin the stops; segment times below are then measured between the kept ones
       const pos = seq.map((g) => { const x = stops.get(g); return { lon: +x.stop_lon, lat: +x.stop_lat }; });
       seq = spacedStops(pos).map((i) => seq[i]);
@@ -285,7 +293,7 @@ export function deriveLines(feed, { feedId, bbox, osmStations, date, meta }) {
     const st = seq.map(station);
     const runMin = median(runs.map((m) => (m.get(last) - m.get(first)) / 60));
     const type = +r.route_type, kmh = kmLL(st[0], st.at(-1)) / (runMin / 60);
-    const mode = bus ? 'bus' : type === 0 || (type >= 900 && type <= 906) ? 'tram' : type === 101 || kmh > 160 ? 'hsr' : 'reg'; // SIM-040
+    const mode = bus ? 'bus' : isCableType(type) ? 'cable' : type === 0 || (type >= 900 && type <= 906) ? 'tram' : type === 101 || kmh > 160 ? 'hsr' : 'reg'; // SIM-040
     const color = /^[0-9a-f]{6}$/i.test(r.route_color || '') ? '#' + r.route_color.toLowerCase() : '';
     const name = (r.route_long_name && r.route_short_name ? `${r.route_short_name} ${r.route_long_name}` : r.route_short_name || r.route_long_name || rid).slice(0, 60);
     // SVC-017: a matched station is written as its OSM id alone; the app joins name and position from the region file.
@@ -321,7 +329,7 @@ export function resolveProjects(projects, places) {
     const hwPlaceholder = p.hw == null;
     return {
       name: String(p.name).slice(0, 60), status: ['existing', 'construction', 'funded', 'proposed'].includes(p.status) ? p.status : 'proposed',
-      mode: ['hsr', 'reg', 'tram', 'brt'].includes(p.mode) ? p.mode : 'reg', hw: p.hw ?? 60, hours: p.hours ?? 18,
+      mode: ['hsr', 'reg', 'tram', 'brt', 'cable'].includes(p.mode) ? p.mode : 'reg', hw: p.hw ?? 60, hours: p.hours ?? 18,
       ...(hwPlaceholder ? { placeholder: true } : {}), ...(p.opens ? { opens: String(p.opens) } : {}), ...(p.note ? { note: String(p.note) } : {}),
       source: String(p.source || ''), st,
     };

@@ -104,6 +104,8 @@ export function buildStyle(dark = false): StyleSpecification {
       { id: 'project-stations', type: 'circle', source: 'projects', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3.5, 'circle-color': T.fill, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2 } },
       // SVC-010: today's services, beneath the user's lines and thinner than them.
       { id: 'existing-lines', type: 'line', source: 'existing', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 4], 'line-opacity': 0.85 } },
+      // UI-028: a cable line carries a dashed rope down its middle
+      { id: 'existing-rope', type: 'line', source: 'existing', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'mode'], 'cable']], paint: { 'line-color': M.surface, 'line-width': 1, 'line-dasharray': [2, 2] } },
       { id: 'existing-stations', type: 'circle', source: 'existing', filter: ['==', ['geometry-type'], 'Point'], minzoom: 8, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 4], 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5 } },
       // UI-024: other proposals shown beside the open one, in their list colours, beneath the open proposal.
       { id: 'overlay-casing', type: 'line', source: 'overlays', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': M.surface, 'line-width': 6, 'line-opacity': 0.8 } },
@@ -117,6 +119,7 @@ export function buildStyle(dark = false): StyleSpecification {
       { id: 'proposal-casing', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'run'], 'viaduct'], M.viaduct, M.surface], 'line-width': ['+', ['get', 'width'], ['case', ['==', ['get', 'run'], 'viaduct'], 5, 3]] } },
       { id: 'proposal-tunnels', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'run'], 'tunnel']], paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.25, 0.5], 'line-dasharray': [1.2, 0.8] } },
       { id: 'proposal-lines', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['case', ['get', 'dim'], 0.5, 1] } },
+      { id: 'proposal-rope', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'mode'], 'cable']], paint: { 'line-color': M.surface, 'line-width': 1.5, 'line-dasharray': [2, 2] } }, // UI-028
       // UI-018: high speed carries a light centre stripe, so modes differ by shape as well as colour.
       { id: 'proposal-hsr-stripe', type: 'line', source: 'proposal', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'run'], 'tunnel'], ['==', ['get', 'mode'], 'hsr']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-opacity': ['case', ['get', 'dim'], 0.5, 0.95] } },
       // UI-006: catchment circle around the cursor while placing stations.
@@ -126,7 +129,7 @@ export function buildStyle(dark = false): StyleSpecification {
       // WEB-016, UI-018: bend points, on the selected line only, as small faint dots that read as handles, not stops.
       { id: 'proposal-bends', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'bend'], paint: { 'circle-radius': 2.5, 'circle-color': M.bend, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.7 } },
       // UI-018: stations are the strongest point marks, wider than the line they sit on, with a thick ring in its colour.
-      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['in', ['get', 'mode'], ['literal', ['tram', 'brt']]], 5, 7], 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 3 } },
+      { id: 'proposal-stations', type: 'circle', source: 'proposal', filter: ['==', ['get', 'kind'], 'station'], paint: { 'circle-radius': ['case', ['in', ['get', 'mode'], ['literal', ['tram', 'brt', 'cable']]], 5, 7], 'circle-color': M.surface, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 3 } },
     ],
   };
 }
