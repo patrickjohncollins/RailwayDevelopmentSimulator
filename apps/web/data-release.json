@@ -2,6 +2,6 @@
   "region": "colorado-neighbours",
   "regions": [
     { "id": "colorado-neighbours", "name": "Colorado and neighbouring states", "prefix": "data-colorado-neighbours-20261201-r9" },
-    { "id": "switzerland", "name": "Switzerland", "prefix": "data-switzerland-20261203" }
+    { "id": "switzerland", "name": "Switzerland", "prefix": "data-switzerland-20261204" }
   ]
 }
