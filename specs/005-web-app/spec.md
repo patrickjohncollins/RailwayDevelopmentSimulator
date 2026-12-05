@@ -35,12 +35,12 @@ The app SHALL build to static files (HTML, JavaScript, CSS, tiles, JSON) that ru
 ### WEB-002 Map and basemap
 Status: Implemented · Verification: manual
 
-The app SHALL show a MapLibre GL map of the served region (DATA-017; Colorado and Wyoming since decision 0053, bounding box 111.06°W to 102.04°W, 36.99°N to 45.01°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from a PMTiles file the project builds and hosts. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 3 through 16, so the region can be seen within its continent (decision 0058). Outside the region the basemap is blank, since it is cut to the region (DATA-018).
+The app SHALL show a MapLibre GL map of the served region (DATA-017; Colorado and Wyoming since decision 0053, bounding box 111.06°W to 102.04°W, 36.99°N to 45.01°N) with a basemap of roads, water, place names and land cover. The basemap SHALL come from Protomaps' hosted API when the build is given a key in `VITE_PROTOMAPS_KEY`, and otherwise from the region's own PMTiles file, which the project builds and hosts (decision 0067). The key is public in the page; Protomaps limits it to the site's origins. Pan, zoom, rotation lock and a scale bar SHALL be available. Zoom SHALL be limited to 3 through 16, so the region can be seen within its continent (decision 0058). With the hosted basemap the whole world is drawn; with the region's own file, the basemap outside the region is blank, since it is cut to the region (DATA-018).
 
 ### WEB-003 No volunteer tile servers
 Status: Implemented · Verification: test
 
-The built app SHALL NOT contain or request tile, API or data URLs on volunteer-run servers: any host under `openrailwaymap.org`, `tile.openstreetmap.org`, `tile.osm.org`, `api.openstreetmap.org` or `overpass-api.de`. Plain links for people to follow, such as the OSM copyright page, are allowed. Fonts, tiles and data SHALL be served from the app's own site. A test SHALL scan the build output for the banned hosts.
+The built app SHALL NOT contain or request tile, API or data URLs on volunteer-run servers: any host under `openrailwaymap.org`, `tile.openstreetmap.org`, `tile.osm.org`, `api.openstreetmap.org` or `overpass-api.de`. Plain links for people to follow, such as the OSM copyright page, are allowed. Fonts, data and every tile except the basemap's SHALL be served from the app's own site; the basemap may come from Protomaps' hosted API, a paid service that is free for non-commercial projects (WEB-002, decision 0067). A test SHALL scan the build output for the banned hosts.
 
 ### WEB-004 Attribution
 Status: Implemented · Verification: manual

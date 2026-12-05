@@ -20,6 +20,8 @@ npm run data      # downloads the served region's latest data release (about 750
 npm run dev       # http://localhost:5173
 ```
 
+The base map comes from Protomaps' hosted API when the build has a key (decision 0067). For local development, put `VITE_PROTOMAPS_KEY=<key>` in `apps/web/.env.local`, which git ignores. Without a key, the app uses the region's own `basemap.pmtiles` from `npm run data`.
+
 ## How the project works
 
 Behavior is defined in [`specs/`](specs/) as numbered, testable requirements, guided by the [constitution](specs/000-constitution.md). Tests name the requirements they verify, and a traceability test keeps the two in step.
