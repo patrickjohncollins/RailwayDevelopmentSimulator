@@ -1116,6 +1116,13 @@ function panZoom(svg, vb, onChange) {
   window.addEventListener('resize', set); set();
   return { set, toMap };
 }
+// A way back to the comparison page when a prototype is opened on its own (the comparison page loads them with ?hub).
+if (!/[?&]hub\b/.test(location.search)) {
+  const a = document.createElement('a');
+  a.href = 'index.html'; a.textContent = 'All prototypes';
+  a.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;background:#1f2a2e;color:#fff;font:600 13px system-ui,sans-serif;padding:6px 14px;border-radius:99px;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.25)';
+  document.body.append(a);
+}
 
 {
 const $ = id => document.getElementById(id), svg = $('map');

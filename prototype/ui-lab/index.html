@@ -64,7 +64,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--rule);border-radius:8
 </header>
 <main id="main">
  <section class="viewer" id="viewer">
-  <div class="vbar"><span>View as</span><button id="vDesk" aria-pressed="true">Desktop</button><button id="vPhone" aria-pressed="false">Phone</button><a id="open" target="_blank" rel="noopener">Open on its own</a></div>
+  <div class="vbar"><span>View as</span><button id="vDesk" aria-pressed="true">Desktop</button><button id="vPhone" aria-pressed="false">Phone</button><a id="open">Open full screen</a></div>
   <div class="frame" id="frame"><iframe id="ifr" title="Prototype"></iframe></div>
  </section>
  <aside id="side"></aside>
@@ -128,7 +128,7 @@ function render() {
   <div class="notes" style="max-width:720px"><h3>Notes for the final version</h3><textarea id="note" placeholder="Anything else you liked or disliked">${esc(note)}</textarea></div>`;
  } else {
   const p = P.find(x => x.id === view);
-  if ($('ifr').dataset.src !== p.file) { $('ifr').src = p.file; $('ifr').dataset.src = p.file; }
+  if ($('ifr').dataset.src !== p.file) { $('ifr').src = p.file + '?hub'; $('ifr').dataset.src = p.file; }
   $('open').href = p.file;
   $('side').innerHTML = `<h2 style="color:${p.c}">${p.n}</h2><p class="idea">${esc(p.idea)}</p><p class="idea"><b>Try this:</b> ${esc(p.tip)}</p>
    ${AREAS.map((a, i) => { const fs = F.filter(f => f.a === i && f.p === p.id); return fs.length ? `<h3>${a}</h3>${fs.map(feat).join('')}` : ''; }).join('')}
