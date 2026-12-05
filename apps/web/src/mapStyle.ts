@@ -1,4 +1,4 @@
-// MapLibre style: self-hosted Protomaps basemap (WEB-002), OSM railways and stations (WEB-005, WEB-006), population spikes (WEB-017).
+// MapLibre style: Protomaps basemap, hosted or the region's own (WEB-002), OSM railways and stations (WEB-005, WEB-006), population spikes (WEB-017).
 import type { StyleSpecification, LayerSpecification, ExpressionSpecification } from 'maplibre-gl';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 
@@ -8,6 +8,7 @@ const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" r
 import { TOWN_RADIUS } from './lib/declutter.ts';
 import { RAIL_COLORS, mapColors, railColors, townColors, type RailColors } from './lib/colors.ts';
 import { DATA_DIR } from './lib/dataFiles.ts';
+import { basemapUrl, PROTOMAPS_KEY } from './lib/basemap.ts';
 export { RAIL_COLORS };
 
 /** WEB-017, UI-022: population spike colours for the light or dark map. */
@@ -84,7 +85,7 @@ export function buildStyle(dark = false): StyleSpecification {
     sky: skyFor(dark), // UI-022
     glyphs: asset('fonts/') + '{fontstack}/{range}.pbf',
     sources: {
-      protomaps: { type: 'vector', url: 'pmtiles://' + asset(DATA_DIR + 'basemap.pmtiles'), attribution: `${PROTOMAPS_ATTRIBUTION} ${OSM_ATTRIBUTION}` },
+      protomaps: { type: 'vector', url: basemapUrl(PROTOMAPS_KEY, asset(DATA_DIR + 'basemap.pmtiles')), attribution: `${PROTOMAPS_ATTRIBUTION} ${OSM_ATTRIBUTION}` }, // WEB-002, decision 0067
       rail: { type: 'vector', url: 'pmtiles://' + asset(DATA_DIR + 'rail.pmtiles'), attribution: OSM_ATTRIBUTION },
       towns: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       spikes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },

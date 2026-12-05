@@ -246,3 +246,11 @@ test('SHR-003 SIM-041 import keeps a valid right of way and drops any other', as
   const p = E.sanitizeProposal({ lines: ['rail', 'new', 'road', 'auto', 'tunnel', 7].map((row) => ({ mode: 'reg', st, row })) });
   assert.deepEqual(p.lines.map((l) => l.row), ['rail', 'new', 'road', undefined, undefined, undefined]);
 });
+
+test('WEB-002 the basemap comes from Protomaps\' hosted API with a key, and from the region\'s own file without one', async () => {
+  const { basemapUrl, HOSTED_TILEJSON } = await import('../apps/web/src/lib/basemap.ts');
+  assert.equal(basemapUrl(undefined, 'https://x.test/data/basemap.pmtiles'), 'pmtiles://https://x.test/data/basemap.pmtiles');
+  assert.equal(basemapUrl('  ', 'https://x.test/data/basemap.pmtiles'), 'pmtiles://https://x.test/data/basemap.pmtiles');
+  assert.equal(basemapUrl('abc123', 'https://x.test/b.pmtiles'), HOSTED_TILEJSON + '?key=abc123');
+  assert.equal(HOSTED_TILEJSON, 'https://api.protomaps.com/tiles/v4.json');
+});
