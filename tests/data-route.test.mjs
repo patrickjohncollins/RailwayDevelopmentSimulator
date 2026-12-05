@@ -66,3 +66,10 @@ test('WEB-023 the served release is set in one file and the bucket binding in wr
   assert.match(toml, /binding = "DATA"/);
   assert.match(toml, /pages_build_output_dir = "apps\/web\/dist"/);
 });
+
+test('WEB-023 tiles are cached for an hour, and the files that keep their URL across releases for five minutes', async () => {
+  const { cacheControl } = await import('../apps/web/src/lib/dataRoute.ts');
+  assert.equal(cacheControl('basemap.pmtiles'), 'public, max-age=3600');
+  assert.equal(cacheControl('region-switzerland.json'), 'public, max-age=300');
+  assert.equal(cacheControl('elevation-switzerland.dem'), 'public, max-age=300');
+});

@@ -254,3 +254,12 @@ test('WEB-002 the basemap comes from Protomaps\' hosted API with a key, and from
   assert.equal(basemapUrl('abc123', 'https://x.test/b.pmtiles'), HOSTED_TILEJSON + '?key=abc123');
   assert.equal(HOSTED_TILEJSON, 'https://api.protomaps.com/tiles/v4.json');
 });
+
+test('WEB-018 terrain comes from Mapterhorn, or from AWS Terrain Tiles or the region\'s own file when the build asks for them', async () => {
+  const { terrainTiles, MAPTERHORN_TERRAIN, AWS_TERRAIN } = await import('../apps/web/src/lib/basemap.ts');
+  assert.deepEqual(terrainTiles(undefined, 'https://x.test/terrain.pmtiles'), { tiles: [MAPTERHORN_TERRAIN], maxzoom: 14, tileSize: 512 });
+  assert.equal(MAPTERHORN_TERRAIN, 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp');
+  assert.deepEqual(terrainTiles('aws', 'https://x.test/terrain.pmtiles'), { tiles: [AWS_TERRAIN], maxzoom: 15, tileSize: 256 });
+  assert.equal(AWS_TERRAIN, 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png');
+  assert.deepEqual(terrainTiles('region', 'https://x.test/terrain.pmtiles'), { url: 'pmtiles://https://x.test/terrain.pmtiles', tileSize: 256 });
+});
