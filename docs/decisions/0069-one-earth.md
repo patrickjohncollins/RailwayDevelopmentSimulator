@@ -6,7 +6,7 @@ phase: real-map
 source: chat
 requirements: WEB-029, WEB-002, WEB-018
 specs: 004, 005, 011
-prs: 109
+prs: 109, 110
 size: large, in stages
 ---
 
