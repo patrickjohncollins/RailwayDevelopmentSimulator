@@ -205,3 +205,11 @@ So that a national feed such as Switzerland's (171.6 MB zipped, every operator i
 Acceptance:
 - On the test feed, the lines derived after streaming equal those derived from the whole feed.
 - Stop times of bus routes, of trips on other days and of unknown trips are not kept.
+
+### SVC-024 Funiculars and cable cars in feeds
+Status: Draft · Verification: test
+
+The rail filter (SVC-002) SHALL also keep funiculars (`route_type` 7 and 1400) and passenger aerial lifts (6 and 1300 to 1303) and give them the `cable` mode (SIM-043). Chair lifts, drag lifts and other ski lifts (1304 to 1306) SHALL stay out, as decision 0013 leaves ski lifts out. Their stops SHALL be matched to OSM stations as any other (SVC-004), and the build SHALL report how many cable lines it kept.
+
+Acceptance:
+- A feed with a funicular (1400), a gondola (1300) and a chair lift (1304) gives two `cable` lines and drops the chair lift.

@@ -213,3 +213,7 @@ Acceptance:
 
 - Is one pinned card enough, or should a user be able to compare two stations side by side?
 - Should limit warnings (UI-003) lower the scorecard grade, or only inform?
+### UI-028 Funicular and cable car tool
+Status: Draft · Verification: manual
+
+The tool bar (UI-001) SHALL offer a Funicular and cable car line tool, key 5, after Bus rapid transit, so a user can draw a `cable` line (SIM-043). Cable lines SHALL be drawn as straight segments between stations in their own colour, thinner than rail and with a dashed casing like a rope, in both themes (UI-022). Today's cable lines (SVC-024) SHALL show with the existing services (SVC-010). The Lines tab SHALL link the mode to its knowledge article (KB-007) once one exists.

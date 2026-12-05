@@ -442,3 +442,36 @@ Acceptance:
 - With the deterministic synthetic region of 20,000 towns used by SIM-020, a baseline of 120 lines and 2,400 stations scores in under 1.5 s on a mid-range laptop (median of 3 runs, 3 s on shared CI runners). The budget is a placeholder (decision 0064).
 
 Background: on a cloud machine in December 2026, a synthetic 2,350-station network in the eight-state region took 22 to 25 s before this rule and about 3.3 s after; today's eight-state baseline went from about 340 ms to about 170 ms. Details in [docs/engine-scaling.md](../../docs/engine-scaling.md).
+
+### SIM-043 Funiculars and cable cars
+Status: Draft · Verification: test
+
+The engine SHALL have a further mode, `cable`, named "Funicular and cable car", the fifth a user can draw beside the four of SIM-002 (`bus` is baseline only): a line pulled by a rope, on rails up a slope or in cabins hanging from it (constitution principle 2, decision 0062). One mode covers funiculars and passenger aerial lifts, since both are short, steep and priced by the line rather than the ground beneath. Its parameters in SIM-002's terms SHALL be:
+
+| Parameter | Funicular and cable car (`cable`) |
+| --- | --- |
+| Top speed, km/h | 30 |
+| Maximum grade | none (see below) |
+| New build, $M per km | 30 |
+| Upgrade of an existing corridor, $M per km | 30 |
+| Station, $M each | 10 |
+| Car or cabin set, $M each | 3 |
+| Operating cost, $ per car-km | 10 |
+| Stop penalty, min | 0.5 |
+| Dwell per station, min | 1 |
+| Curvature factor | 1.0 |
+| Default headway, min | 10 |
+
+Rules that differ from rail:
+- a segment SHALL follow the straight line between its stations, so bend points (SIM-021) are ignored, and its length SHALL be the slope length √(straight distance² + height difference²), the height difference coming from station elevations (SIM-004, or the elevation grid where it is loaded);
+- it SHALL have no grade limit, tunnels, viaducts or terrain cost (SIM-005, SIM-006 and the elevation track model), and its existing-corridor share SHALL be 0 (SIM-003);
+- its speed SHALL be its top speed on every segment (SIM-007);
+- it SHALL NOT be an urban mode: it adds no local riders (SIM-013), and its pairs under 15 km still count under SIM-011, since a mountain line's trips are short by nature;
+- it SHALL be scored, drawn and shared like any other mode, and an imported proposal (SHR-003) SHALL keep it.
+
+Every number in the table is a placeholder until it is calibrated against Swiss projects such as the Stoos funicular and urban gondolas; the 30 km/h sits between a gondola's usual 6 m/s and a fast funicular's 10 to 12 m/s.
+
+Acceptance:
+- A 1 km cable line that climbs 600 m costs 30 × √(1² + 0.6²) ≈ $35M plus two stations, with no tunnel, and takes √(1.36) / 30 × 60 + 0.5 + 1 ≈ 3.8 minutes.
+- The same line drawn as regional rail needs a tunnel; as `cable` it needs none.
+- A proposal with a `cable` line survives export and import.
