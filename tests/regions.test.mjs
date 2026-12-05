@@ -209,12 +209,12 @@ test('DATA-013 DATA-014 Swiss municipalities come from Wikidata with their lates
   const r = swissPlaces({ results: { bindings: [
     row('371', 7.25, 47.14, 50000, '2020-12-31T00:00:00Z', 'Biel/Bienne'), row('371', 7.25, 47.14, 55000, '2023-12-31T00:00:00Z', 'Biel/Bienne'),
     row('3427', 9.05, 47.46, 24000, '2023-12-31T00:00:00Z', 'Wil (SG)'), row('3427', 9.05, 47.46, 24000, '2023-12-31T00:00:00Z', 'Wil'),
-    row('6621', 6.14, 46.2, 203000, null, 'Genève'), row('6621', 6.14, 46.2, 203000, null, 'Genf'),
+    row('6621', 6.14, 46.2, 203000, null, 'Ginevra'), row('6621', 6.14, 46.2, 203000, null, 'Genf'), { ...row('6621', 6.14, 46.2, 203000, null, 'Genève'), official: { value: 'Genève' } },
     row('x', 0, 0, 1, null, 'Bad'), row('1', 0, 0, 0, null, 'Empty'),
   ] } });
   assert.deepEqual(r.places.map((p) => [p.id, p.n, p.pop]), [['bfs/6621', 'Genève', 203000], ['bfs/371', 'Biel/Bienne', 55000], ['bfs/3427', 'Wil (SG)', 24000]]);
   assert.deepEqual(r.places[1].alt, ['Biel', 'Bienne'], 'a bilingual name is matched by either half');
-  assert.deepEqual(r.places[0].alt, ['Genf']);
+  assert.deepEqual(r.places[0].alt, ['Ginevra', 'Genf'], 'the official name (P1448) comes first');
   assert.equal(r.vintage, '2023');
   assert.equal(r.source, 'bfs');
   assert.deepEqual(nameVariants(['Wil (SG)']), ['Wil (SG)', 'Wil']);

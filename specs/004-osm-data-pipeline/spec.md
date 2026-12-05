@@ -99,7 +99,7 @@ A region MAY have an official places file: a list of places from a national stat
 For Switzerland, when an area of the manifest (DATA-017) gives `places: "ch-bfs"`, it SHALL be built from Wikidata, whose Swiss municipal populations come from the Federal Statistical Office (BFS) (decision 0066):
 - every current municipality of Switzerland (`Q70208`, without a dissolution date), queried from the Wikidata SPARQL service;
 - id `bfs/<BFS number>` (`P771`); position from its coordinates (`P625`); population from its latest dated population statement (`P1082` with `P585`), or an undated one if none is dated; kind `municipality`;
-- name: one of its German, French, Italian or Romansh labels, with the others, each also without a canton suffix such as " (SG)" and split at "/", as alternative names (`alt`);
+- name: its official name (`P1448`), or else one of its German, French, Italian or Romansh labels, with the other labels, each also without a canton suffix such as " (SG)" and split at "/", as alternative names (`alt`);
 - municipalities without a population or a label left out, and the build stopped if fewer than 1,000 are found.
 
 Census data is in the public domain. Other countries keep OSM populations (DATA-010) until a national source or a global one such as GHSL (DATA-007) is written to the same format. The file SHALL be optional: a region without one builds exactly as before.

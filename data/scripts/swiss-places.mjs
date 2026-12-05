@@ -8,13 +8,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** DATA-013: current Swiss municipalities (Q70208, not dissolved) with BFS number, coordinates, populations and their names. */
-export const QUERY = `SELECT ?item ?bfs ?coord ?pop ?date ?label WHERE {
+/** DATA-013: current Swiss municipalities (Q70208, not dissolved) with BFS number, coordinates, populations, their names and official name (P1448). */
+export const QUERY = `SELECT ?item ?bfs ?coord ?pop ?date ?label ?official WHERE {
   ?item wdt:P31 wd:Q70208; wdt:P771 ?bfs; wdt:P625 ?coord; p:P1082 ?ps.
   FILTER NOT EXISTS { ?item wdt:P576 [] }
   ?ps ps:P1082 ?pop.
   OPTIONAL { ?ps pq:P585 ?date }
   OPTIONAL { ?item rdfs:label ?label. FILTER(LANG(?label) IN ("de", "fr", "it", "rm")) }
+  OPTIONAL { ?item wdt:P1448 ?official }
 }`;
 
 /** DATA-013: the names a municipality may go by in OSM: each label, and each without a canton suffix such as " (SG)" or split at "/". */
@@ -37,17 +38,19 @@ export function swissPlaces(results) {
     const bfs = b.bfs?.value, m = /^Point\(([-\d.eE]+) ([-\d.eE]+)\)$/.exec(b.coord?.value ?? ''), pop = Number(b.pop?.value);
     if (!bfs || !/^\d{1,4}$/.test(bfs) || !m || !Number.isFinite(pop)) continue;
     let p = by.get(bfs);
-    if (!p) by.set(bfs, (p = { bfs, lon: +m[1], lat: +m[2], pop: null, date: '', labels: [] }));
+    if (!p) by.set(bfs, (p = { bfs, lon: +m[1], lat: +m[2], pop: null, date: '', labels: [], official: [] }));
     const date = b.date?.value ?? '';
     if (p.pop === null || date > p.date) { p.pop = Math.round(pop); p.date = date; }
     const l = b.label?.value;
     if (l && !p.labels.includes(l)) p.labels.push(l);
+    const o = b.official?.value;
+    if (o && !p.official.includes(o)) p.official.push(o);
   }
   const places = [];
   let vintage = '';
   for (const p of by.values()) {
     if (!(p.pop > 0) || !p.labels.length) continue;
-    const names = nameVariants(p.labels);
+    const names = nameVariants([...p.official.sort(), ...p.labels]); // the official name first, so an added place shows it
     places.push({ id: `bfs/${p.bfs}`, n: names[0], ...(names.length > 1 ? { alt: names.slice(1) } : {}), kind: 'municipality',
       lon: Math.round(p.lon * 1e5) / 1e5, lat: Math.round(p.lat * 1e5) / 1e5, pop: p.pop });
     if (p.date.slice(0, 4) > vintage) vintage = p.date.slice(0, 4);
