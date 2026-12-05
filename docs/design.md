@@ -34,11 +34,12 @@ Today (phase 1):
 | --- | --- | --- |
 | Map | MapLibre GL JS with PMTiles | WEB-002 |
 | UI | React and TypeScript, built with Vite into static files | WEB-001 |
-| Simulation | Pure TypeScript package with no dependencies, run on the browser's main thread and in the tests | WEB-009, SIM-016 |
+| Simulation | Pure TypeScript package with no dependencies, run in a Web Worker when there are today's services, on the page otherwise, and in the tests | WEB-009, WEB-031, SIM-016 |
 | Data build | GitHub Actions: osmium filters a Geofabrik extract, a Node converter writes the region file, tippecanoe builds the railway tiles, the basemap is cut from a Protomaps planet build, terrain comes from AWS Terrain Tiles | WEB-010, DATA-001 to DATA-016 |
 | Existing services | GTFS feeds turned into a services file at build time | spec 006 |
 | Hosting | Cloudflare Pages on the free plan, with a preview per pull request | WEB-015, WEB-024 |
 | Data storage | Cloudflare R2, one prefix per data release, served on the app's own site by a Pages Function | WEB-023 |
+| Basemap | Protomaps' hosted API, free for non-commercial use. The key is held by Patrick's personal Protomaps account, which he signed into with his personal GitHub account. It lives in the Cloudflare Pages variable `VITE_PROTOMAPS_KEY` (Production and Preview), never in the repository, and is limited to `https://railsimulator.pages.dev`, `https://*.railsimulator.pages.dev`, `http://localhost:5173` and `http://localhost:4173`. Without the key, the region's own `basemap.pmtiles` is used | WEB-002, decision 0067 |
 
 There is no server-side database. Proposals live in the browser and travel as share codes (spec 003).
 
