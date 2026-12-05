@@ -71,7 +71,7 @@ test('DATA-017 the build settings come from the manifest, joining every area', (
   const co = read('colorado.json');
   assert.deepEqual(buildEnv(co), {
     REGION: 'colorado', REGION_NAME: 'Colorado', EXTRACT_URLS: co.areas[0].extract, OUTLINE_URLS: co.areas[0].outline,
-    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATES: '08:CO', TMAS_YEAR: '2025', CURRENCY: '',
+    CURATED_FILES: 'data/curated/colorado.json', CENSUS_STATES: 'Colorado:co', TMAS_STATES: '08:CO', TMAS_YEAR: '2025', CURRENCY: '', SWISS_PLACES: '',
   });
   const two = { ...co, id: 'two', name: 'Two', areas: [co.areas[0], { name: 'Wyoming', extract: 'https://e.org/wyoming-latest.osm.pbf', outline: 'https://e.org/wyoming.poly', census: 'Wyoming:wy' }] };
   const env = buildEnv(two);
@@ -201,4 +201,40 @@ test('CAL-009 each state of a region gets its own fitted profiles, and a state w
   assert.equal(buildEnv(read('colorado-neighbours.json')).TMAS_STATES, '08:CO 56:WY 49:UT 35:NM 04:AZ 20:KS 31:NE 40:OK');
   const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
   assert.match(workflow, /for ENTRY in \$TMAS_STATES/);
+});
+
+test('DATA-013 DATA-014 Swiss municipalities come from Wikidata with their latest population and every name they go by', async () => {
+  const { swissPlaces, nameVariants, QUERY } = await import('../data/scripts/swiss-places.mjs');
+  const row = (bfs, lon, lat, pop, date, label) => ({ bfs: { value: bfs }, coord: { value: `Point(${lon} ${lat})` }, pop: { value: String(pop) }, ...(date ? { date: { value: date } } : {}), ...(label ? { label: { value: label } } : {}) });
+  const r = swissPlaces({ results: { bindings: [
+    row('371', 7.25, 47.14, 50000, '2020-12-31T00:00:00Z', 'Biel/Bienne'), row('371', 7.25, 47.14, 55000, '2023-12-31T00:00:00Z', 'Biel/Bienne'),
+    row('3427', 9.05, 47.46, 24000, '2023-12-31T00:00:00Z', 'Wil (SG)'), row('3427', 9.05, 47.46, 24000, '2023-12-31T00:00:00Z', 'Wil'),
+    row('6621', 6.14, 46.2, 203000, null, 'Ginevra'), row('6621', 6.14, 46.2, 203000, null, 'Genf'), { ...row('6621', 6.14, 46.2, 203000, null, 'Genève'), official: { value: 'Genève' } },
+    row('x', 0, 0, 1, null, 'Bad'), row('1', 0, 0, 0, null, 'Empty'),
+  ] } });
+  assert.deepEqual(r.places.map((p) => [p.id, p.n, p.pop]), [['bfs/6621', 'Genève', 203000], ['bfs/371', 'Biel/Bienne', 55000], ['bfs/3427', 'Wil (SG)', 24000]]);
+  assert.deepEqual(r.places[1].alt, ['Biel', 'Bienne'], 'a bilingual name is matched by either half');
+  assert.deepEqual(r.places[0].alt, ['Ginevra', 'Genf'], 'the official name (P1448) comes first');
+  assert.equal(r.vintage, '2023');
+  assert.equal(r.source, 'bfs');
+  assert.deepEqual(nameVariants(['Wil (SG)']), ['Wil (SG)', 'Wil']);
+  assert.match(QUERY, /wd:Q70208/);
+  // DATA-014: an official place matches an OSM place by any of its names.
+  const { mergeOfficialPlaces } = await import('../data/scripts/osm-to-region.mjs');
+  const osm = [{ id: 'n1', n: 'Wil', lon: 9.05, lat: 47.46, pop: 1000, est: true, el: 570, vis: 0 }, { id: 'n2', n: 'Biel', lon: 7.25, lat: 47.14, pop: 1, el: 430, vis: 0 }];
+  const m = mergeOfficialPlaces(osm, r, [5.9, 45.8, 10.5, 47.8]);
+  assert.equal(m.matched, 2);
+  assert.equal(m.added, 1, 'Genève has no OSM place here, so it is added');
+  assert.equal(osm[0].pop, 24000);
+  assert.equal(osm[0].popSrc, 'bfs');
+});
+
+test('DATA-013 a Swiss manifest asks for BFS places, and other sources are refused', () => {
+  const ch = read('switzerland.json');
+  assert.deepEqual(checkManifest(ch), []);
+  assert.equal(buildEnv(ch).SWISS_PLACES, '1');
+  assert.equal(buildEnv(read('colorado.json')).SWISS_PLACES, '');
+  assert.equal(checkManifest({ ...ch, areas: [{ ...ch.areas[0], places: 'somewhere' }] }).length, 1);
+  const workflow = readFileSync(join(root, '.github/workflows/data-region.yml'), 'utf8');
+  assert.match(workflow, /swiss-places\.mjs build\/swiss-results\.json -o build\/official-places\.json/);
 });

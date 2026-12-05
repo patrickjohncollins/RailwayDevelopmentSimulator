@@ -96,12 +96,18 @@ A region MAY have an official places file: a list of places from a national stat
 - id `census/<GEOID>`; name without the legal suffix (" city", " town", " village", " CDP" and the like) and without the state; kind from that suffix (`city`, `town`, `village`, `cdp`, or `place` for any other);
 - places with a population of 0 left out, and the build stopped if the file's layout is not as expected.
 
+For Switzerland, when an area of the manifest (DATA-017) gives `places: "ch-bfs"`, it SHALL be built from Wikidata, whose Swiss municipal populations come from the Federal Statistical Office (BFS) (decision 0066):
+- every current municipality of Switzerland (`Q70208`, without a dissolution date), queried from the Wikidata SPARQL service;
+- id `bfs/<BFS number>` (`P771`); position from its coordinates (`P625`); population from its latest dated population statement (`P1082` with `P585`), or an undated one if none is dated; kind `municipality`;
+- name: its official name (`P1448`), or else one of its German, French, Italian or Romansh labels, with the other labels, each also without a canton suffix such as " (SG)" and split at "/", as alternative names (`alt`);
+- municipalities without a population or a label left out, and the build stopped if fewer than 1,000 are found.
+
 Census data is in the public domain. Other countries keep OSM populations (DATA-010) until a national source or a global one such as GHSL (DATA-007) is written to the same format. The file SHALL be optional: a region without one builds exactly as before.
 
 ### DATA-014 Merging official places with OSM places
 Status: Implemented · Verification: test
 
-The converter SHALL match each official place (DATA-013) inside the bounding box to the nearest OSM place (DATA-010) that has the same normalised name (case, accents, punctuation and spaces ignored) and lies within 20 km (a large city's Census internal point can sit 10 km from its centre: Denver's is near the airport), each OSM place matching at most once, official places taken in order of falling population. Then:
+The converter SHALL match each official place (DATA-013) inside the bounding box to the nearest OSM place (DATA-010) that has the same normalised name (case, accents, punctuation and spaces ignored) as the official place or one of its alternative names and lies within 20 km (a large city's Census internal point can sit 10 km from its centre: Denver's is near the airport), each OSM place matching at most once, official places taken in order of falling population. Then:
 - a matched place SHALL keep its OSM id, name, position and elevation, take the official population, drop any `est` flag and record the source in `popSrc`;
 - an unmatched official place SHALL be added with its official id, name, position, kind and population, its elevation estimated per DATA-011;
 - an unmatched OSM place SHALL be kept as DATA-010 describes.

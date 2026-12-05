@@ -90,7 +90,8 @@ export function mergeOfficialPlaces(osmPlaces, official, bbox, matchKm = 20) {
   for (const o of list) {
     if (!inBox([o.lon, o.lat], bbox)) continue;
     let best = null, bd = matchKm;
-    for (const p of byName.get(normName(o.n)) || []) {
+    const keys = new Set([o.n, ...(o.alt ?? [])].map(normName)); // DATA-014: any of the place's names
+    for (const p of [...keys].flatMap((k) => byName.get(k) || [])) {
       const d = kmBetween(p, o);
       if (!used.has(p) && d <= bd) { bd = d; best = p; }
     }
