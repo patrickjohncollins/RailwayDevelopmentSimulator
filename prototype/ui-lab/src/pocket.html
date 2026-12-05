@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prototype D: Pocket planner</title>
+<style>
+:root{--pine:#0d4f43;--pine2:#136b5b;--sun:#ffcf3a;--mint:#e5f3ee;--ink:#10231f;--quiet:#5b716b;--white:#fff;--warn:#b3261e;
+ --font:ui-rounded,"SF Pro Rounded","Nunito","Varela Round","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font:16px/1.4 var(--font);color:var(--ink);background:#cfe3dc}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:56px;padding:24px}
+.about{max-width:300px;color:var(--pine)}.about h1{font-size:30px;line-height:1.1;margin:0 0 12px}.about p{margin:0 0 10px}
+.phone{width:390px;height:800px;max-height:calc(100vh - 48px);background:var(--mint);border-radius:44px;border:10px solid var(--ink);overflow:hidden;position:relative;display:flex;flex-direction:column}
+@media (max-width:900px){.stage{padding:0;display:block}.about{display:none}.phone{width:100%;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;overflow:auto;transition:transform .3s ease,opacity .3s}
+.scr.off{transform:translateX(30px);opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.scr{transition:none}}
+.pad{padding:28px 22px 22px}
+.scr h2{font-size:30px;line-height:1.1;margin:8px 0 6px;color:var(--pine)}
+.scr .lead{color:var(--quiet);margin:0 0 18px}
+.steps{display:flex;gap:6px;margin-bottom:10px}.steps i{height:5px;flex:1;border-radius:3px;background:#c4ddd4}.steps i.on{background:var(--pine)}
+.big{display:block;width:100%;text-align:left;background:var(--white);border:0;border-radius:22px;padding:18px 18px;margin-bottom:12px;box-shadow:0 1px 0 #b9d4ca}
+.big b{display:block;font-size:20px;color:var(--pine)}.big span{color:var(--quiet);font-size:15px}
+.big .goal{display:inline-block;margin-top:8px;background:var(--mint);color:var(--pine);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700}
+.big[aria-disabled=true]{opacity:.55}
+.cta{display:block;width:100%;border:0;border-radius:99px;padding:16px;background:var(--pine);color:#fff;font-size:18px;font-weight:700}
+.cta.alt{background:var(--white);color:var(--pine)}
+.back{border:0;background:none;color:var(--pine);font-weight:700;padding:0;margin-bottom:14px}
+/* Build */
+#mapbox{flex:0 0 42%;position:relative;background:#d9ebe4}
+#map{width:100%;height:100%;display:block;touch-action:manipulation}
+.contour{fill:none;stroke:#9cc3b5;stroke-width:.8;stroke-opacity:.6}.contour.c3{fill:#cfe5dc;stroke:none}
+.ex{fill:none;stroke:#7d9a92;stroke-width:1.5}.ex-disused,.ex-abandoned{stroke-dasharray:4 3}
+.town{fill:#fff;stroke:var(--pine);stroke-width:1.5}
+.tl{font:700 12px var(--font);fill:var(--ink);paint-order:stroke;stroke:#d9ebe4;stroke-width:3.5px;pointer-events:none}
+.goalbar{position:absolute;top:12px;left:12px;right:12px;background:var(--white);border-radius:16px;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.goalbar .meter{flex:1;height:8px;background:var(--mint);border-radius:4px;overflow:hidden}.goalbar .meter i{display:block;height:100%;background:var(--pine2);transition:width .4s}
+.goalbar .meter.done i{background:#e3a900}
+.sheet{flex:1;background:var(--white);border-radius:26px 26px 0 0;margin-top:-22px;position:relative;padding:10px 18px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.grab{width:44px;height:5px;border-radius:3px;background:#cfe0da;margin:0 auto}
+.lines{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.lines button{border:2px solid var(--mint);background:var(--white);border-radius:99px;padding:6px 12px;white-space:nowrap;font-size:14px;display:flex;gap:6px;align-items:center}
+.lines button[aria-pressed=true]{border-color:var(--pine);font-weight:700}
+.lines i{width:12px;height:12px;border-radius:50%}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);background:var(--mint);border-radius:16px;padding:4px;gap:4px}
+.seg button{border:0;background:none;border-radius:12px;padding:8px 2px;font-size:12px;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:4px}
+.seg button i{width:22px;height:5px;border-radius:3px}
+.seg button[aria-pressed=true]{background:var(--white);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.search{position:relative}
+.search input{width:100%;border:2px solid var(--mint);border-radius:16px;padding:14px 16px;font-size:17px;background:var(--mint)}
+.search input:focus{border-color:var(--pine);background:#fff;outline:0}
+.sugg{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.18);overflow:hidden;z-index:3}
+.sugg button{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:12px 16px;text-align:left;border-bottom:1px solid var(--mint)}
+.sugg button small{color:var(--quiet)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:flex;align-items:center;gap:4px;background:var(--mint);border-radius:99px;padding:5px 6px 5px 12px;font-size:14px}
+.chip button{border:0;background:#fff;border-radius:50%;width:22px;height:22px;line-height:1;padding:0;color:var(--quiet)}
+.chips .arrow{color:var(--quiet);font-size:12px}
+.freq{display:flex;align-items:center;justify-content:space-between;background:var(--mint);border-radius:16px;padding:8px 10px 8px 16px}
+.freq .st{display:flex;align-items:center;gap:10px}.freq .st button{width:40px;height:40px;border-radius:50%;border:0;background:#fff;font-size:22px;color:var(--pine)}
+.freq b{min-width:64px;text-align:center}
+.row2{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:auto}
+.empty{color:var(--quiet);font-size:15px;margin:0}
+/* Results */
+#s4{background:var(--pine);color:#fff}
+#s4 h2{color:#fff}#s4 .lead{color:#bfe0d5}
+.cards{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 22px 16px;margin:0 -22px}
+.rc{flex:0 0 86%;scroll-snap-align:center;background:#fff;color:var(--ink);border-radius:26px;padding:22px;min-height:330px;display:flex;flex-direction:column;gap:8px}
+.rc h3{margin:0;font-size:15px;color:var(--quiet);font-weight:600}
+.rc .hero{font-size:56px;font-weight:800;line-height:1;color:var(--pine);font-variant-numeric:tabular-nums}
+.rc p{margin:0;color:var(--quiet)}
+.rc .ok{color:var(--pine2);font-weight:700}.rc .no{color:var(--warn);font-weight:700}
+.rc ul{margin:0;padding:0;list-style:none}.rc li{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--mint)}
+.dots{display:flex;justify-content:center;gap:6px;margin-bottom:14px}.dots i{width:7px;height:7px;border-radius:50%;background:#2f7b6c}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:99px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="stage">
+ <div class="about"><h1>Pocket planner</h1><p>Prototype D. A guided, phone-first flow: pick a place, pick a challenge, build by typing town names, then swipe through results.</p><p>On a phone it fills the screen. Here it shows in a frame.</p></div>
+ <div class="phone">
+  <section class="scr" id="s1"><div class="pad">
+   <div class="steps"><i class="on"></i><i></i><i></i><i></i></div>
+   <h2>Pick a place</h2><p class="lead">Where would you like to build railways?</p>
+   <button class="big" data-go="s2"><b>Colorado</b><span>Front Range cities and ski towns along I-70</span></button>
+   <button class="big" data-href="https://railsimulator.pages.dev"><b>Switzerland</b><span>Opens in the live app</span></button>
+   <button class="big" aria-disabled="true"><b>More regions</b><span>The Netherlands is proposed next</span></button>
+  </div></section>
+  <section class="scr off" id="s2"><div class="pad">
+   <button class="back" data-go="s1">Back</button>
+   <div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+   <h2>Pick a challenge</h2><p class="lead">Each one gives you a goal to aim for. Goals are placeholders for now.</p>
+   <div id="challenges"></div>
+  </div></section>
+  <section class="scr off" id="s3">
+   <div id="mapbox"><svg id="map" role="img" aria-label="Map of your lines"><g id="gTerrain"></g><g id="gExist"></g><g id="gLines"></g><g id="gTowns"></g><g id="gLabels"></g></svg>
+    <div class="goalbar" id="goalbar"></div></div>
+   <div class="sheet" id="sheet"></div>
+  </section>
+  <section class="scr off" id="s4"><div class="pad">
+   <button class="back" data-go="s3" style="color:#fff">Back to building</button>
+   <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+   <h2 id="rTitle">Your results</h2><p class="lead">Swipe through the cards.</p>
+   <div class="cards" id="cards"></div><div class="dots" id="dots"></div>
+   <button class="cta alt" id="share">Share this plan</button>
+  </div></section>
+  <div id="toast"></div>
+ </div>
+</div>
+<script>
+/*ENGINE*/
+/*KIT*/
+{
+const $ = id => document.getElementById(id);
+const CH = [
+ { id: 'fr', n: 'Link the Front Range', d: 'Fort Collins to Pueblo, through Denver', riders: 30000, cap: 15000, mode: 'hsr', start: ['foc', 'den'] },
+ { id: 'ski', n: 'Ski trains for I-70', d: 'Get skiers from Denver to the mountains', riders: 6000, cap: 8000, mode: 'reg', start: ['den', 'ids'] },
+ { id: 'free', n: 'Free build', d: 'No goal, just build', mode: 'reg', start: [] },
+];
+let ch = CH[0], lines = [], cur = 0, S = null, q = '';
+$('challenges').innerHTML = CH.map(c => `<button class="big" data-ch="${c.id}"><b>${c.n}</b><span>${c.d}</span>${c.riders ? `<span class="goal">${fmt(c.riders)} riders a day for under ${money(c.cap)}</span>` : ''}</button>`).join('');
+function go(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('off', s.id !== id)); if (id === 's3') build(); if (id === 's4') results(); }
+document.addEventListener('click', e => {
+ const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
+ const h = e.target.closest('[data-href]'); if (h) window.open(h.dataset.href, '_blank', 'noopener');
+ const c = e.target.closest('[data-ch]'); if (c) { ch = CH.find(x => x.id === c.dataset.ch); lines = [newLine(ch.mode, ch.start)]; cur = 0; go('s3'); }
+});
+function newLine(mode, ids = []) { const n = lines.filter(l => l.mode === mode).length; return { name: `${MODES[mode].n} line ${n + 1}`, mode, hw: MODES[mode].hw, hours: 18, color: PALETTE[mode][n % 3], st: ids.map(T) }; }
+const HW = [5, 8, 10, 15, 20, 30, 60, 120];
+// ---------- Map ----------
+$('gTerrain').innerHTML = terrainSvg(); $('gExist').innerHTML = existingSvg();
+function drawMap() {
+ const pts = lines.flatMap(l => l.st).map(s => [X(s.lon), Y(s.lat)]);
+ const all = pts.length > 1 ? pts : TOWNS.map(t => [X(t.lon), Y(t.lat)]);
+ const xs = all.map(p => p[0]), ys = all.map(p => p[1]), svg = $('map'), W = svg.clientWidth || 390, H = svg.clientHeight || 320;
+ let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = 60;
+ let w = Math.max(160, x1 - x0) + pad * 2, h = Math.max(120, y1 - y0) + pad * 2.4; if (w / h > W / H) h = w * H / W; else w = h * W / H;
+ const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 - 10;
+ svg.setAttribute('viewBox', `${cx - w / 2} ${cy - h / 2 + pad * .4} ${w} ${h}`);
+ const k = w / W;
+ const on = new Set(lines.flatMap(l => l.st.map(s => s.id)));
+ $('gTowns').innerHTML = TOWNS.map(t => `<circle class="town" cx="${X(t.lon)}" cy="${Y(t.lat)}" r="${(on.has(t.id) ? 6 : 3.5) * k}" style="stroke-width:${1.5 * k}" data-town="${t.id}"/>`).join('');
+ $('gLabels').innerHTML = TOWNS.filter(t => on.has(t.id) || t.pop > 60000).map(t => `<text class="tl" x="${X(t.lon) + 8 * k}" y="${Y(t.lat) + 4 * k}" style="font-size:${12 * k}px;stroke-width:${3.5 * k}px">${esc(t.n)}</text>`).join('');
+ $('gLines').innerHTML = lines.map((l, i) => l.st.length > 1 ? `<path d="${pathD(stPts(l))}" fill="none" stroke="${l.color}" stroke-width="${(i === cur ? 7 : 4.5) * k}" stroke-linecap="round" stroke-linejoin="round"/>` : '').join('');
+}
+$('map').addEventListener('click', e => { const t = e.target.closest('[data-town]'); if (t) addStation(t.dataset.town); });
+// ---------- Build sheet ----------
+function goalText() {
+ if (!ch.riders) return `<span>${fmt(S.R.total)} riders a day</span>`;
+ const pct = Math.min(100, S.R.total / ch.riders * 100), over = S.R.capex > ch.cap;
+ return `<b>${fmt(S.R.total)}</b><div class="meter ${pct >= 100 && !over ? 'done' : ''}"><i style="width:${pct}%"></i></div><span style="color:${over ? 'var(--warn)' : 'var(--quiet)'}">${money(S.R.capex)} of ${money(ch.cap)}</span>`;
+}
+function addStation(id) { const l = lines[cur]; if (l.st.some(s => s.id === id)) { toast(`${TOWN[id].n} is already on this line`); return; } l.st.push(T(id)); q = ''; build(); }
+function build() {
+ S = score(lines);
+ $('goalbar').innerHTML = goalText();
+ const l = lines[cur], matches = q ? TOWNS.filter(t => t.n.toLowerCase().includes(q.toLowerCase()) && !l.st.some(s => s.id === t.id)).sort((a, b) => b.pop - a.pop).slice(0, 5) : [];
+ $('sheet').innerHTML = `<div class="grab"></div>
+  <div class="lines" role="group" aria-label="Your lines">${lines.map((x, i) => `<button aria-pressed="${i === cur}" data-line="${i}"><i style="background:${x.color}"></i>${esc(x.name)}</button>`).join('')}<button data-add="1">+ New line</button></div>
+  <div class="seg" role="group" aria-label="Kind of line">${DRAWABLE.map(m => `<button aria-pressed="${m === l.mode}" data-mode="${m}"><i style="background:${MODES[m].col}"></i>${{ hsr: 'High speed', reg: 'Regional', tram: 'Tram', brt: 'Rapid bus', cable: 'Cable car' }[m]}</button>`).join('')}</div>
+  <div class="chips">${l.st.length ? l.st.map((s, i) => `${i ? '<span class="arrow">›</span>' : ''}<span class="chip">${esc(s.name)}<button data-rm="${i}" aria-label="Remove ${esc(s.name)}">×</button></span>`).join('') : '<p class="empty">Type a town below, or tap one on the map, to add your first station.</p>'}</div>
+  <div class="search">${matches.length ? `<div class="sugg">${matches.map(t => `<button data-town="${t.id}">${esc(t.n)}<small>${fmt(t.pop)} people</small></button>`).join('')}</div>` : ''}<input id="q" placeholder="Add a station: type a town" value="${esc(q)}" autocomplete="off" aria-label="Add a station"></div>
+  <div class="freq"><span>A train every</span><div class="st"><button data-hw="1" aria-label="Less often">−</button><b>${l.hw} min</b><button data-hw="-1" aria-label="More often">+</button></div></div>
+  <div class="row2"><button class="cta alt" data-go="s2">Change goal</button><button class="cta" data-go="s4" ${S.live.length ? '' : 'disabled style="opacity:.5"'}>See results</button></div>`;
+ const inp = $('q'); inp.oninput = e => { q = e.target.value; const pos = e.target.selectionStart; build(); const n = $('q'); n.focus(); n.setSelectionRange(pos, pos); };
+ inp.onkeydown = e => { if (e.key === 'Enter' && matches[0]) { addStation(matches[0].id); $('q').focus(); } };
+ drawMap();
+}
+$('sheet').addEventListener('click', e => {
+ const d = e.target.closest('button')?.dataset; if (!d) return; const l = lines[cur];
+ if (d.line) cur = +d.line; else if (d.add) { lines.push(newLine(l.mode)); cur = lines.length - 1; }
+ else if (d.mode) { l.mode = d.mode; l.color = PALETTE[d.mode][0]; l.hw = MODES[d.mode].hw; l.name = `${MODES[d.mode].n} line ${cur + 1}`; }
+ else if (d.rm) l.st.splice(+d.rm, 1); else if (d.town) { addStation(d.town); $('q')?.focus(); return; }
+ else if (d.hw) l.hw = HW[Math.max(0, Math.min(HW.length - 1, HW.indexOf(l.hw) + +d.hw))]; else return;
+ build();
+});
+// ---------- Results ----------
+function results() {
+ const R = S.R, met = ch.riders ? R.total >= ch.riders && R.capex <= ch.cap : null, top = R.pairs.slice().sort((a, b) => b.T - a.T)[0];
+ const gradeWords = { A: 'Excellent value', B: 'Good value', C: 'Fair value', D: 'Costly', F: 'Very costly' };
+ const cards = [
+  ch.riders ? `<div class="rc"><h3>${esc(ch.n)}</h3><div class="hero">${met ? 'Done' : 'Not yet'}</div><ul><li><span>Riders a day</span><span class="${R.total >= ch.riders ? 'ok' : 'no'}">${fmt(R.total)} of ${fmt(ch.riders)}</span></li><li><span>Cost to build</span><span class="${R.capex <= ch.cap ? 'ok' : 'no'}">${money(R.capex)} of ${money(ch.cap)}</span></li></ul><p>${met ? 'You met both goals.' : 'Go back and try more stations, faster trains or a cheaper route.'}</p></div>` : '',
+  `<div class="rc"><h3>Riders</h3><div class="hero">${fmt(R.total)}</div><p>trips a day on your lines.</p><ul>${S.live.map(l => `<li><span><span style="color:${l.color}">●</span> ${esc(l.name)}</span><span>${fmt(S.riders.get(l))}</span></li>`).join('')}</ul></div>`,
+  `<div class="rc"><h3>Value</h3><div class="hero">${S.grade}</div><p><b>${gradeWords[S.grade] || ''}.</b> Building and running it for 30 years costs ${R.perTrip < 0 ? 'less than fares bring in' : '$' + R.perTrip.toFixed(2) + ' for each trip'}. A is under $8, F is $60 or more.</p></div>`,
+  `<div class="rc"><h3>Money</h3><div class="hero">${money(R.capex)}</div><p>to build.</p><ul><li><span>Running costs a year</span><span>${money(R.opex)}</span></li><li><span>Fares a year</span><span>${money(R.revY)}</span></li><li><span>Fares cover</span><span>${Math.round(R.recovery * 100)}% of running</span></li></ul></div>`,
+  top ? `<div class="rc"><h3>Busiest trip</h3><div class="hero" style="font-size:34px">${esc(top.a.name)} to ${esc(top.b.name)}</div><ul><li><span>Trips a day</span><span>${fmt(top.T)}</span></li><li><span>By train</span><span>${Math.round(top.tRail)} min</span></li><li><span>By car</span><span>${Math.round(top.tCar)} min</span></li></ul><p>Times are door to door, with the wait for a train.</p></div>` : '',
+ ].filter(Boolean);
+ $('cards').innerHTML = cards.join(''); $('dots').innerHTML = cards.map(() => '<i></i>').join('');
+ $('rTitle').textContent = met === null ? 'Your results' : met ? 'Challenge met' : 'Nearly there';
+}
+$('share').onclick = () => { const url = location.href.split('#')[0] + '#p=' + encodeProposal({ name: ch.n, author: '', lines, comments: [] }); navigator.clipboard?.writeText(url).then(() => toast('Link copied'), () => toast('Copy this page address to share')); };
+if (location.hash.startsWith('#p=')) { try { const p = sanitizeProposal(decodeProposal(decodeURIComponent(location.hash.slice(3))), REGION); lines = colorize(p).lines; ch = CH[2]; go('s3'); } catch (e) { /* ignore a broken link */ } }
+let tt; function toast(t) { $('toast').innerHTML = `<div class="toast" role="status">${esc(t)}</div>`; clearTimeout(tt); tt = setTimeout(() => $('toast').innerHTML = '', 2200); }
+}
+</script>
+</body>
+</html>

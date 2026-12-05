@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interface prototypes: pick what to keep</title>
+<style>
+:root{--bg:#eceee9;--ink:#1f2a2e;--quiet:#66737a;--rule:#d3d8d2;--white:#fff;--pick:#1d6b4f;--pickbg:#e3f1ea;
+ --a:#c8102e;--b:#1f5fbf;--c:#a07000;--d:#0d4f43;--font:"Avenir Next","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+body{display:grid;grid-template-rows:auto 1fr;height:100vh}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;background:var(--white);border-bottom:1px solid var(--rule);flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:700}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:1px solid var(--rule);background:var(--white);border-radius:8px;padding:6px 12px;display:flex;gap:8px;align-items:center}
+nav button i{width:10px;height:10px;border-radius:50%}
+nav button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+header .sp{flex:1}
+.count{color:var(--quiet)}
+.copy{border:0;background:var(--pick);color:#fff;border-radius:8px;padding:7px 14px;font-weight:600}
+main{display:grid;grid-template-columns:1fr 380px;min-height:0}
+.viewer{position:relative;min-height:0;display:flex;flex-direction:column}
+.vbar{display:flex;gap:8px;align-items:center;padding:8px 12px;color:var(--quiet)}
+.vbar button{border:1px solid var(--rule);background:var(--white);border-radius:6px;padding:3px 10px}
+.vbar button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.vbar a{margin-left:auto;color:var(--ink)}
+.frame{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;padding:0 12px 12px}
+iframe{border:1px solid var(--rule);background:#fff;width:100%;height:100%;border-radius:8px}
+.phone iframe{width:390px;height:min(800px,100%);border-radius:28px;border:8px solid var(--ink)}
+aside{background:var(--white);border-left:1px solid var(--rule);overflow:auto;padding:18px 20px 30px}
+aside h2{font-size:22px;margin:0 0 4px}
+aside .idea{color:var(--quiet);margin:0 0 16px}
+aside h3{font-size:13px;margin:18px 0 6px;color:var(--quiet);font-weight:600}
+.feat{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;padding:8px 10px;border-radius:8px;border:1px solid transparent;cursor:pointer;align-items:start}
+.feat:hover{background:#f5f6f3}.feat input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--pick)}
+.feat.on{background:var(--pickbg);border-color:#bcdccb}
+.feat small{grid-column:2;color:var(--quiet)}
+textarea{width:100%;min-height:90px;border:1px solid var(--rule);border-radius:8px;padding:8px}
+.notes{margin-top:18px}
+/* Compare */
+.compare{overflow:auto;padding:16px;grid-column:1/-1}
+.compare table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:980px;background:var(--white);border:1px solid var(--rule);border-radius:10px}
+.compare th,.compare td{padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top;text-align:left}
+.compare thead th{position:sticky;top:0;background:var(--white);z-index:1;font-size:15px}
+.compare thead th span{display:block;font-weight:400;color:var(--quiet);font-size:13px}
+.compare td:first-child,.compare th:first-child{font-weight:600;width:130px}
+.compare .feat{padding:6px 8px;margin-bottom:4px}
+.compare .none{color:#a3aba6}
+.intro{max-width:72ch;margin:0 0 14px}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px}
+@media (max-width:900px){body{height:auto}main{grid-template-columns:1fr}.viewer{height:80vh}aside{border-left:0;border-top:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Interface prototypes</h1>
+ <nav id="nav" aria-label="Prototypes"></nav>
+ <span class="sp"></span>
+ <span class="count" id="count"></span>
+ <button class="copy" id="copy">Copy my picks</button>
+</header>
+<main id="main">
+ <section class="viewer" id="viewer">
+  <div class="vbar"><span>View as</span><button id="vDesk" aria-pressed="true">Desktop</button><button id="vPhone" aria-pressed="false">Phone</button><a id="open" target="_blank" rel="noopener">Open on its own</a></div>
+  <div class="frame" id="frame"><iframe id="ifr" title="Prototype"></iframe></div>
+ </section>
+ <aside id="side"></aside>
+ <section class="compare hidden" id="compare"></section>
+</main>
+<script>
+const P = [
+ { id: 'a', file: 'atlas.html', n: 'A. Atlas', c: 'var(--a)', idea: 'A map-first explorer that starts from the whole world. A topographic map fills the screen, with a labelled tool rail, a heads-up strip, a floating line card and a construction timeline you can play.', tip: 'Choose Colorado, then drag the timeline or press play. Pick Regional in the tool rail and click towns to draw a line; press Enter to finish.' },
+ { id: 'b', file: 'metro.html', n: 'B. Network diagram', c: 'var(--b)', idea: 'A playful, game-like network diagram. Drag through stations to draw a line, watch trains run, and morph between the diagram and real geography.', tip: 'Drag from Denver through Golden and Idaho Springs. Tap a coloured token to select a line, then use + and − to change how often trains run.' },
+ { id: 'c', file: 'workbench.html', n: 'C. Workbench', c: 'var(--c)', idea: 'A dense planner\'s tool for people who want every number: three panes, tables you edit, service by time of day, a profile, and two scenarios compared side by side.', tip: 'Change the morning peak headway in the left pane and watch the change column on the right. Duplicate a scenario to try a variant.' },
+ { id: 'd', file: 'pocket.html', n: 'D. Pocket', c: 'var(--d)', idea: 'A guided, phone-first flow: pick a place, pick a challenge, build by typing town names, and swipe through plain-language results.', tip: 'Pick Colorado, then Link the Front Range. Type "pue" and press Enter to add Pueblo, then see results.' },
+];
+const AREAS = ['Starting out', 'Layout', 'Drawing lines', 'The map', 'Running services', 'Construction', 'Results', 'Sharing and variants'];
+const F = [
+ ['a', 0, 'World start page', 'Region pins on a world map with search; regions not yet built show as proposed.'],
+ ['d', 0, 'Guided steps with challenges', 'Pick a place, then a challenge with goals, before you build.'],
+ ['b', 0, 'Open straight onto a network', 'No start page: you are building at once.'],
+ ['c', 0, 'Open on your scenarios', 'Starts in the editor with a base and a variant.'],
+ ['a', 1, 'Full-screen map with a heads-up strip', 'Labelled tool rail on the left, key shortcuts, results in a drawer.'],
+ ['b', 1, 'Full-screen diagram with a floating dock', 'Modes and line tokens in one dock at the bottom; very little chrome.'],
+ ['c', 1, 'Three panes', 'Lines and editor on the left, map with profile in the middle, scorecard on the right.'],
+ ['d', 1, 'Map above, bottom sheet below', 'Phone first; big touch targets.'],
+ ['a', 2, 'Tool then click', 'Choose a mode, click towns or open ground to place stations, Enter to finish.'],
+ ['b', 2, 'Drag through stations', 'Mini Metro style: one drag draws a whole line; drag from a line\'s end to extend it.'],
+ ['c', 2, 'Edit stations in a table', 'Add from a list, reorder, remove, and mark stations that trains pass.'],
+ ['d', 2, 'Type a town to add a station', 'Search with suggestions, or tap a town on the map.'],
+ ['a', 3, 'Topographic map', 'Hill shading and today\'s railways under your lines.'],
+ ['b', 3, 'Diagram that morphs to geography', 'A schematic network map with one tap to the real map.'],
+ ['b', 3, 'Line width shows frequency, trains move', 'Thicker lines run more often; animated trains along each line.'],
+ ['b', 3, 'Station rings sized by boardings', 'See at a glance where riders get on.'],
+ ['c', 3, 'Engineering grid', 'Coordinates readout and square station marks.'],
+ ['a', 4, 'Line card beside the line', 'Frequency slider, stats and actions float next to the selected line.'],
+ ['b', 4, 'Plus and minus on the line', 'Frequency changes from the dock, with the line width as preview.'],
+ ['c', 4, 'Service by time of day', 'Five periods with their own headways, and a right-of-way choice (needs UI-009).'],
+ ['d', 4, 'One big stepper', '"A train every 30 min" with plus and minus.'],
+ ['a', 5, 'Construction timeline', 'Each line has an opening year; scrub or play the years and watch the network and spending grow against a budget.'],
+ ['a', 6, 'Heads-up strip and results drawer', 'Riders, spend against budget, cost per trip and grade always visible.'],
+ ['b', 6, 'Big animated rider count', 'One number and a grade badge, like a game score.'],
+ ['c', 6, 'Scenario scorecard with a change column', 'Every number for two scenarios side by side, coloured by better or worse.'],
+ ['c', 6, 'Charts and tables', 'Riders by line, capital cost breakdown, busiest trips, CSV export.'],
+ ['c', 6, 'Line profile and segment table', 'Station heights, tunnels and every segment\'s length, time, grade and cost.'],
+ ['d', 6, 'Swipeable result cards in plain words', 'Goal met or not, riders, value grade explained, money, busiest trip.'],
+ ['c', 7, 'Duplicate a scenario', 'Try a variant and compare it with the base.'],
+ ['d', 7, 'Share a link', 'Copies a link that opens the plan.'],
+].map(([p, a, t, d], i) => ({ id: p + i, p, a, t, d }));
+const KEY = 'rds-ui-lab-picks';
+let picks = new Set(), note = '';
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); picks = new Set(s.picks || []); note = s.note || ''; } catch (e) { /* private mode */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ picks: [...picks], note })); } catch (e) { /* private mode */ } };
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let view = location.hash.slice(1) || 'a';
+const feat = f => `<label class="feat ${picks.has(f.id) ? 'on' : ''}"><input type="checkbox" data-f="${f.id}" ${picks.has(f.id) ? 'checked' : ''}><span>${esc(f.t)}</span><small>${esc(f.d)}</small></label>`;
+function render() {
+ $('nav').innerHTML = P.map(p => `<button aria-pressed="${view === p.id}" data-v="${p.id}"><i style="background:${p.c}"></i>${p.n}</button>`).join('') + `<button aria-pressed="${view === 'cmp'}" data-v="cmp">Compare all</button>`;
+ $('count').textContent = picks.size ? `${picks.size} picked` : 'Nothing picked yet';
+ const cmp = view === 'cmp';
+ $('viewer').classList.toggle('hidden', cmp); $('side').classList.toggle('hidden', cmp); $('compare').classList.toggle('hidden', !cmp);
+ $('main').style.gridTemplateColumns = cmp ? '1fr' : '';
+ if (cmp) {
+  $('compare').innerHTML = `<p class="intro">Each row is one part of the interface; each column is a prototype. Tick what you would keep. You can mix: for example the world start page from A, drawing from B and the scorecard from C.</p><table><thead><tr><th></th>${P.map(p => `<th style="border-top:4px solid ${p.c}">${p.n}<span>${esc(p.idea.split('.')[0])}.</span></th>`).join('')}</tr></thead><tbody>${AREAS.map((a, i) => `<tr><td>${a}</td>${P.map(p => { const fs = F.filter(f => f.a === i && f.p === p.id); return `<td>${fs.length ? fs.map(feat).join('') : '<span class="none">Nothing special here</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>
+  <div class="notes" style="max-width:720px"><h3>Notes for the final version</h3><textarea id="note" placeholder="Anything else you liked or disliked">${esc(note)}</textarea></div>`;
+ } else {
+  const p = P.find(x => x.id === view);
+  if ($('ifr').dataset.src !== p.file) { $('ifr').src = p.file; $('ifr').dataset.src = p.file; }
+  $('open').href = p.file;
+  $('side').innerHTML = `<h2 style="color:${p.c}">${p.n}</h2><p class="idea">${esc(p.idea)}</p><p class="idea"><b>Try this:</b> ${esc(p.tip)}</p>
+   ${AREAS.map((a, i) => { const fs = F.filter(f => f.a === i && f.p === p.id); return fs.length ? `<h3>${a}</h3>${fs.map(feat).join('')}` : ''; }).join('')}
+   <div class="notes"><h3>Notes for the final version</h3><textarea id="note" placeholder="Anything else you liked or disliked">${esc(note)}</textarea></div>`;
+ }
+ if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view);
+}
+document.addEventListener('click', e => { const v = e.target.closest('[data-v]'); if (v) { view = v.dataset.v; render(); } });
+document.addEventListener('change', e => { const f = e.target.dataset.f; if (!f) return; e.target.checked ? picks.add(f) : picks.delete(f); save(); render(); });
+document.addEventListener('input', e => { if (e.target.id === 'note') { note = e.target.value; save(); } });
+const size = ph => { $('frame').classList.toggle('phone', ph); $('vPhone').setAttribute('aria-pressed', ph); $('vDesk').setAttribute('aria-pressed', !ph); };
+$('vDesk').onclick = () => size(false); $('vPhone').onclick = () => size(true);
+$('copy').onclick = () => {
+ const lines = ['My picks for the new interface:'];
+ AREAS.forEach((a, i) => { const fs = F.filter(f => f.a === i && picks.has(f.id)); if (fs.length) { lines.push('', a + ':'); fs.forEach(f => lines.push(`- ${f.t} (from ${P.find(p => p.id === f.p).n})`)); } });
+ if (note.trim()) lines.push('', 'Notes: ' + note.trim());
+ if (lines.length === 1) lines.push('(nothing ticked yet)');
+ const text = lines.join('\n'), done = () => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = 'Copied. Paste it into the project chat.'; document.body.append(t); setTimeout(() => t.remove(), 2400); };
+ navigator.clipboard ? navigator.clipboard.writeText(text).then(done, () => prompt('Copy your picks:', text)) : prompt('Copy your picks:', text);
+};
+render();
+</script>
+</body>
+</html>

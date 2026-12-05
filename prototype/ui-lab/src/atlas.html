@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype A: Atlas</title>
+<style>
+:root{--paper:#e6ede7;--ink:#17313d;--quiet:#5d7480;--contour:#8fa89b;--sea:#d3e0e4;--signal:#c8102e;--brass:#a97a22;--card:#fbfcfa;--line:#c9d5cd;
+ --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--sans:"Avenir Next","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:15px/1.45 var(--sans);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.screen{position:absolute;inset:0}.hidden{display:none!important}
+/* World start page */
+#world{display:grid;grid-template-columns:minmax(300px,380px) 1fr;background:var(--sea)}
+#world aside{background:var(--paper);padding:36px 32px;display:flex;flex-direction:column;gap:18px;overflow:auto;border-right:1px solid var(--line)}
+#world h1{font:600 40px/1.05 var(--serif);margin:0;letter-spacing:-.01em}
+#world p{margin:0;color:var(--quiet);max-width:34ch}
+#q{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);font:inherit}
+.regions{display:flex;flex-direction:column;gap:8px}
+.region{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.region b{font:600 18px var(--serif)}.region small{grid-column:1;color:var(--quiet)}
+.region .tag{grid-row:1/3;grid-column:2;align-self:center;font-size:12px;padding:3px 8px;border-radius:99px;background:var(--ink);color:#fff}
+.region[aria-disabled=true]{opacity:.6;cursor:default}.region[aria-disabled=true] .tag{background:var(--quiet)}
+.region:not([aria-disabled=true]):hover{border-color:var(--ink)}
+#globe{width:100%;height:100%;display:block}
+#globe .grat{fill:none;stroke:#b5c8cf;stroke-width:.4}
+#globe .city{fill:#8aa3ad}
+#globe .pin circle{fill:var(--signal);stroke:#fff;stroke-width:1.5}
+#globe .pin.off circle{fill:var(--quiet)}
+#globe .pin text{font:600 13px var(--sans);fill:var(--ink);paint-order:stroke;stroke:var(--sea);stroke-width:4px}
+#globe .pin{cursor:pointer}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(3.4)}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+/* Map screen */
+#mapscreen svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.contour{fill:none;stroke:var(--contour);stroke-width:.6;stroke-opacity:.45}.contour.c3{fill:#d6e0d6;stroke:none}
+.ex{fill:none;stroke:#6f7f86;stroke-width:1.6}.ex-main{stroke-width:2.2}.ex-disused,.ex-abandoned{stroke-dasharray:5 4;opacity:.6}.ex-urban{stroke:#3f8d8d}
+.town{fill:var(--card);stroke:var(--ink)}
+.tl{font:600 12px var(--sans);fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:3.5px;pointer-events:none}
+.tl.big{font:600 15px var(--serif)}
+svg.drawing{cursor:crosshair}
+.hud{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:stretch;pointer-events:none;flex-wrap:wrap}
+.hud>*{pointer-events:auto}
+.plate{background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 0 rgba(23,49,61,.08)}
+.hud .back{padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:8px}
+.hud .name{padding:6px 12px;display:flex;flex-direction:column;justify-content:center;min-width:200px}
+.hud .name input{border:0;background:none;font:600 18px var(--serif);color:var(--ink);padding:0;width:100%}
+.hud .name small{color:var(--quiet)}
+.stat{padding:6px 14px;display:flex;flex-direction:column;justify-content:center}
+.stat small{color:var(--quiet);font-size:12px}.stat b{font:600 20px var(--serif);font-variant-numeric:tabular-nums}
+.meter{height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden;width:140px}.meter i{display:block;height:100%;background:var(--ink)}
+.meter.over i{background:var(--signal)}
+.grade{font:600 28px var(--serif);width:46px;text-align:center;align-self:center}
+.hud .spacer{flex:1;pointer-events:none}
+.hud .res{padding:0 16px;background:var(--ink);color:#fff;border:0;border-radius:8px}
+.rail{position:absolute;left:12px;top:88px;display:flex;flex-direction:column;gap:4px;padding:6px}
+.rail button{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:7px 10px;border:0;border-radius:6px;background:none;text-align:left;min-width:170px}
+.rail button:hover{background:#eef2ee}.rail button[aria-pressed=true]{background:var(--ink);color:#fff}
+.rail kbd{font:12px var(--sans);opacity:.65;border:1px solid currentColor;border-radius:4px;padding:0 5px}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.glyph{width:18px;height:6px;border-radius:3px}
+.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:112px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px)}
+.hint button{background:#fff;color:var(--ink);border:0;border-radius:6px;padding:4px 12px}
+/* Line card */
+.card{position:absolute;width:300px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.card header{display:flex;gap:10px;align-items:center}.card header i{width:14px;height:14px;border-radius:3px;flex:none}
+.card header input{flex:1;border:0;font:600 18px var(--serif);background:none;color:var(--ink);min-width:0}
+.card .x{border:0;background:none;font-size:20px;line-height:1;padding:0 4px;color:var(--quiet)}
+.card dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:0}
+.card dt{font-size:12px;color:var(--quiet)}.card dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.card label{font-size:12px;color:var(--quiet);display:flex;justify-content:space-between}
+.card input[type=range]{width:100%;accent-color:var(--ink)}
+.card .row{display:flex;gap:6px;flex-wrap:wrap}
+.card .row button{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px;font-size:13px}
+.year{display:flex;align-items:center;gap:8px}.year button{width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.year b{font:600 18px var(--serif);min-width:4ch;text-align:center}
+/* Timeline */
+.timeline{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 16px 12px;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
+.timeline .play{width:40px;height:40px;border-radius:50%;border:0;background:var(--brass);color:#fff;font-size:15px;grid-row:1/3}
+.timeline .label{display:flex;justify-content:space-between;font-size:13px;color:var(--quiet)}
+.timeline .label b{font:600 17px var(--serif);color:var(--ink)}
+.track{position:relative;height:38px}
+.track input{position:absolute;left:0;right:0;top:0;height:20px;width:100%;margin:0;accent-color:var(--brass);z-index:2;background:none}
+.tick{position:absolute;top:0;width:3px;height:12px;border-radius:2px;transform:translateX(-1px)}
+.years{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;font-size:11px;color:var(--quiet);pointer-events:none}
+/* Results drawer */
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--card);border-left:1px solid var(--line);padding:22px 24px;overflow:auto;transform:translateX(100%);transition:transform .25s ease;z-index:5}
+.drawer.open{transform:none}
+.drawer h2{font:600 26px var(--serif);margin:0 0 4px}.drawer h3{font:600 17px var(--serif);margin:22px 0 8px}
+.drawer table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.drawer td,.drawer th{padding:5px 0;border-bottom:1px solid var(--line);text-align:left}.drawer td+td,.drawer th+th{text-align:right}
+.drawer .close{position:absolute;top:16px;right:16px;border:0;background:none;font-size:22px}
+.note{font-size:12px;color:var(--quiet)}
+@media (max-width:760px){
+ #world{grid-template-columns:1fr;grid-template-rows:auto 1fr}#world aside{padding:20px;border:0}#world h1{font-size:30px}
+ .rail{top:auto;bottom:118px;left:12px;right:12px;flex-direction:row;overflow-x:auto}.rail button{min-width:auto;grid-template-columns:18px auto}.rail kbd,.rail hr{display:none}
+ .hud .name{min-width:0;flex:1}.stat.cost,.hud .res{display:none}.card{left:12px!important;right:12px;width:auto;top:auto!important;bottom:178px}
+ .hint{bottom:178px}
+}
+</style>
+</head>
+<body>
+<section id="world" class="screen" aria-label="Choose a region">
+ <aside>
+  <h1>Where will you build?</h1>
+  <p>Pick a region to plan railways on. Each region starts from the lines and services that run there today.</p>
+  <input id="q" type="search" placeholder="Search regions" aria-label="Search regions">
+  <div class="regions" id="regions"></div>
+  <p class="note">Prototype A. Only the Colorado sketch region runs inside this preview. Switzerland opens in the live app. City dots are illustrative.</p>
+ </aside>
+ <svg id="globe" viewBox="-180 -84 360 152" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map with regions to choose"></svg>
+</section>
+
+<section id="mapscreen" class="screen hidden" aria-label="Map">
+ <svg id="map" role="application" aria-label="Map of Colorado. Choose a tool, then click towns to add stations.">
+  <g id="gTerrain"></g><g id="gExist"></g><g id="gFuture"></g><g id="gLines"></g><g id="gTowns"></g><g id="gPreview"></g><g id="gLabels"></g>
+ </svg>
+ <div class="hud">
+  <button class="back plate" id="back" title="Back to the world">World</button>
+  <div class="name plate"><input id="pname" aria-label="Proposal name"><small id="pmeta"></small></div>
+  <div class="stat plate"><small>Riders a day in <span class="yy"></span></small><b id="hRiders">0</b></div>
+  <div class="stat plate"><small>Built by <span class="yy"></span>, of a $20B budget</small><b id="hCap">$0M</b><div class="meter" id="hMeter"><i></i></div></div>
+  <div class="stat plate cost" style="flex-direction:row;gap:10px"><div style="display:flex;flex-direction:column;justify-content:center"><small>Cost per trip</small><b id="hTrip">–</b></div><div class="grade" id="hGrade" title="Grade from lifetime cost per trip">–</div></div>
+  <div class="spacer"></div>
+  <button class="res" id="openRes">Results</button>
+ </div>
+ <nav class="rail plate" id="rail" aria-label="Tools"></nav>
+ <div id="hint"></div>
+ <div class="card plate hidden" id="card" data-nopan></div>
+ <div class="timeline plate">
+  <button class="play" id="play" aria-label="Play the construction timeline">▶</button>
+  <div class="label"><span>Construction timeline. Drag to see the network open year by year.</span><b id="tYear"></b></div>
+  <div class="track"><div id="ticks"></div><input type="range" id="year" min="2027" max="2050" step="1" aria-label="Year"><div class="years"><span>2027</span><span>2035</span><span>2043</span><span>2050</span></div></div>
+ </div>
+ <aside class="drawer" id="drawer" aria-label="Results"></aside>
+</section>
+
+<script>
+/*ENGINE*/
+/*KIT*/
+{
+const $ = id => document.getElementById(id);
+// ---------- World start page ----------
+const REGIONS = [
+ { id: 'colorado', n: 'Colorado', d: 'Front Range cities and mountain resorts', lon: -105.5, lat: 39, tag: 'Play here' },
+ { id: 'switzerland', n: 'Switzerland', d: 'A dense national network', lon: 8.2, lat: 46.8, tag: 'Live app', href: 'https://railsimulator.pages.dev' },
+ { id: 'netherlands', n: 'Netherlands', d: 'Proposed in decision 0031', lon: 5.3, lat: 52.2, tag: 'Proposed', off: true },
+];
+// Illustrative city dots: [lon, lat, size]. Approximate positions of large metro areas.
+const CITIES = [[-74,40.7,3],[-118.2,34,3],[-87.6,41.9,2.5],[-95.4,29.8,2],[-99.1,19.4,3],[-46.6,-23.5,3],[-58.4,-34.6,2.5],[-43.2,-22.9,2.2],[-77,-12,2],[-74.1,4.7,2],[-79.4,43.7,2],[-122.4,37.8,2],[-123.1,49.3,1.5],[-80.2,25.8,2],[-84.4,33.7,2],[-104.99,39.74,1.6],[-0.1,51.5,2.8],[2.35,48.9,2.8],[13.4,52.5,2],[-3.7,40.4,2],[12.5,41.9,2],[37.6,55.8,2.8],[28.9,41,2.6],[31.2,30,2.8],[3.4,6.5,2.6],[36.8,-1.3,2],[18.4,-33.9,1.8],[28,-26.2,2.2],[46.7,24.7,2],[51.4,35.7,2.4],[55.3,25.2,2],[67,24.9,2.8],[72.9,19.1,3],[77.2,28.6,3],[88.4,22.6,2.8],[90.4,23.8,2.8],[80.3,13.1,2.2],[77.6,13,2.2],[100.5,13.8,2.4],[106.8,-6.2,2.8],[103.8,1.35,2],[121,14.6,2.6],[106.7,10.8,2.2],[116.4,39.9,3],[121.5,31.2,3],[113.3,23.1,2.8],[114.1,22.4,2.2],[104.1,30.7,2.4],[126.9,37.6,2.8],[139.7,35.7,3.2],[135.5,34.7,2.6],[151.2,-33.9,2],[144.96,-37.8,2],[174.8,-36.8,1.4],[8.5,47.4,1.6],[4.9,52.4,1.8],[16.4,48.2,1.6],[19,47.5,1.6],[21,52.2,1.8],[30.5,50.5,2],[24.9,60.2,1.2],[18.1,59.3,1.4],[10.8,59.9,1.2],[12.6,55.7,1.4],[-9.1,38.7,1.6],[44.4,33.3,2.2],[39.2,21.5,1.8],[32.6,0.3,1.8],[38.7,9,2],[-17.4,14.7,1.6],[-7.6,33.6,1.8],[-66.9,10.5,1.8],[-70.7,-33.4,2],[-47.9,-15.8,1.6],[-56.2,-34.9,1.2],[-90.5,14.6,1.6],[-71.1,42.4,2],[-77,38.9,2],[-75.2,39.95,2],[-112.1,33.4,2],[-96.8,32.8,2.2],[-93.3,45,1.6],[-73.6,45.5,1.8],[149.1,-35.3,1],[115.9,-32,1.4],[153,-27.5,1.6],[127,43.9,1.6],[123.4,41.8,2],[117.2,39.1,2.4],[108.9,34.3,2.2],[114.3,30.6,2.4],[118.8,32,2.2],[120.2,30.3,2.2],[126.6,45.8,2],[69.3,41.3,1.8],[71.4,51.2,1.2],[74.3,31.5,2.4],[85.3,27.7,1.6],[96.2,16.8,2]];
+function drawWorld() {
+ let s = '';
+ for (let lon = -180; lon <= 180; lon += 30) s += `<path class="grat" d="M${lon} -84V68"/>`;
+ for (let lat = -60; lat <= 80; lat += 20) s += `<path class="grat" d="M-180 ${-lat}H180"/>`;
+ s += CITIES.map(([lon, lat, r]) => `<circle class="city" cx="${lon}" cy="${-lat}" r="${r * .55}" opacity="${.35 + r * .15}"/>`).join('');
+ s += REGIONS.map(r => `<g class="pin ${r.off ? 'off' : ''}" data-region="${r.id}" tabindex="0" role="button" aria-label="${esc(r.n)}">${r.off ? '' : `<circle class="pulse" cx="${r.lon}" cy="${-r.lat}" r="2.4" fill="none" stroke="var(--signal)" stroke-width=".6" style="fill:none"/>`}<circle cx="${r.lon}" cy="${-r.lat}" r="2.4"/><text x="${r.lon + 4}" y="${-r.lat + 1.6}" style="font-size:5px;stroke-width:1.4px">${esc(r.n)}</text></g>`).join('');
+ $('globe').innerHTML = s;
+}
+function listRegions() {
+ const q = $('q').value.trim().toLowerCase();
+ $('regions').innerHTML = REGIONS.filter(r => !q || (r.n + r.d).toLowerCase().includes(q)).map(r => `<button class="region" data-region="${r.id}" ${r.off ? 'aria-disabled="true"' : ''}><b>${esc(r.n)}</b><span class="tag">${r.tag}</span><small>${esc(r.d)}</small></button>`).join('') || '<p>No region by that name yet.</p>';
+}
+function pickRegion(id) {
+ const r = REGIONS.find(x => x.id === id); if (!r || r.off) return;
+ if (r.href) { window.open(r.href, '_blank', 'noopener'); return; }
+ $('world').classList.add('hidden'); $('mapscreen').classList.remove('hidden'); pz.set(); render();
+}
+document.addEventListener('click', e => { const r = e.target.closest('[data-region]'); if (r) pickRegion(r.dataset.region); });
+document.addEventListener('keydown', e => { const r = e.target.closest && e.target.closest('.pin'); if (r && e.key === 'Enter') pickRegion(r.dataset.region); });
+$('q').oninput = listRegions;
+$('back').onclick = () => { $('mapscreen').classList.add('hidden'); $('world').classList.remove('hidden'); };
+
+// ---------- Proposal state ----------
+const prop = colorize(clone(SAMPLES[0]));
+prop.lines.forEach((l, i) => l.open = [2031, 2034, 2029][i] || 2032);
+let tool = 'select', sel = -1, drawing = -1, hover = null, year = 2040, S = null;
+const vb = { x: 280, y: 110, w: 720, h: 600 };
+const svg = $('map');
+const k = () => Math.max(0.4, vb.w / 1000);
+const pz = panZoom(svg, vb, () => { drawTowns(); drawLines(); placeCard(); });
+$('gTerrain').innerHTML = terrainSvg(); $('gExist').innerHTML = existingSvg();
+
+const TOOLS = [['select', 'Select', 'V'], ...DRAWABLE.map(m => [m, MODES[m].n, MODE_KEY[m]]), ['delete', 'Remove line', 'X']];
+function drawRail() {
+ $('rail').innerHTML = TOOLS.map(([id, n, k], i) => (i === TOOLS.length - 1 ? '<hr>' : '') + `<button aria-pressed="${tool === id}" data-tool="${id}" title="${MODE_HINT[id] || ''}"><span class="glyph" style="background:${MODES[id] ? MODES[id].col : 'transparent'};${id === 'select' ? 'border:2px solid currentColor;height:12px;width:12px;border-radius:2px' : id === 'delete' ? 'border-top:2px solid currentColor;height:2px;border-radius:0' : ''}"></span>${n}<kbd>${k}</kbd></button>`).join('');
+}
+$('rail').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); };
+function setTool(t) { finish(); tool = t; render(); }
+function drawTowns() {
+ const kk = k();
+ $('gTowns').innerHTML = TOWNS.map(t => `<circle class="town" cx="${X(t.lon)}" cy="${Y(t.lat)}" r="${(2.4 + Math.sqrt(t.pop) / 110) * kk}" stroke-width="${1.3 * kk}"/>`).join('');
+ $('gLabels').innerHTML = TOWNS.filter(t => t.pop > 4000 || vb.w < 500).map(t => { const big = t.pop > 90000; return `<text class="tl ${big ? 'big' : ''}" x="${X(t.lon) + 7 * kk}" y="${Y(t.lat) - 5 * kk}" style="font-size:${(big ? 15 : 12) * kk}px;stroke-width:${3.5 * kk}px">${esc(t.n)}</text>`; }).join('');
+}
+function drawLines() {
+ const kk = k(); let s = '', f = '';
+ prop.lines.forEach((l, i) => { if (!l.st.length) return; const d = pathD(stPts(l)), w = (l.mode === 'hsr' ? 7 : l.mode === 'reg' ? 5.5 : 4) * kk;
+  if (l.open > year && drawing !== i) { f += `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${w * .6}" stroke-dasharray="${3 * kk} ${5 * kk}" opacity=".7" data-line="${i}" data-nopan style="cursor:pointer"/>`; return; }
+  s += `<path d="${d}" fill="none" stroke="var(--paper)" stroke-width="${w + 4 * kk}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${l.color}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" data-line="${i}" data-nopan style="cursor:pointer" opacity="${sel < 0 || sel === i ? 1 : .5}"/>`;
+  if (l.mode === 'hsr') s += `<path d="${d}" fill="none" stroke="#fff" stroke-width="${1.2 * kk}" stroke-dasharray="${8 * kk} ${8 * kk}" pointer-events="none"/>`;
+  l.st.forEach(p => s += `<circle cx="${X(p.lon)}" cy="${Y(p.lat)}" r="${(l.mode === 'tram' ? 3.2 : 4.6) * kk}" fill="#fff" stroke="${l.color}" stroke-width="${2.2 * kk}" pointer-events="none"/>`); });
+ $('gLines').innerHTML = s; $('gFuture').innerHTML = f;
+ if (drawing >= 0 && hover && prop.lines[drawing].st.length) { const a = prop.lines[drawing].st.at(-1); $('gPreview').innerHTML = `<line x1="${X(a.lon)}" y1="${Y(a.lat)}" x2="${hover.x}" y2="${hover.y}" stroke="${prop.lines[drawing].color}" stroke-width="${4 * kk}" stroke-dasharray="${6 * kk} ${5 * kk}"/>`; } else $('gPreview').innerHTML = '';
+ svg.classList.toggle('drawing', MODES[tool] !== undefined);
+}
+function renderHud() {
+ const open = prop.lines.filter(l => l.open <= year);
+ S = score(open);
+ const R = S.R, cap = R.capex;
+ document.querySelectorAll('.yy').forEach(e => e.textContent = year);
+ $('hRiders').textContent = fmt(R.total); $('hCap').textContent = money(cap);
+ $('hMeter').classList.toggle('over', cap > 20000); $('hMeter').firstElementChild.style.width = Math.min(100, cap / 200) + '%';
+ $('hTrip').textContent = S.live.length ? (R.perTrip < 0 ? 'Covered' : '$' + R.perTrip.toFixed(2)) : '–'; $('hGrade').textContent = S.grade;
+ $('pname').value = prop.name; $('pmeta').textContent = `${prop.lines.length} lines, ${open.length} open by ${year}`;
+ $('year').value = year; $('tYear').textContent = year;
+ $('ticks').innerHTML = prop.lines.map(l => `<span class="tick" title="${esc(l.name)} opens ${l.open}" style="left:${(l.open - 2027) / 23 * 100}%;background:${l.color}"></span>`).join('');
+}
+function placeCard() {
+ const c = $('card'); if (sel < 0 || drawing >= 0 || !prop.lines[sel] || !prop.lines[sel].st.length) { c.classList.add('hidden'); return; }
+ c.classList.remove('hidden');
+ const l = prop.lines[sel], pts = stPts(l), mx = Math.max(...pts.map(p => p[0])), my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+ const r = svg.getBoundingClientRect(), sx = (mx - vb.x) / vb.w * r.width + 24, sy = (my - vb.y) / vb.h * r.height - 120;
+ c.style.left = Math.max(200, Math.min(r.width - 312, sx)) + 'px'; c.style.top = Math.max(84, Math.min(r.height - c.offsetHeight - 110, sy)) + 'px';
+}
+function renderCard() {
+ if (sel < 0 || !prop.lines[sel]) { placeCard(); return; }
+ const l = prop.lines[sel], a = analyzeLine(l, REGION), rid = S.riders.get(l);
+ $('card').innerHTML = `<header><i style="background:${l.color}"></i><input value="${esc(l.name)}" data-f="name" aria-label="Line name"><button class="x" data-act="close" aria-label="Close">×</button></header>
+  <div class="note">${MODES[l.mode].n}. ${l.st.length} stations, ${a.len.toFixed(0)} km, ${Math.round(a.time)} min end to end.</div>
+  <dl><dt>Riders a day</dt><dd>${rid === undefined ? 'Opens ' + l.open : fmt(rid)}</dd><dt>Capital cost</dt><dd>${money(a.capex)}</dd><dt>Tunnels</dt><dd>${a.tunnel ? a.tunnel.toFixed(1) + ' km' : 'None'}</dd><dt>Trains needed</dt><dd>${a.fleet}</dd></dl>
+  <label for="hw">Train every <b>${l.hw} min</b></label><input type="range" id="hw" min="0" max="7" step="1" value="${[5, 8, 10, 15, 20, 30, 60, 120].indexOf(l.hw)}" data-f="hw">
+  <label>Opens in</label><div class="year"><button data-act="y-">−</button><b>${l.open}</b><button data-act="y+">+</button><span class="note">Build time is a placeholder.</span></div>
+  <div class="row"><button data-act="extend">Add stations</button><button data-act="pop">Remove last station</button><button data-act="del">Delete line</button></div>`;
+ placeCard();
+}
+$('card').addEventListener('input', e => { const l = prop.lines[sel], f = e.target.dataset.f; if (f === 'name') { l.name = e.target.value; return; } if (f === 'hw') { l.hw = [5, 8, 10, 15, 20, 30, 60, 120][+e.target.value]; render(); } });
+$('card').addEventListener('click', e => { const a = e.target.dataset.act, l = prop.lines[sel]; if (!a) return;
+ if (a === 'close') sel = -1; if (a === 'y-') l.open = Math.max(2027, l.open - 1); if (a === 'y+') l.open = Math.min(2050, l.open + 1);
+ if (a === 'extend') { tool = l.mode; drawing = sel; } if (a === 'pop') l.st.pop(); if (a === 'del') { prop.lines.splice(sel, 1); sel = -1; } render(); });
+function renderHint() {
+ if (drawing < 0 && !MODES[tool]) { $('hint').innerHTML = ''; return; }
+ const l = drawing >= 0 ? prop.lines[drawing] : null;
+ $('hint').innerHTML = `<div class="hint" data-nopan><span>${l ? `Drawing <b>${esc(l.name)}</b>, ${l.st.length} stations. Click towns or open ground to add stations.` : `Click a town to start a ${MODES[tool].n.toLowerCase()} line.`}</span>${l ? '<button id="done">Done</button>' : ''}</div>`;
+ if (l) $('done').onclick = () => { finish(); render(); };
+}
+function renderDrawer() {
+ const R = S.R, top = R.pairs.slice().sort((a, b) => b.T - a.T).slice(0, 8);
+ $('drawer').innerHTML = `<button class="close" id="closeRes" aria-label="Close results">×</button><h2>Results in ${year}</h2><p class="note">The proposal alone, on the sketch region. The live app also shows today's services and the change.</p>
+ <table><tr><td>Riders a day</td><td>${fmt(R.total)}</td></tr><tr><td>Capital cost</td><td>${money(R.capex)}</td></tr><tr><td>Operating cost a year</td><td>${money(R.opex)}</td></tr><tr><td>Fares a year</td><td>${money(R.revY)}</td></tr><tr><td>Farebox recovery</td><td>${Math.round(R.recovery * 100)}%</td></tr><tr><td>Lifetime cost per trip</td><td>${S.live.length ? '$' + R.perTrip.toFixed(2) : '–'}</td></tr><tr><td>CO2 avoided a year</td><td>${fmt(R.co2)} t</td></tr></table>
+ <h3>Lines</h3><table>${S.live.map(l => `<tr><td><span style="color:${l.color}">■</span> ${esc(l.name)}</td><td>${fmt(S.riders.get(l))}</td></tr>`).join('') || '<tr><td>No lines open yet</td><td></td></tr>'}</table>
+ <h3>Busiest trips</h3><table><tr><th>Trip</th><th>A day</th></tr>${top.map(p => `<tr><td>${esc(p.a.name)} to ${esc(p.b.name)}</td><td>${fmt(p.T)}</td></tr>`).join('')}</table>`;
+ $('closeRes').onclick = () => $('drawer').classList.remove('open');
+}
+$('openRes').onclick = () => $('drawer').classList.toggle('open');
+function render() { renderHud(); drawRail(); drawTowns(); drawLines(); renderHint(); renderCard(); renderDrawer(); }
+
+// ---------- Drawing ----------
+function finish() { if (drawing < 0) return; const l = prop.lines[drawing]; if (l.st.length < 2) { prop.lines.splice(drawing, 1); sel = -1; } else sel = drawing; drawing = -1; hover = null; }
+svg.addEventListener('click', e => {
+ if (svg.dataset.dragged) return;
+ const lineEl = e.target.closest('[data-line]');
+ if (tool === 'select' || tool === 'delete') {
+  if (lineEl) { const i = +lineEl.dataset.line; if (tool === 'delete') { prop.lines.splice(i, 1); sel = -1; } else sel = i; } else sel = -1;
+  render(); return;
+ }
+ const p = pz.toMap(e.clientX, e.clientY), t = nearestTown(p.x, p.y, 14 * vb.w / svg.clientWidth);
+ const st = t ? T(t.id) : F(`${(nearestTown(p.x, p.y, 1e9) || {}).n || 'New'} stop`, +LON(p.x).toFixed(4), +LAT(p.y).toFixed(4));
+ if (drawing < 0) { const n = prop.lines.filter(l => l.mode === tool).length; prop.lines.push({ name: `${MODES[tool].n} line ${n + 1}`, mode: tool, hw: MODES[tool].hw, hours: 18, color: PALETTE[tool][n % 3], st: [], open: year }); drawing = sel = prop.lines.length - 1; }
+ prop.lines[drawing].st.push(st); render();
+});
+svg.addEventListener('pointermove', e => { if (drawing < 0) return; hover = pz.toMap(e.clientX, e.clientY); drawLines(); });
+$('pname').oninput = e => prop.name = e.target.value;
+window.addEventListener('keydown', e => {
+ if (e.target.matches('input')) return;
+ if (e.key === 'Enter' || e.key === 'Escape') { finish(); tool = 'select'; render(); return; }
+ if (e.key === 'Backspace' && drawing >= 0) { prop.lines[drawing].st.pop(); render(); return; }
+ const t = TOOLS.find(x => x[2].toLowerCase() === e.key.toLowerCase()); if (t) setTool(t[0]);
+});
+// ---------- Timeline ----------
+$('year').oninput = e => { year = +e.target.value; render(); };
+let timer = null;
+$('play').onclick = () => { if (timer) { clearInterval(timer); timer = null; $('play').textContent = '▶'; return; }
+ if (year >= 2050) year = 2027; $('play').textContent = '❚❚';
+ timer = setInterval(() => { year++; render(); if (year >= 2050) { clearInterval(timer); timer = null; $('play').textContent = '▶'; } }, 450); };
+drawWorld(); listRegions();
+if (location.hash === '#map') pickRegion('colorado');
+}
+</script>
+</body>
+</html>

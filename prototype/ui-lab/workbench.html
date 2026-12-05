@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype C: Planner's workbench</title>
+<style>
+:root{--paper:#fbfcfd;--grid:#e3e9f0;--ink:#1b2a41;--quiet:#617089;--rule:#cfd8e3;--hl:#e8a400;--hlbg:#fff6dc;--good:#1d7a4f;--bad:#b42318;
+ --font:"IBM Plex Sans","Segoe UI",Roboto,system-ui,sans-serif;--cond:"IBM Plex Sans Condensed","Arial Narrow","Roboto Condensed",var(--font)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:13px/1.4 var(--font)}
+body{display:grid;grid-template-rows:44px 1fr;height:100vh;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--rule);background:#fff;border-radius:3px;padding:3px 9px}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--hl);outline-offset:1px}
+select,input[type=text]{border:1px solid var(--rule);border-radius:3px;padding:3px 6px;background:#fff}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+header.top{display:flex;align-items:center;gap:14px;padding:0 12px;border-bottom:1px solid var(--rule);background:#fff}
+header.top b{font-family:var(--cond);font-size:15px;letter-spacing:.01em}
+#pname{width:230px;font-weight:600}
+.tabs{display:flex;gap:0;margin-left:8px}.tabs button{border-radius:0;margin-left:-1px}.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs button:first-child{border-radius:3px 0 0 3px}.tabs button:last-child{border-radius:0 3px 3px 0}
+.top .sp{flex:1}.top label{display:flex;gap:6px;align-items:center}
+main{display:grid;grid-template-columns:350px 1fr 360px;min-height:0}
+section{min-height:0;overflow:auto}
+.pane{border-right:1px solid var(--rule)}.right{border-left:1px solid var(--rule);border-right:0}
+h2{font:600 11px var(--cond);color:var(--quiet);margin:0;padding:10px 12px 6px;letter-spacing:.04em;border-top:1px solid var(--rule);background:#f4f7fa;position:sticky;top:0;z-index:1}
+h2:first-child{border-top:0}
+table{width:100%;border-collapse:collapse}
+td,th{padding:4px 6px;border-bottom:1px solid var(--grid);text-align:left;white-space:nowrap}
+th{font:600 11px var(--cond);color:var(--quiet)}
+tr.sel td{background:var(--hlbg)}
+tr[data-sel]{cursor:pointer}tr[data-sel]:hover td{background:#f3f6f9}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.form{display:grid;grid-template-columns:96px 1fr;gap:6px 8px;padding:10px 12px;align-items:center}
+.form label{color:var(--quiet)}
+.bands td{padding:3px 4px}.bands select{width:100%}
+.note{color:var(--quiet);font-size:12px;padding:6px 12px;margin:0}
+.tools{display:flex;gap:6px;padding:8px 12px;flex-wrap:wrap}
+.center{display:grid;grid-template-rows:1fr 230px;min-height:0}
+.mapwrap{position:relative;min-height:0;background:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:40px 40px}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.contour{fill:none;stroke:#9fb0c4;stroke-width:.5;stroke-opacity:.5}.contour.c3{fill:#eef2f6;stroke:none}
+.ex{fill:none;stroke:#8a97a8;stroke-width:1.4}.ex-disused,.ex-abandoned{stroke-dasharray:4 3}.ex-urban{stroke:#5a8fa0}
+.town{fill:#fff;stroke:var(--ink)}
+.tl{font:500 11px var(--font);fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:3px;pointer-events:none}
+.maptools{position:absolute;top:8px;left:8px;display:flex;gap:4px;background:#fff;border:1px solid var(--rule);padding:4px;border-radius:3px}
+.maptools button[aria-pressed=true]{background:var(--ink);color:#fff}
+.coords{position:absolute;bottom:6px;right:8px;color:var(--quiet);font-size:11px;font-variant-numeric:tabular-nums;background:#fffc;padding:1px 4px}
+.bottom{border-top:1px solid var(--rule);display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.bottom>div{overflow:auto;min-height:0}.bottom>div+div{border-left:1px solid var(--rule)}
+#prof{width:100%;height:180px;display:block}
+.delta.up{color:var(--good)}.delta.down{color:var(--bad)}
+.bar{height:12px;background:var(--ink);border-radius:1px}
+.stack{display:flex;height:16px;margin:4px 12px 2px;border:1px solid var(--rule)}.stack i{display:block;height:100%}
+.legend{display:flex;gap:12px;padding:2px 12px 8px;color:var(--quiet);font-size:12px}
+.icon{border:0;background:none;padding:0 3px;color:var(--quiet)}.icon:hover{color:var(--ink)}
+@media (max-width:1100px){main{grid-template-columns:300px 1fr}.right{display:none}}
+@media (max-width:760px){body{overflow:auto;height:auto}main{grid-template-columns:1fr}.center{grid-template-rows:60vh auto}.bottom{grid-template-columns:1fr}.right{display:block}}
+</style>
+</head>
+<body>
+<header class="top">
+ <b>Rail workbench</b>
+ <input type="text" id="pname" aria-label="Proposal name">
+ <div class="tabs" id="tabs" role="group" aria-label="Scenarios"></div>
+ <button id="dup" title="Copy this scenario into a new one">Duplicate scenario</button>
+ <span class="sp"></span>
+ <label><input type="checkbox" id="cmp" checked> Compare with <span id="cmpName"></span></label>
+ <button id="csv">Export CSV</button>
+</header>
+<main>
+ <section class="pane">
+  <h2>Lines</h2>
+  <table id="lines"></table>
+  <div class="tools"><select id="newMode" aria-label="Mode for a new line"></select><button id="newLine">New line</button></div>
+  <div id="editor"></div>
+ </section>
+ <section class="center">
+  <div class="mapwrap">
+   <svg id="map" role="application" aria-label="Map"><g id="gTerrain"></g><g id="gExist"></g><g id="gLines"></g><g id="gTowns"></g><g id="gLabels"></g></svg>
+   <div class="maptools" role="group" aria-label="Map tools"><button id="tSel" aria-pressed="true">Select</button><button id="tAdd" aria-pressed="false">Add stations to line</button><label style="display:flex;gap:4px;align-items:center;padding:0 6px"><input type="checkbox" id="showEx" checked> Today's railways</label></div>
+   <div class="coords" id="coords"></div>
+  </div>
+  <div class="bottom">
+   <div><h2>Profile</h2><svg id="prof" aria-label="Elevation of the selected line's stations"></svg></div>
+   <div><h2>Segments</h2><table id="segs"></table></div>
+  </div>
+ </section>
+ <section class="pane right" id="score"></section>
+</main>
+<script>
+// Generated from packages/engine/src by scripts/ui-lab.mjs. Do not edit here.
+const { COLORADO, RANGES: COLORADO_RANGES } = (() => {
+// Colorado demo region. Hand-entered approximations, not OpenStreetMap data (see docs/data-sources.md).
+// Populations, elevations (m) and visitor multipliers are placeholders.
+
+const PLACES          = ([
+  ['den', 'Denver', -104.99, 39.74, 715000, 1609, 0.3], ['dia', 'Denver Airport', -104.67, 39.86, 60000, 1650, 0],
+  ['aur', 'Aurora', -104.83, 39.73, 390000, 1650, 0], ['lak', 'Lakewood', -105.08, 39.70, 156000, 1660, 0],
+  ['gol', 'Golden', -105.22, 39.76, 20000, 1730, 0.3], ['bou', 'Boulder', -105.27, 40.01, 105000, 1655, 0.3],
+  ['lon', 'Longmont', -105.10, 40.17, 100000, 1520, 0], ['lov', 'Loveland', -105.07, 40.40, 76000, 1530, 0],
+  ['foc', 'Fort Collins', -105.08, 40.59, 170000, 1525, 0.1], ['gre', 'Greeley', -104.71, 40.42, 108000, 1430, 0],
+  ['cas', 'Castle Rock', -104.86, 39.37, 75000, 1890, 0], ['cos', 'Colorado Springs', -104.82, 38.83, 480000, 1840, 0.2],
+  ['pue', 'Pueblo', -104.61, 38.25, 111000, 1430, 0], ['wop', 'Woodland Park', -105.06, 38.99, 8000, 2580, 0.5],
+  ['can', 'Cañon City', -105.24, 38.44, 17000, 1630, 0.5], ['ids', 'Idaho Springs', -105.51, 39.74, 1800, 2300, 2],
+  ['geo', 'Georgetown', -105.70, 39.71, 1100, 2600, 1.5], ['sil', 'Silverthorne', -106.07, 39.63, 5000, 2650, 2],
+  ['key', 'Keystone', -105.97, 39.60, 1300, 2830, 4], ['fri', 'Frisco', -106.10, 39.57, 3000, 2770, 2],
+  ['bre', 'Breckenridge', -106.04, 39.48, 5100, 2925, 4], ['cop', 'Copper Mountain', -106.15, 39.50, 400, 2960, 6],
+  ['vai', 'Vail', -106.37, 39.64, 4900, 2500, 4], ['avo', 'Avon', -106.52, 39.63, 6000, 2280, 2.5],
+  ['eag', 'Eagle', -106.83, 39.66, 7000, 1990, 0.5], ['gws', 'Glenwood Springs', -107.32, 39.55, 10000, 1760, 2],
+  ['rif', 'Rifle', -107.78, 39.53, 10000, 1630, 0.2], ['asp', 'Aspen', -106.82, 39.19, 7000, 2410, 4],
+  ['lea', 'Leadville', -106.29, 39.25, 2600, 3094, 1], ['fai', 'Fairplay', -106.00, 39.22, 700, 3030, 1],
+  ['bvi', 'Buena Vista', -106.13, 38.84, 2900, 2430, 1.5], ['sal', 'Salida', -105.99, 38.53, 5700, 2140, 1.5],
+  ['wip', 'Winter Park', -105.78, 39.89, 1000, 2740, 4], ['gra', 'Granby', -105.94, 40.09, 2100, 2430, 1.5],
+  ['kre', 'Kremmling', -106.39, 40.06, 1500, 2240, 0.5], ['ste', 'Steamboat Springs', -106.83, 40.48, 13000, 2050, 2.5],
+  ['est', 'Estes Park', -105.52, 40.38, 5900, 2290, 3],
+]         ).map(([id, n, lon, lat, pop, el, vis]) => ({ id, n, lon, lat, pop, el, vis }));
+
+/** Mountain ranges as Gaussian bumps: lon, lat, spread in degrees (x, y), height 0..1, label. Placeholders. */
+const RANGES                 = [
+  [-105.66, 39.95, 0.17, 0.62, 1, 'Front Range'], [-105.62, 39.45, 0.2, 0.3, 0.8, ''], [-106.2, 39.95, 0.13, 0.35, 0.8, 'Gore Range'],
+  [-106.12, 39.33, 0.11, 0.32, 1, 'Tenmile and Mosquito'], [-106.42, 38.95, 0.12, 0.5, 1, 'Sawatch Range'], [-107.0, 39.1, 0.18, 0.25, 0.95, 'Elk Mountains'],
+  [-107.25, 39.95, 0.28, 0.2, 0.6, 'Flat Tops'], [-105.05, 38.82, 0.1, 0.11, 0.9, 'Pikes Peak'], [-106.6, 40.55, 0.1, 0.35, 0.6, 'Park Range'],
+  [-105.75, 40.4, 0.2, 0.18, 0.8, ''], [-105.3, 38.1, 0.1, 0.18, 0.6, 'Wet Mountains'],
+];
+
+const terrain = rangesTerrain(RANGES);
+
+/** CAL-003: seasonal profile per town. Placeholder assignments; CAL-008 fits the profiles themselves, not which town uses which. */
+const PROFILE_OF                         = {
+  den: 'commute', aur: 'commute', lak: 'commute', gol: 'commute', bou: 'commute', lon: 'commute', lov: 'commute', foc: 'commute',
+  gre: 'commute', cas: 'commute', cos: 'commute', pue: 'commute', dia: 'intercity',
+  ids: 'resort', geo: 'resort', sil: 'resort', key: 'resort', fri: 'resort', bre: 'resort', cop: 'resort', vai: 'resort', avo: 'resort',
+  gws: 'resort', asp: 'resort', bvi: 'resort', sal: 'resort', wip: 'resort', gra: 'resort', ste: 'resort', est: 'resort',
+};
+for (const p of PLACES) p.prof = PROFILE_OF[p.id] ?? 'flat'; // every place gets one, so all places keep one object shape (WEB-013)
+
+const byId = Object.fromEntries(PLACES.map((p) => [p.id, p]));
+const P = (id        )                   => [byId[id].lon, byId[id].lat];
+
+const RAILWAYS            = [
+  { n: 'BNSF Front Range (freight)', k: 'main', p: [P('foc'), P('lov'), P('lon'), [-105.05, 39.95], P('den')] },
+  { n: 'Joint Line (freight)', k: 'main', p: [P('den'), [-104.92, 39.55], P('cas'), [-104.88, 39.1], P('cos'), [-104.7, 38.5], P('pue')] },
+  { n: 'UP Greeley Sub (freight)', k: 'main', p: [P('gre'), [-104.78, 40.1], [-104.92, 39.85], P('den')] },
+  { n: 'Moffat Route (California Zephyr)', k: 'main', p: [P('den'), [-105.18, 39.88], [-105.48, 39.93], [-105.64, 39.91], P('wip'), P('gra'), P('kre'), [-106.7, 39.87], [-107.07, 39.65], P('gws'), P('rif')] },
+  { n: 'Craig Branch (freight)', k: 'main', p: [[-106.7, 39.87], [-106.82, 40.2], P('ste')] },
+  { n: 'Tennessee Pass Line (dormant)', k: 'disused', p: [[-107.07, 39.65], P('eag'), P('avo'), [-106.43, 39.59], [-106.31, 39.36], P('lea'), P('bvi'), P('sal'), P('can'), P('pue')] },
+  { n: 'Georgetown Loop (heritage)', k: 'heritage', p: [P('geo'), [-105.73, 39.70]] },
+  { n: 'RTD A Line', k: 'urban', p: [P('den'), [-104.8, 39.79], P('dia')] },
+  { n: 'RTD W Line', k: 'urban', p: [P('den'), P('lak'), [-105.16, 39.73], P('gol')] },
+  { n: 'RTD B Line', k: 'urban', p: [P('den'), [-105.03, 39.86]] },
+  { n: 'RTD R Line', k: 'urban', p: [[-104.88, 39.6], [-104.85, 39.68], P('aur'), [-104.79, 39.76]] },
+  { n: 'RTD light rail south', k: 'urban', p: [P('den'), [-104.99, 39.66], [-104.92, 39.58], [-104.88, 39.55]] },
+];
+
+// SIM-041: the sketched railways here are approximate polylines, so the built-in region keeps SIM-003's original 3 km
+const COLORADO         = { id: 'colorado', name: 'Colorado', places: PLACES, railways: RAILWAYS, terrain, corridorKm: 3 };
+
+return { COLORADO, RANGES };
+})();
+// Railway Development Simulator engine. Pure, deterministic, no DOM and no dependencies (SIM-016, WEB-009).
+// Every formula here is specified in specs/001-simulation-engine/spec.md. All parameters are placeholders (SIM-017).
+
+// ---------- Types ----------
+
+                                                                      
+/** SIM-037: urban modes, tram and bus rapid transit, share the local-service rules. */
+const isUrban = (m        )          => m === 'tram' || m === 'brt';
+/** SIM-040: modes a user can draw. `bus` exists only for today's buses in the baseline. */
+const DRAWABLE           = ['hsr', 'reg', 'tram', 'brt', 'cable']; // SIM-043: funiculars and cable cars
+                                      
+
+/**
+ * A town or city. Population in people, elevation in m, visitor multiplier added to demand (SIM-012), optional seasonal profile id (CAL-003),
+ * optional workers who come in from elsewhere each day and the names of the places they live in (SIM-038),
+ * and optional minutes to park a car there (SIM-039).
+ */
+                        
+                                                                                                       
+                                                      
+ 
+
+/** Railway status used for corridor reuse (WEB-008). */
+                                                                                                     
+                                                                
+
+/** Everything the engine needs to know about a region (SIM-019). */
+                         
+             
+               
+                  
+                      
+                                                                 
+                                            
+                                                                                                                
+                                             
+                                                                                                                   
+                            
+                                                                                                             
+                      
+ 
+
+                                                                                                                 // via: SIM-021 bend points to the next station; pass: SIM-033
+/** SVC-008: today's timetable for an existing-service line: headway (min), hours, scheduled segment times (min). */
+                                                                          
+/** SIM-041: a line's right of way. Absent means `auto`. */
+                                                          
+                                                                                                                                                      
+                                                                  
+                                                                                               // SHR-001: no scenario since decision 0041
+/** ski: SIM-010 ski traffic on the average day. seasons: CAL-004 representative day types instead of one average day. */
+/**
+ * catchments: SIM-034 'shared' (the default) splits each place between nearby stations; 'each' gives every
+ * station its own SIM-012 population, as the original prototype did (SIM-019 regression only).
+ */
+                                                                                                    
+
+// ---------- CAL-003, CAL-004 Seasonal profiles and day types ----------
+
+                                                                                                                  
+                                                                                 
+
+/** CAL-004: representative day types. Day counts are placeholders that sum to SIM-014's 340 operating days. */
+const DAY_TYPES            = [
+  { id: 'winterWeekend', n: 'Winter weekend', days: 34, ski: true },
+  { id: 'winterWeekday', n: 'Winter weekday', days: 85, ski: false },
+  { id: 'summerWeekend', n: 'Summer weekend', days: 26, ski: false },
+  { id: 'summerWeekday', n: 'Summer weekday', days: 65, ski: false },
+  { id: 'shoulderWeekday', n: 'Spring and autumn', days: 130, ski: false },
+];
+
+/** CAL-003: a demand factor per day type. The engine scales it so the day-weighted average is 1. */
+                                                        
+
+/** CAL-003: built-in profiles. Placeholders; a data build can replace them with profiles fitted from road counters (CAL-008). */
+const PROFILES                                  = {
+  flat: { winterWeekend: 1, winterWeekday: 1, summerWeekend: 1, summerWeekday: 1, shoulderWeekday: 1 },
+  commute: { winterWeekend: 0.75, winterWeekday: 1.05, summerWeekend: 0.8, summerWeekday: 1, shoulderWeekday: 1.05 },
+  resort: { winterWeekend: 2.2, winterWeekday: 1.3, summerWeekend: 1.5, summerWeekday: 1, shoulderWeekday: 0.5 },
+  intercity: { winterWeekend: 0.9, winterWeekday: 0.85, summerWeekend: 1.3, summerWeekday: 1.15, shoulderWeekday: 1 },
+};
+
+/** CAL-003: a place's factor for each day type, scaled so the average over DAY_TYPES' days is 1. No profile is flat. */
+function seasonalFactors(p                   , region        )           {
+  const prof = (p?.prof && (region.profiles?.[p.prof] ?? PROFILES[p.prof])) || PROFILES.flat;
+  const raw = DAY_TYPES.map((d) => Math.max(0, +prof[d.id] || 0));
+  const days = DAY_TYPES.reduce((s, d) => s + d.days, 0);
+  const mean = DAY_TYPES.reduce((s, d, i) => s + d.days * raw[i], 0) / days;
+  return mean > 0 ? raw.map((f) => f / mean) : DAY_TYPES.map(() => 1);
+}
+
+                       
+                                                                                                
+                                                                                  
+                                                            
+                 
+                                                                                                            
+                 
+ 
+
+// ---------- SIM-002 Mode parameters ----------
+
+const MODES                       = {
+  hsr: { n: 'High speed', vmax: 300, grade: 0.035, newC: 60, upgC: 30, st: 150, train: 40, tkm: 45, stop: 4, dwell: 2, curv: 1.05, col: '#d0103a', hw: 30 },
+  reg: { n: 'Regional', vmax: 130, grade: 0.03, newC: 20, upgC: 6, st: 25, train: 12, tkm: 25, stop: 2.5, dwell: 1, curv: 1.12, col: '#1f5fbf', hw: 60 },
+  tram: { n: 'Tram', vmax: 50, grade: 0.07, newC: 30, upgC: 30, st: 3, train: 4.5, tkm: 12, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#178a5c', hw: 10 },
+  // SIM-037: bus rapid transit, placeholders from GAO-12-811, the East Colfax BRT FTA profile and US BRT case studies (decision 0044)
+  brt: { n: 'Bus rapid transit', vmax: 50, grade: 0.1, newC: 10, upgC: 10, st: 1.5, train: 1.2, tkm: 8, stop: 0.6, dwell: 0.4, curv: 1.15, col: '#c25e00', hw: 8, local: 0.8, vroad: 80 },
+  // SIM-040: today's buses and coaches, baseline only; every number a placeholder (decision 0054)
+  bus: { n: 'Bus', vmax: 70, grade: 0.1, newC: 0, upgC: 0, st: 0, train: 0.6, tkm: 6, stop: 0.5, dwell: 0.5, curv: 1.2, col: '#6b7280', hw: 30 },
+  // SIM-043: funiculars and passenger aerial lifts; no grade limit; every number a placeholder (decision 0062)
+  cable: { n: 'Funicular and cable car', vmax: 30, grade: Infinity, newC: 30, upgC: 30, st: 10, train: 3, tkm: 10, stop: 0.5, dwell: 1, curv: 1, col: '#7c3aed', hw: 10 },
+};
+
+// ---------- SIM-019 Terrain from mountain ranges ----------
+
+/** A mountain range as a Gaussian bump: centre lon, lat, spread in degrees (x, y), height 0..1, label. */
+                                                                            
+
+/** SIM-019: terrain index from a list of ranges, as a stand-in until real elevation data (DATA-006). */
+function rangesTerrain(ranges                )                                       {
+  return (lon, lat) => {
+    let s = 0;
+    for (const [x, y, sx, sy, h] of ranges) {
+      const a = (lon - x) / sx, b = (lat - y) / sy;
+      s += h * Math.exp(-(a * a + b * b) / 2);
+    }
+    return Math.min(1, s);
+  };
+}
+
+// ---------- DATA-006 Elevation grid ----------
+
+/** Ground elevation in whole metres at grid points, rows from north to south. Point (col, row) lies at
+ * lon = west + col × (east − west) / (w − 1), lat = north − row × (north − south) / (h − 1). */
+                                                                                                                                   
+                                                                                                                   
+
+const DEM_MAGIC = 'RDSDEM1';
+const DEM_HEADER_BYTES = 64;
+
+/** DATA-006: reads the 64-byte header of an `elevation-<region>.dem` file. */
+function readElevationHeader(file            )                  {
+  if (file.length < DEM_HEADER_BYTES) throw new Error('Elevation file is too short');
+  let magic = '';
+  for (let i = 0; i < 7; i++) magic += String.fromCharCode(file[i]);
+  if (magic !== DEM_MAGIC || file[7] !== 0) throw new Error('Not an elevation file');
+  const v = new DataView(file.buffer, file.byteOffset, DEM_HEADER_BYTES);
+  const h = { west: v.getFloat64(8, true), south: v.getFloat64(16, true), east: v.getFloat64(24, true), north: v.getFloat64(32, true), w: v.getUint32(40, true), h: v.getUint32(44, true) };
+  if (!(h.w >= 2 && h.h >= 2 && h.east > h.west && h.north > h.south)) throw new Error('Bad elevation grid header');
+  return h;
+}
+
+/** DATA-006: builds the grid from its header and the decompressed points (row deltas, 16-bit little-endian). */
+function parseElevationGrid(header                 , points            )                {
+  const n = header.w * header.h;
+  if (points.length !== n * 2) throw new Error(`Elevation grid has ${points.length} bytes, expected ${n * 2}`);
+  const v = new DataView(points.buffer, points.byteOffset, points.length), data = new Int16Array(n);
+  for (let r = 0; r < header.h; r++) {
+    let acc = 0;
+    for (let c = 0; c < header.w; c++) {
+      const i = r * header.w + c;
+      acc = c === 0 ? v.getInt16(i * 2, true) : (acc + v.getInt16(i * 2, true)) << 16 >> 16;
+      data[i] = acc;
+    }
+  }
+  return { ...header, data };
+}
+
+/** SIM-022: bilinear ground height in metres; points outside the grid take its nearest edge. */
+function elevationAt(g               , lon        , lat        )         {
+  const fx = Math.max(0, Math.min(g.w - 1, ((lon - g.west) / (g.east - g.west)) * (g.w - 1)));
+  const fy = Math.max(0, Math.min(g.h - 1, ((g.north - lat) / (g.north - g.south)) * (g.h - 1)));
+  const x0 = Math.min(g.w - 2, Math.floor(fx)), y0 = Math.min(g.h - 2, Math.floor(fy)), tx = fx - x0, ty = fy - y0, d = g.data, i = y0 * g.w + x0;
+  const a = d[i] + (d[i + 1] - d[i]) * tx, b = d[i + g.w] + (d[i + g.w + 1] - d[i + g.w]) * tx;
+  return a + (b - a) * ty;
+}
+
+// ---------- SIM-001 Distance ----------
+
+const KY = 111.32;
+const kx = (lat        ) => KY * Math.cos((lat * Math.PI) / 180);
+                                       
+
+function km(a    , b    )         {
+  return Math.hypot((a.lon - b.lon) * kx((a.lat + b.lat) / 2), (a.lat - b.lat) * KY);
+}
+
+function segDist(p    , a        , b        )         {
+  const KX = kx(p.lat);
+  const ax = a[0] * KX, ay = a[1] * KY, bx = b[0] * KX, by = b[1] * KY, px = p.lon * KX, py = p.lat * KY;
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+// ---------- Region indexes (cached per region object) ----------
+
+/** WEB-008: how much an existing railway of each kind counts as a reusable corridor. */
+const CORRIDOR_WEIGHT                           = { main: 1, branch: 1, urban: 1, disused: 1, abandoned: 0.5, heritage: 0, siding: 0 };
+/** SIM-041: corridor distances, km. Placeholders. */
+const CORRIDOR = {
+  /** A sample within this distance of a railway is on it: about a corridor's width plus mapping error. */
+  km: 0.2,
+  /** A line that declares row `rail` counts railways within this distance, as SIM-003 first did. */
+  declaredKm: 3,
+  /** A high speed or regional line built beside a highway (row `road`) pays this share of new-build cost. */
+  roadFactor: 0.85,
+};
+const CORRIDOR_KM = CORRIDOR.declaredKm; // the widest lookup the grid must cover
+const CELL = 0.05; // degrees
+const TOWN_CELL = 0.25; // degrees (SIM-020)
+const KERNEL_REACH = 15; // SIM-020: towns farther than 15 kernel radii are left out of the urban kernel
+const ELEV_REACH_KM = 100; // SIM-020: free-stop elevation uses towns within this distance
+
+                                                                                                                                                          
+const cache = new WeakMap                     ();
+
+function index(region        )              {
+  let ix = cache.get(region);
+  if (ix) return ix;
+  const grid = new Map                                    ();
+  // Grid of railway segments for fast corridor lookups (WEB-013). Each segment goes into every cell
+  // its bounding box touches, widened by the corridor distance, so a lookup only checks its own cell.
+  for (const r of region.railways) {
+    const w = CORRIDOR_WEIGHT[r.k];
+    if (!w) continue;
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const a = r.p[i], b = r.p[i + 1];
+      const lat = (a[1] + b[1]) / 2, padY = CORRIDOR_KM / KY, padX = CORRIDOR_KM / Math.max(1, kx(Math.abs(lat) + 0.5));
+      const x0 = Math.floor((Math.min(a[0], b[0]) - padX) / CELL), x1 = Math.floor((Math.max(a[0], b[0]) + padX) / CELL);
+      const y0 = Math.floor((Math.min(a[1], b[1]) - padY) / CELL), y1 = Math.floor((Math.max(a[1], b[1]) + padY) / CELL);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const k = x + ',' + y;
+        let cell = grid.get(k);
+        if (!cell) grid.set(k, (cell = []));
+        cell.push([a, b, w]);
+      }
+    }
+  }
+  // SIM-020: grid of towns for the urban kernel. Each town goes into every cell within its kernel reach
+  // (KERNEL_REACH × r), so a lookup only checks its own cell. Cells list towns in region order, so sums
+  // run in a fixed order (SIM-016).
+  const towns = new Map                  ();
+  region.places.forEach((t, i) => {
+    const reach = KERNEL_REACH * kernelRadius(t), dy = reach / KY;
+    const dx = reach / Math.max(1, kx(Math.min(89, Math.abs(t.lat) + dy)));
+    const x0 = Math.floor((t.lon - dx) / TOWN_CELL), x1 = Math.floor((t.lon + dx) / TOWN_CELL);
+    const y0 = Math.floor((t.lat - dy) / TOWN_CELL), y1 = Math.floor((t.lat + dy) / TOWN_CELL);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const k = x + ',' + y;
+      let cell = towns.get(k);
+      if (!cell) towns.set(k, (cell = []));
+      cell.push(i);
+    }
+  });
+  // SIM-020: each town once, in the cell that holds it, for "towns within a distance" lookups.
+  const at = new Map                  ();
+  region.places.forEach((t, i) => {
+    const k = Math.floor(t.lon / TOWN_CELL) + ',' + Math.floor(t.lat / TOWN_CELL);
+    let cell = at.get(k);
+    if (!cell) at.set(k, (cell = []));
+    cell.push(i);
+  });
+  ix = { byId: new Map(region.places.map((p) => [p.id, p])), grid, towns, at };
+  cache.set(region, ix);
+  return ix;
+}
+
+/** WEB-008, SIM-003: the reuse weight of the best existing railway within 3 km of a point, 0 if none. */
+/** SIM-003, SIM-041: reuse weight of the best railway within `within` km of a point (default: the region's corridor distance). */
+function corridorWeight(p    , region        , within = region.corridorKm ?? CORRIDOR.km)         {
+  const cell = index(region).grid.get(Math.floor(p.lon / CELL) + ',' + Math.floor(p.lat / CELL));
+  let w = 0;
+  if (cell) for (const [a, b, cw] of cell) if (cw > w && segDist(p, a, b) < within) w = cw;
+  return w;
+}
+
+function place(region        , id                    )                    {
+  return id === undefined ? undefined : index(region).byId.get(id);
+}
+
+// ---------- SIM-012 Population ----------
+
+function kernelRadius(t       )         { return 1.5 + Math.sqrt(t.pop) / 160; }
+
+/** SIM-012 urban kernel, over the towns within reach found through the town grid (SIM-020). */
+function urbanPop(p    , region        )         {
+  const cell = index(region).towns.get(Math.floor(p.lon / TOWN_CELL) + ',' + Math.floor(p.lat / TOWN_CELL));
+  let s = 0;
+  if (cell) for (const i of cell) {
+    const t = region.places[i], r = kernelRadius(t), d = km(p, t);
+    if (d > KERNEL_REACH * r) continue; // SIM-020
+    s += t.pop * (1 + t.vis) * Math.exp(-d / r);
+  }
+  return s;
+}
+
+/** SIM-020: the towns within `reach` km of a point, in region order. */
+function townsNear(p    , reach        , region        )          {
+  const at = index(region).at, dy = reach / KY, dx = reach / Math.max(1, kx(Math.min(89, Math.abs(p.lat) + dy)));
+  const x0 = Math.floor((p.lon - dx) / TOWN_CELL), x1 = Math.floor((p.lon + dx) / TOWN_CELL);
+  const y0 = Math.floor((p.lat - dy) / TOWN_CELL), y1 = Math.floor((p.lat + dy) / TOWN_CELL);
+  const hits           = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const cell = at.get(x + ',' + y);
+    if (cell) for (const i of cell) if (km(p, region.places[i]) <= reach) hits.push(i);
+  }
+  return hits.sort((a, b) => a - b).map((i) => region.places[i]);
+}
+
+/** SIM-020: per-scorecard cache of free-stop population and elevation, keyed by exact position. */
+                                                                                   
+const stationCache = ()               => ({ pop: new Map(), el: new Map() });
+const posKey = (s    ) => s.lon + ',' + s.lat;
+
+function stationPop(s         , region        , cache               )         {
+  const t = place(region, s.id);
+  if (t) return t.pop * (1 + t.vis);
+  const k = posKey(s), hit = cache?.pop.get(k);
+  if (hit !== undefined) return hit;
+  const v = Math.min(urbanPop(s, region), 60000);
+  cache?.pop.set(k, v);
+  return v;
+}
+
+// ---------- SIM-034 Shared catchments ----------
+
+/**
+ * SIM-034: how a place's people are split between the stations near it, by access time.
+ * Placeholders, not calibrated against station choice studies (SIM-017).
+ */
+const ACCESS = {
+  /** Road or path distance per straight km to a station. */
+  detour: 1.3,
+  /** Average door-to-platform speed, km/h. */
+  kmh: 30,
+  /** Minutes of extra access time that cut a station's pull by a factor of e. */
+  tau: 5,
+  /** SIM-036: riders may go on to board at, or leave from, another station up to this many straight km away. */
+  linkKm: 2,
+};
+
+/** SIM-038: commuting into places that import workers. Placeholders, not calibrated (SIM-017). */
+const COMMUTE = {
+  /** Without a list of home places, commuters live within this many straight km of where they work, at least 6 km away. */
+  km: 80,
+  /** Share of those workers who travel on a given day (shifts, part-time, days off). */
+  day: 0.8,
+};
+
+/**
+ * SIM-038: one-way commuter trips a day from each home place to each place that imports workers, by place index.
+ * Workers are spread over the home places in proportion to pop / max(d, 5)^1.4. Sorted by place index (SIM-016).
+ */
+const flowCache = new WeakMap                                                        ();
+function commuterFlows(region        )                                                 {
+  const hit = flowCache.get(region);
+  if (hit) return hit;
+  const out                                                 = [], ix = new Map(region.places.map((p, i) => [p, i]));
+  const byName = new Map                ();
+  region.places.forEach((p, i) => { if (!byName.has(p.n)) byName.set(p.n, i); }); // places are sorted by population, so the largest wins
+  region.places.forEach((J, j) => {
+    if (!(J.jobsIn  > 0)) return;
+    const homes = J.jobsFrom
+      ? J.jobsFrom.map((n) => byName.get(n)).filter((h)              => h !== undefined && h !== j)
+      : townsNear(J, COMMUTE.km, region).filter((t) => km(J, t) >= 6).map((t) => ix.get(t) );
+    const w = homes.map((h) => region.places[h].pop / Math.pow(Math.max(km(J, region.places[h]), 5), 1.4));
+    const z = w.reduce((a, b) => a + b, 0);
+    if (z > 0) homes.forEach((h, k) => out.push({ job: j, home: h, trips: (COMMUTE.day * J.jobsIn  * w[k]) / z }));
+  });
+  flowCache.set(region, out);
+  return out;
+}
+
+/** SIM-034: minutes to reach a station `d` straight km away. */
+const accessMinutes = (d        )         => (d * ACCESS.detour) / ACCESS.kmh * 60;
+
+/** SIM-034: what a station draws from its catchment. pop: people (for display and tram riders); mass: Σ share × P^0.75 (SIM-011); f: CAL-003 factors per day type. */
+                                   
+                                          
+                                                                 
+                
+ 
+
+/**
+ * SIM-034: share every place between the given stations, so no person is counted at two stations.
+ * A place's coverage is the SIM-012 kernel weight of its best station, e^(−d/r); that coverage is split
+ * between the stations within kernel reach in proportion to e^(−access minutes / tau). Keys are SIM-009
+ * station keys; sums run in station order, then region order (SIM-016).
+ */
+function catchments(
+  stations                      , region        , seasons = false,
+  /** SIM-038: told each place's share at each station, by place index and station key. */
+  sink                                                      ,
+)                                {
+  const ix = index(region), keys = [...stations.keys()];
+  const reach = new Map                                               ();
+  keys.forEach((k, s) => {
+    const st = stations.get(k) , cell = ix.towns.get(Math.floor(st.lon / TOWN_CELL) + ',' + Math.floor(st.lat / TOWN_CELL));
+    if (cell) for (const i of cell) {
+      const t = region.places[i], r = kernelRadius(t), d = km(st, t);
+      if (d > KERNEL_REACH * r) continue; // SIM-020
+      let l = reach.get(i);
+      if (!l) reach.set(i, (l = []));
+      l.push({ s, w: Math.exp(-d / r), a: Math.exp(-accessMinutes(d) / ACCESS.tau) });
+    }
+  });
+  const out = keys.map(()                   => ({ pop: 0, mass: 0, f: seasons ? DAY_TYPES.map(() => 0) : undefined, park: 0 }));
+  for (const i of [...reach.keys()].sort((x, y) => x - y)) {
+    const t = region.places[i], P = t.pop * (1 + t.vis), l = reach.get(i) ;
+    let cover = 0, pull = 0;
+    for (const x of l) { if (x.w > cover) cover = x.w; pull += x.a; }
+    const f = seasons ? seasonalFactors(t, region) : null;
+    for (const x of l) {
+      const share = (cover * x.a) / pull, c = out[x.s], m = share * Math.pow(P, 0.75);
+      c.pop += share * P;
+      c.mass += m;
+      c.park  += m * (t.park ?? 0); // SIM-039: mass-weighted, normalised below
+      sink?.(i, keys[x.s], share);
+      if (f) f.forEach((v, k) => (c.f [k] += m * v)); // CAL-003: mass-weighted, normalised below
+    }
+  }
+  for (const c of out) {
+    if (c.f) c.f = c.f.map((v) => (c.mass > 0 ? v / c.mass : 1));
+    c.park = c.mass > 0 ? c.park  / c.mass : 0;
+  }
+  return new Map(keys.map((k, s) => [k, out[s]]));
+}
+
+function elev(p         , region        , cache               )         {
+  if (region.elevation) { // SIM-022: station elevation is the ground height at the station
+    const key = 'dem:' + posKey(p), hit = cache?.el.get(key);
+    if (hit !== undefined) return hit;
+    const v = elevationAt(region.elevation, p.lon, p.lat);
+    cache?.el.set(key, v);
+    return v;
+  }
+  const t = place(region, p.id);
+  if (t) return t.el;
+  const key = posKey(p), hit = cache?.el.get(key);
+  if (hit !== undefined) return hit;
+  const v = elevAt(p, region);
+  cache?.el.set(key, v);
+  return v;
+}
+
+function elevAt(p         , region        )         {
+  let w = 0, s = 0;
+  const near = townsNear(p, ELEV_REACH_KM, region);
+  for (const q of near.length ? near : region.places) { // SIM-020: towns within 100 km, or every town if none
+    const d = km(p, q) + 0.5, k = 1 / (d * d);
+    w += k; s += k * q.el;
+  }
+  return s / w + region.terrain(p.lon, p.lat) * 400;
+}
+
+// ---------- SIM-003 to SIM-007 Segments ----------
+
+                                                       
+/** SIM-022: a stretch of one kind, as fractions of the path length, with its largest grade. */
+                                                                               
+/** SIM-022: track distance (km), ground and track height (m) at each sample. */
+                                                                           
+
+                          
+                                                                                           
+                                                        
+                                                    
+                                                    
+ 
+
+const DEM_STEP_KM = 0.1, DEM_MAX_STEPS = 1000, DEM_SMOOTH = 5, TUNNEL_COVER_M = 30, VIADUCT_HEIGHT_M = 15, VIADUCT_FACTOR = 1.5; // SIM-022, placeholders
+
+/** SIM-022: samples the ground along a path and fits a grade-limited track to it. */
+function demTrack(path      , pieces          , d        , ea        , eb        , M      , g               ) {
+  // SIM-022: G is rise per unit length and heights are in metres, so G·s needs s in metres (G × 1000 per km)
+  const n = Math.min(DEM_MAX_STEPS, Math.max(1, Math.ceil(d / DEM_STEP_KM))), L = d * M.curv, ds = L / n, G = M.grade * 1000;
+  const ground           = [], s           = [];
+  let k = 0, acc = 0;
+  for (let i = 0; i <= n; i++) {
+    const t = (d * i) / n;
+    while (k < pieces.length - 1 && acc + pieces[k] < t) acc += pieces[k++];
+    const f = pieces[k] > 0 ? Math.min(1, (t - acc) / pieces[k]) : 0, p0 = path[k], p1 = path[k + 1];
+    ground.push(elevationAt(g, p0.lon + (p1.lon - p0.lon) * f, p0.lat + (p1.lat - p0.lat) * f));
+    s.push(ds * i);
+  }
+  const track           = [];
+  if (Math.abs(ea - eb) > G * L) {
+    for (let i = 0; i <= n; i++) track.push(ea + ((eb - ea) * i) / n);
+  } else {
+    let sum = 0, lo0 = 0, hi0 = -1; // running sum over the window [i − 5, i + 5], clipped at the ends
+    for (let i = 0; i <= n; i++) {
+      const a = Math.max(0, i - DEM_SMOOTH), b = Math.min(n, i + DEM_SMOOTH);
+      while (hi0 < b) sum += ground[++hi0];
+      while (lo0 < a) sum -= ground[lo0++];
+      const cnt = b - a + 1;
+      const up = Math.min(ea + G * s[i], eb + G * (L - s[i])), lo = Math.max(ea - G * s[i], eb - G * (L - s[i]));
+      track.push(Math.max(lo, Math.min(up, sum / cnt)));
+    }
+    const lim = G * ds;
+    for (let i = 1; i <= n; i++) track[i] = Math.max(track[i - 1] - lim, Math.min(track[i - 1] + lim, track[i]));
+    for (let i = n - 1; i >= 0; i--) track[i] = Math.max(track[i + 1] - lim, Math.min(track[i + 1] + lim, track[i]));
+  }
+  let tunnel = 0, viaduct = 0, climb = 0, grade = 0;
+  const runs        = [];
+  for (let i = 1; i <= n; i++) {
+    const rise = Math.abs(track[i] - track[i - 1]), gr = ds > 0 ? rise / (ds * 1000) : 0;
+    const kind          = ground[i] - track[i] > TUNNEL_COVER_M ? 'tunnel' : track[i] - ground[i] > VIADUCT_HEIGHT_M ? 'viaduct' : 'surface';
+    if (kind === 'tunnel') tunnel += ds; else if (kind === 'viaduct') viaduct += ds;
+    climb += rise; grade = Math.max(grade, gr);
+    const last = runs[runs.length - 1];
+    if (last && last.kind === kind) { last.to = i / n; last.grade = Math.max(last.grade, gr); }
+    else runs.push({ kind, from: (i - 1) / n, to: i / n, grade: gr });
+  }
+  return { climb, grade, tunnel, viaduct, runs, profile: { s, ground, track } };
+}
+
+function seg(a         , b         , mode        , region        , cache               , row             = 'auto')          {
+  const M = MODES[mode], N = 14;
+  if (mode === 'cable') { // SIM-043: a straight rope between stations, measured along the slope, with no terrain, tunnels or viaducts
+    const d = km(a, b), rise = Math.abs(elev(a, region, cache) - elev(b, region, cache)), len = Math.sqrt(d * d + (rise / 1000) ** 2);
+    return { d, len, m: 0, ex: 0, urb: 0, climb: rise, grade: rise / (d * 1000 || 1), tunnel: 0, viaduct: 0, cost: len * M.newC, time: (len / M.vmax) * 60 + M.stop + M.dwell, v: M.vmax };
+  }
+  // SIM-021: the path runs through a's bend points; with none it is the straight segment of SIM-003.
+  const path       = [a, ...(a.via ?? []).map(([lon, lat]) => ({ lon, lat })), b];
+  const pieces = path.slice(1).map((q, k) => km(path[k], q)), d = pieces.reduce((s, x) => s + x, 0);
+  let m = 0, mmax = 0, ex = 0, urb = 0;
+  const reach = row === 'rail' ? CORRIDOR.declaredKm : region.corridorKm ?? CORRIDOR.km; // SIM-041
+  for (let k = 0; k < pieces.length; k++) {
+    const p0 = path[k], p1 = path[k + 1], w = pieces.length === 1 ? 1 : d > 0 ? pieces[k] / d : 1 / pieces.length;
+    for (let i = 0; i <= N; i++) {
+      const f = i / N, p = { lon: p0.lon + (p1.lon - p0.lon) * f, lat: p0.lat + (p1.lat - p0.lat) * f };
+      const t = region.terrain(p.lon, p.lat);
+      m += (w * t) / (N + 1);
+      mmax = Math.max(mmax, t);
+      if (row === 'auto' || row === 'rail') ex += w * corridorWeight(p, region, reach); // SIM-041: none for `new` and `road`
+      if (urbanPop(p, region) > 150000) urb += w;
+    }
+  }
+  ex /= N + 1; urb /= N + 1;
+  if (isUrban(mode) || mode === 'bus') ex = 0; // SIM-003, SIM-037, SIM-040
+  const ea = elev(a, region, cache), eb = elev(b, region, cache), len = d * M.curv;
+  const newC = row === 'road' && !isUrban(mode) ? M.newC * CORRIDOR.roadFactor : M.newC; // SIM-041
+  const base = len * ((1 - ex) * newC + ex * M.upgC) * (1 + 1.4 * m) * (1 + 0.6 * urb);
+  // SIM-007; SIM-037: a bus runs at highway speed outside cities, so its speed is the harmonic mean over the two shares
+  const v = mode === 'hsr' ? M.vmax * (1 - 0.5 * m) : mode === 'reg' ? M.vmax * (1 - 0.35 * m) : M.vroad ? 1 / (urb / M.vmax + (1 - urb) / M.vroad) : M.vmax;
+  const time = (len / v) * 60 + M.stop + M.dwell;
+  if (region.elevation) { // SIM-022: grades, tunnels and viaducts from the elevation grid
+    const t = demTrack(path, pieces, d, ea, eb, M, region.elevation);
+    const cost = base + t.tunnel * M.newC * 3 + t.viaduct * M.newC * VIADUCT_FACTOR;
+    return { d, len, m, ex, urb, climb: t.climb, grade: t.grade, tunnel: t.tunnel, cost, time, v, viaduct: t.viaduct, runs: t.runs, profile: t.profile };
+  }
+  const ridge = Math.max(0, mmax - 0.35) * 900;
+  const climb = Math.abs(ea - eb) + ridge, grade = climb / (len * 1000 || 1);
+  const tunnel = grade > M.grade ? Math.min(len * 0.9, len * (1 - M.grade / grade) * 0.7) : 0;
+  const cost = base + tunnel * M.newC * 3;
+  return { d, len, m, ex, urb, climb, grade, tunnel, cost, time, v };
+}
+
+// ---------- SIM-008 Lines ----------
+
+                             
+                                                                                        
+                                                                                            
+ 
+
+/** SIM-033: trains pass station i without stopping. The first and last stations are always stops. */
+const passes = (L      , i        )          => !!L.st[i]?.pass && i > 0 && i < L.st.length - 1;
+
+function analyzeLine(L      , region        , cache               )             {
+  const M = MODES[L.mode], segs            = [];
+  for (let i = 0; i < L.st.length - 1; i++) {
+    const g = seg(L.st[i], L.st[i + 1], L.mode, region, cache, L.row), t = L.base?.t?.[i];
+    if (L.base) g.cost = 0; // SVC-008: existing track costs nothing
+    if (t !== undefined && Number.isFinite(t) && t > 0) g.time = t; // SVC-008: scheduled time replaces SIM-007
+    else if (passes(L, i + 1)) g.time -= M.stop + M.dwell; // SIM-033: no stop at a station trains pass
+    segs.push(g);
+  }
+  const len = segs.reduce((s, x) => s + x.len, 0), time = segs.reduce((s, x) => s + x.time, 0);
+  const tunnel = segs.reduce((s, x) => s + x.tunnel, 0);
+  const rt = 2 * time + 12, fleet = L.st.length > 1 ? Math.ceil((rt / L.hw) * 1.1) : 0;
+  const civil = segs.reduce((s, x) => s + x.cost, 0), stations = L.base ? 0 : L.st.filter((_, i) => !passes(L, i)).length * M.st; // SIM-033: passed stations cost nothing
+  // SVC-008: an existing line pays only for trains beyond those its current timetable needs.
+  const baseFleet = L.base && L.st.length > 1 ? Math.ceil((rt / L.base.hw) * 1.1) : 0;
+  const trains = Math.max(0, fleet - baseFleet) * M.train;
+  const tkm = 2 * len * ((L.hours * 60) / L.hw) * 365, opex = (tkm * M.tkm) / 1e6;
+  return { segs, len, time, tunnel, rt, fleet, civil, stations, trains, capex: civil + stations + trains, opex, tkm };
+}
+
+// ---------- SIM-009 to SIM-015 Network ----------
+
+const skey = (s         )         => s.id || s.lon.toFixed(3) + ',' + s.lat.toFixed(3);
+
+                                                                                                       
+                                
+                                                                                                  
+                                                                
+                                                                                                        
+                                                                  
+                                                  
+                                                                                                 
+                                       
+                                                                                                                
+                             
+ 
+
+/** Minimal binary heap of graph node numbers for Dijkstra, in typed arrays. Ties pop in insertion order, so results are deterministic (SIM-016). */
+class Heap {
+          v = new Int32Array(64);
+          d = new Float64Array(64);
+          s = new Float64Array(64);
+          n = 0;
+          seq = 0;
+  /** The distance of the node the last pop returned. */
+  top = 0;
+  get size() { return this.n; }
+  clear() { this.n = 0; this.seq = 0; }
+          less(i        , j        ) { return this.d[i] < this.d[j] || (this.d[i] === this.d[j] && this.s[i] < this.s[j]); }
+          swap(i        , j        ) {
+    const v = this.v[i], d = this.d[i], s = this.s[i];
+    this.v[i] = this.v[j]; this.d[i] = this.d[j]; this.s[i] = this.s[j];
+    this.v[j] = v; this.d[j] = d; this.s[j] = s;
+  }
+  push(node        , dist        ) {
+    if (this.n === this.v.length) {
+      const v = new Int32Array(this.n * 2), d = new Float64Array(this.n * 2), s = new Float64Array(this.n * 2);
+      v.set(this.v); d.set(this.d); s.set(this.s); this.v = v; this.d = d; this.s = s;
+    }
+    let i = this.n++;
+    this.v[i] = node; this.d[i] = dist; this.s[i] = this.seq++;
+    while (i > 0) { const p = (i - 1) >> 1; if (!this.less(i, p)) break; this.swap(i, p); i = p; }
+  }
+  pop()         {
+    const node = this.v[0];
+    this.top = this.d[0];
+    const last = --this.n;
+    if (last > 0) {
+      this.v[0] = this.v[last]; this.d[0] = this.d[last]; this.s[0] = this.s[last];
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < last && this.less(l, m)) m = l;
+        if (r < last && this.less(r, m)) m = r;
+        if (m === i) break;
+        this.swap(i, m); i = m;
+      }
+    }
+    return node;
+  }
+}
+
+/** SIM-009: the lines a shortest path to a node rides, from the Dijkstra predecessors (−1 at the start). */
+function pathLines(prev            , lineOf            , out        )           {
+  const used = new Set        ();
+  let u = out;
+  while (prev[u] !== -1) { if (lineOf[u] >= 0) used.add(lineOf[u]); u = prev[u]; }
+  return [...used];
+}
+
+/** SIM-035: how far a station without an id may be from a station with one to be joined to it (km). Placeholder. */
+const JOIN_KM = 0.025;
+const JOIN_CELL = 0.001;
+
+/** SIM-035: a function giving each station the station it is joined to: itself, or a copy holding the id of the nearest id'd station within JOIN_KM. */
+function stationJoiner(lines        )                          {
+  const grid = new Map                   (), seen = new Map                 ();
+  for (const L of lines) for (const s of L.st) if (s.id) {
+    seen.set(s, seen.size); // SIM-016: ties go to the station met first
+    const k = Math.floor(s.lon / JOIN_CELL) + ',' + Math.floor(s.lat / JOIN_CELL);
+    let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(s);
+  }
+  const memo = new Map                  ();
+  return (s) => {
+    if (s.id || !grid.size) return s;
+    let hit = memo.get(s);
+    if (hit) return hit;
+    const x = Math.floor(s.lon / JOIN_CELL), y = Math.floor(s.lat / JOIN_CELL); // a cell is ≥ 85 m, so the 3 × 3 block covers 25 m
+    let best                     , bd = JOIN_KM, bi = Infinity;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const t of grid.get((x + dx) + ',' + (y + dy)) ?? []) {
+      const d = km(s, t), i = seen.get(t) ;
+      if (d < bd || (d === bd && i < bi)) { bd = d; best = t; bi = i; } // ties: first in line order
+    }
+    hit = best ? { ...s, id: best.id } : s;
+    memo.set(s, hit);
+    return hit;
+  };
+}
+
+function network(lines0        , opt                , region        )                {
+  const join = stationJoiner(lines0); // SIM-035: copies, so the proposal itself never changes
+  const lines = lines0.map((L) => (L.st.some((s) => join(s) !== s) ? { ...L, st: L.st.map(join) } : L));
+  const joins = new Map                ();
+  for (const L of lines0) for (const s of L.st) { const j = join(s); if (j !== s && !joins.has(skey(s))) joins.set(skey(s), skey(j)); }
+  const cache = stationCache(); // SIM-020
+  const A = lines.map((l) => analyzeLine(l, region, cache));
+  // SIM-009: expanded graph. "in:k" is the platform before boarding, "k|li" is on line li, "out:k" after alighting.
+  // The nodes are numbered as they are first met, and each keeps its edges in the order they were added.
+  const nodes = new Set        (), info = new Map                 (), ids = new Map                (), names           = [], adj             = [];
+  const id = (u        ) => { let i = ids.get(u); if (i === undefined) { ids.set(u, (i = names.length)); names.push(u); adj.push([]); } return i; };
+  const add = (u        , v        , w        ) => { const a = adj[id(u)]; a.push(id(v), w); };
+  lines.forEach((L, li) => {
+    if (L.st.length < 2) return;
+    L.st.forEach((s, i) => {
+      const k = skey(s), n = k + '|' + li;
+      if (!passes(L, i)) { // SIM-033: riders cannot board or leave where trains pass
+        info.set(k, s);
+        add('in:' + k, n, L.hw / 2);
+        add(n, 'out:' + k, 0);
+        nodes.add(k);
+      }
+      if (i > 0) {
+        const w = A[li].segs[i - 1].time, p = skey(L.st[i - 1]) + '|' + li;
+        add(p, n, w); add(n, p, w);
+      }
+    });
+  });
+  for (const k of nodes) add('out:' + k, 'in:' + k, 5); // transfer penalty
+  // SIM-036: riders drawn to one station may board at, or leave from, another nearby one, at the access time between them
+  if (opt.catchments !== 'each') {
+    const ks = [...nodes], dLat = ACCESS.linkKm / KY;
+    for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+      const p = info.get(ks[i]) , q = info.get(ks[j]) ;
+      if (Math.abs(p.lat - q.lat) > dLat) continue;
+      const d = km(p, q);
+      if (d > ACCESS.linkKm) continue;
+      const t = accessMinutes(d);
+      add('in:' + ks[i], 'in:' + ks[j], t); add('in:' + ks[j], 'in:' + ks[i], t);
+      add('out:' + ks[i], 'out:' + ks[j], t); add('out:' + ks[j], 'out:' + ks[i], t);
+    }
+  }
+  // Flatten the edges into typed arrays for the searches below
+  const N = names.length, off = new Int32Array(N + 1), lineOf = new Int32Array(N);
+  for (let u = 0; u < N; u++) { off[u + 1] = off[u] + adj[u].length / 2; const p = names[u].split('|'); lineOf[u] = p.length > 1 ? +p[1] : -1; }
+  const to = new Int32Array(off[N]), wt = new Float64Array(off[N]);
+  for (let u = 0; u < N; u++) for (let e = 0, a = adj[u]; e < a.length; e += 2) { to[off[u] + e / 2] = a[e]; wt[off[u] + e / 2] = a[e + 1]; }
+  const keys = [...nodes], lineRiders = lines.map(() => 0), pairs         = [];
+  // SIM-034: share each place between the stations riders can board, so extra stops only add the people they newly serve
+  const shared = opt.catchments !== 'each';
+  const flows = commuterFlows(region), at = new Map                            (); // SIM-038: each place's share at each station
+  const C = shared ? catchments(info, region, !!opt.seasons, flows.length ? (i, k, f) => { let l = at.get(i); if (!l) at.set(i, (l = [])); l.push([k, f]); } : undefined) : new Map                          ();
+  if (!shared && flows.length) for (const k of nodes) { const t = place(region, info.get(k) .id); if (t) { const i = region.places.indexOf(t); if (!at.has(i)) at.set(i, []); at.get(i) .push([k, 1]); } }
+  const mass = (k        , s         ) => (shared ? C.get(k) .mass : Math.pow(stationPop(s, region, cache), 0.75));
+  const park = (k        , s         ) => (shared ? C.get(k) .park  : place(region, s.id)?.park ?? 0); // SIM-039
+  // SIM-038: commuter trips between each pair of stations, from the place flows and each place's share at each station
+  const comms = new Map                ();
+  for (const F of flows) for (const [ka, fa] of at.get(F.job) ?? []) for (const [kb, fb] of at.get(F.home) ?? []) {
+    if (ka === kb) continue;
+    const pk = ka < kb ? ka + '>' + kb : kb + '>' + ka;
+    comms.set(pk, (comms.get(pk) ?? 0) + F.trips * fa * fb);
+  }
+  // CAL-004: day types. Without seasons there is one 340-day average day, exactly as SIM-014.
+  const types = opt.seasons ? DAY_TYPES : [{ id: 'average', n: 'Average day', days: 340, ski: !!opt.ski }];
+  const allDays = types.reduce((s, d) => s + d.days, 0), w = types.map((d) => d.days / allDays);
+  const dayRiders = types.map(() => 0), factors = new Map                  ();
+  const fac = (s         )           => {
+    if (shared) return C.get(skey(s)) .f ; // SIM-034: blended from the places the station draws on
+    const k = s.id ?? '';
+    let f = factors.get(k);
+    if (!f) factors.set(k, (f = seasonalFactors(place(region, s.id), region)));
+    return f;
+  };
+  let total = 0, rev = 0, carKm = 0;
+  // CAL-004: SIM-011 ridership for each day type, × √(fa × fb), with ski traffic on ski days.
+  // Kept out of the pair loop so the average-day path stays as fast as before (WEB-013).
+  const seasonal = (sa         , sb         , out        , d        , dCar        , tRail        , tCarN        , tCarS        , base        , comm        , fa          , fb          ) => {
+    let used                  = null, hsr = false, Tavg = 0;
+    for (let k = 0; k < types.length; k++) {
+      const share = 0.5 / (1 + Math.exp((tRail - (types[k].ski ? tCarS : tCarN)) / 25));
+      const T = (base * Math.sqrt(fa[k] * fb[k]) + comm) * share; // SIM-038: commuters are the same every day type
+      if (T < 1) continue;
+      if (!used) {
+        used = pathLines(prev, lineOf, out);
+        if (!used.length) break; // SIM-036
+        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) break; // SIM-037
+        hsr = used.some((i) => lines[i].mode === 'hsr');
+      }
+      const R = w[k] * 2 * T;
+      for (const i of used) lineRiders[i] += R;
+      total += R;
+      dayRiders[k] += 2 * T;
+      rev += R * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
+      carKm += R * dCar * 0.6;
+      Tavg += R;
+    }
+    if (Tavg > 0) pairs.push({ a: sa, b: sb, T: Tavg, tRail, tCar: tCarN, share: 0.5 / (1 + Math.exp((tRail - tCarN) / 25)) });
+  };
+  const inId = keys.map((k) => ids.get('in:' + k) ), outId = keys.map((k) => ids.get('out:' + k) );
+  const dist = new Float64Array(N), prev = new Int32Array(N), done = new Uint8Array(N), q = new Heap();
+  keys.forEach((a, ai) => {
+    dist.fill(1e9); prev.fill(-1); done.fill(0); q.clear();
+    dist[inId[ai]] = 0; q.push(inId[ai], 0);
+    while (q.size) {
+      const u = q.pop(), du = q.top;
+      if (done[u]) continue;
+      done[u] = 1;
+      for (let e = off[u], end = off[u + 1]; e < end; e++) {
+        const v = to[e], nd = du + wt[e];
+        if (nd < dist[v]) { dist[v] = nd; prev[v] = u; q.push(v, nd); }
+      }
+    }
+    keys.forEach((b, bi) => {
+      if (b <= a) return;
+      const tr = dist[outId[bi]];
+      if (tr === 1e9) return; // not reached
+      const sa = info.get(a) , sb = info.get(b) , d = km(sa, sb);
+      if (d < 6) return;
+      const base = (0.012 * mass(a, sa) * mass(b, sb)) / Math.pow(Math.max(d, 5), 1.4); // SIM-011, SIM-034
+      const comm = comms.size ? comms.get(a + '>' + b) ?? 0 : 0; // SIM-038 (keys are a < b here)
+      // SIM-011: the mode share is below one half, so a pair whose trips at one half stay under 1 has none on any day type.
+      // Skipping it before the car time changes no result and saves most of the work on a large network.
+      const fa = opt.seasons ? fac(sa) : null, fb = opt.seasons ? fac(sb) : null;
+      if (!fa || !fb) { if ((base + comm) * 0.5 < 1) return; }
+      else if (types.every((_, k) => (base * Math.sqrt(fa[k] * fb[k]) + comm) * 0.5 < 1)) return;
+      // SIM-010 car time
+      let m = 0;
+      for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
+      const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
+      const drive = (dCar / vCar) * 60 + 10, pk = Math.max(park(a, sa), park(b, sb)); // SIM-039
+      const tCarN = drive + pk, tCarS = (m > 0.15 ? drive * 1.35 : drive) + pk;
+      const tRail = tr + 8;
+      if (!fa || !fb) {
+        // SIM-011 ridership on the one average day, kept as lean as before seasons existed (WEB-013)
+        const tCar = opt.ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
+        const T = (base + comm) * share;
+        if (T < 1) return;
+        const used = pathLines(prev, lineOf, outId[bi]);
+        if (!used.length) return; // SIM-036: a trip made only by getting to another station rides no line
+        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) return; // SIM-037
+        const hsr = used.some((i) => lines[i].mode === 'hsr');
+        for (const i of used) lineRiders[i] += 2 * T;
+        total += 2 * T;
+        dayRiders[0] += 2 * T;
+        rev += 2 * T * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
+        carKm += 2 * T * dCar * 0.6;
+        pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
+        return;
+      }
+      seasonal(sa, sb, outId[bi], d, dCar, tRail, tCarN, tCarS, base, comm, fa, fb);
+    });
+  });
+  // SIM-013 tram local riders (the same on every day type). SIM-034: tram stops share their people with each other.
+  const tramStops = new Map                 ();
+  if (shared) lines.forEach((L) => { if (isUrban(L.mode) && L.st.length > 1) L.st.forEach((s, i) => { if (!passes(L, i)) tramStops.set(skey(s), s); }); });
+  const CT = shared ? catchments(tramStops, region) : null;
+  lines.forEach((L, li) => {
+    if (!isUrban(L.mode) || L.st.length < 2) return; // SIM-037: BRT lines add local riders too
+    const f = Math.sqrt(10 / L.hw) * Math.min(1, L.hours / 18) * (MODES[L.mode].local ?? 1);
+    let r = 0;
+    L.st.forEach((s, i) => { if (passes(L, i)) return; r += 900 * Math.pow(Math.min(4, (CT ? CT.get(skey(s)) .pop : urbanPop(s, region)) / 100000), 0.7) * f; });
+    lineRiders[li] += r; total += r; rev += r * 2.5; carKm += r * 4 * 0.4;
+    dayRiders.forEach((_, k) => (dayRiders[k] += r));
+  });
+  // SIM-015 scorecard. Daily figures are day-weighted averages, so × 340 gives the CAL-004 annual sum.
+  const capex = A.reduce((s, x) => s + x.capex, 0), opex = A.reduce((s, x) => s + x.opex, 0), revY = (rev * 340) / 1e6;
+  const life = ((capex + 30 * (opex - revY)) / (Math.max(total, 1) * 340 * 30)) * 1e6;
+  const days = types.map((d, k) => ({ id: d.id, n: d.n, days: d.days, riders: dayRiders[k] }));
+  const peak = days.reduce((x, y) => (y.riders > x.riders ? y : x));
+  return {
+    A, lineRiders, total, capex, opex, revY, recovery: opex ? revY / opex : 0, co2: (carKm * 340 * 0.17) / 1000, perTrip: life, pairs,
+    days, peak: { id: peak.id, n: peak.n, riders: peak.riders }, catch: C, joins,
+  };
+}
+
+/** SIM-015: letter grade from lifetime cost per trip (USD). */
+function grade(perTrip        )         {
+  return perTrip < 8 ? 'A' : perTrip < 15 ? 'B' : perTrip < 30 ? 'C' : perTrip < 60 ? 'D' : 'F';
+}
+
+// ---------- SHR-001 to SHR-003 Proposals ----------
+
+function toB64(s        )         {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const fromB64 = (s        ) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+
+function encodeProposal(p         )         { return toB64(JSON.stringify(p)); }
+function decodeProposal(s        )          { return JSON.parse(fromB64(String(s).trim())); }
+
+/** SHR-003, SIM-021: at most 20 bend points, each a finite in-range [lon, lat]. */
+function sanitizeVia(v         )           {
+  if (!Array.isArray(v)) return [];
+  return v.filter((q) => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90)
+    .slice(0, 20).map((q) => [+q[0], +q[1]]          );
+}
+
+/** SHR-003: validate and limit a proposal from someone else. Town ids are kept only if the region knows them. */
+function sanitizeProposal(input         , region         )           {
+  const p = input                              ;
+  if (!p || !Array.isArray(p.lines)) throw new Error('Not a proposal');
+  const str = (v         , d        , n        ) => String(v == null || v === '' ? d : v).slice(0, n);
+  return {
+    name: str(p.name, 'Imported', 80),
+    author: str(p.author, '', 40),
+    lines: p.lines.slice(0, 50)
+      .filter((l     ) => l && DRAWABLE.includes(l.mode) && Array.isArray(l.st)) // SIM-040: no bus lines in a proposal
+      .map((l     ) => ({
+        name: str(l.name, 'Line', 60),
+        mode: l.mode          ,
+        hw: Math.min(240, Math.max(2, +l.hw || 30)),
+        hours: Math.min(24, Math.max(1, +l.hours || 18)), // SVC-008: no `base` survives import
+        color: typeof l.color === 'string' && /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '',
+        ...(['rail', 'new', 'road'].includes(l.row) ? { row: l.row               } : {}), // SIM-041
+        st: l.st.slice(0, 100)
+          .filter((s     ) => s && Number.isFinite(+s.lon) && Number.isFinite(+s.lat) && Math.abs(+s.lat) <= 90 && Math.abs(+s.lon) <= 180)
+          .map((s     ) => {
+            const st          = { id: region && place(region, s.id) ? String(s.id) : undefined, name: str(s.name, 'Stop', 60), lon: +s.lon, lat: +s.lat };
+            const via = sanitizeVia(s.via);
+            if (via.length) st.via = via;
+            if (s.pass === true) st.pass = true; // SIM-033
+            return st;
+          }),
+      })),
+    comments: (Array.isArray(p.comments) ? p.comments : []).slice(0, 200)
+      .map((c     ) => ({ who: str(c && c.who, '', 40), at: str(c && c.at, 'General', 80), text: str(c && c.text, '', 1000) })),
+  };
+}
+
+
+// Shared helpers for the interface prototypes (decision 0067). Plain script: the build inlines it after the engine.
+const REGION = COLORADO, TOWNS = REGION.places, TOWN = Object.fromEntries(TOWNS.map(t => [t.id, t])), EXIST = REGION.railways;
+// The sketch region's projection, as in prototype/src/app.html: 1000 units of x span 3.8 degrees of longitude.
+const X = lon => (lon + 108) / 3.8 * 1000, Y = lat => (40.85 - lat) * 340;
+const LON = x => x / 1000 * 3.8 - 108, LAT = y => 40.85 - y / 340;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const money = m => m >= 1000 ? '$' + (m / 1000).toFixed(m >= 10000 ? 0 : 1) + 'B' : '$' + Math.round(m) + 'M';
+const clone = o => JSON.parse(JSON.stringify(o));
+const T = id => ({ id, name: TOWN[id].n, lon: TOWN[id].lon, lat: TOWN[id].lat });
+const F = (name, lon, lat) => ({ name, lon, lat });
+const PALETTE = {
+  hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'],
+  brt: ['#c25e00', '#a86b00', '#b8471b'], cable: ['#7c3aed', '#9d4edd', '#6d28d9'],
+};
+const MODE_HINT = { hsr: 'Cities, 300 km/h', reg: 'Towns, 130 km/h', tram: 'Streets, 50 km/h', brt: 'Bus lanes, 80 km/h', cable: 'Slopes, 30 km/h' };
+const MODE_KEY = { hsr: 'H', reg: 'R', tram: 'T', brt: 'B', cable: 'C' };
+const SAMPLES = [
+  { name: 'I-70 Mountain Rail', author: 'Sample', lines: [
+    { name: 'Denver to Breckenridge', mode: 'reg', hw: 60, hours: 18, st: ['den', 'gol', 'ids', 'geo', 'sil', 'fri', 'bre'].map(T) },
+    { name: 'Summit to Vail Valley', mode: 'reg', hw: 60, hours: 18, st: ['fri', 'cop', 'vai', 'avo'].map(T) },
+    { name: 'Summit County tram', mode: 'tram', hw: 15, hours: 18, st: ['bre', 'fri', 'sil', 'key'].map(T) }], comments: [] },
+  { name: 'Front Range high speed', author: 'Sample', lines: [
+    { name: 'Front Range HSR', mode: 'hsr', hw: 30, hours: 18, st: ['foc', 'lon', 'bou', 'den', 'cas', 'cos', 'pue'].map(T) },
+    { name: 'Greeley commuter', mode: 'reg', hw: 60, hours: 18, st: ['gre', 'den'].map(T) }], comments: [] },
+  { name: 'Colfax tram', author: 'Sample', lines: [
+    { name: 'Colfax Avenue tram', mode: 'tram', hw: 8, hours: 20, st: [F('Lakewood stop', -105.08, 39.74), F('Sheridan', -105.05, 39.74), T('den'), F('Capitol Hill', -104.95, 39.74), F('Colorado Blvd', -104.92, 39.74), F('Yosemite', -104.88, 39.74), T('aur')] }], comments: [] },
+];
+function colorize(p) { const n = {}; p.lines.forEach(l => { n[l.mode] = (n[l.mode] || 0); l.color = l.color || PALETTE[l.mode][n[l.mode]++ % 3]; }); return p; }
+// Scores the proposal's drawn lines with the engine. The prototypes score the proposal alone, on the sketch region.
+function score(lines) {
+  const live = lines.filter(l => l.st.length > 1);
+  const R = network(live, { ski: false }, REGION);
+  const riders = new Map(); live.forEach((l, i) => riders.set(l, R.lineRiders[i]));
+  return { R, live, riders, grade: live.length ? grade(R.perTrip) : '–' };
+}
+// Riders boarding at each station key, from the trip pairs.
+function boardings(R) { const m = new Map(); for (const p of R.pairs) { for (const s of [p.a, p.b]) { const k = skey(s); m.set(k, (m.get(k) || 0) + p.T / 2); } } return m; }
+function nearestTown(x, y, tol) { let best = null, bd = tol; for (const t of TOWNS) { const d = Math.hypot(X(t.lon) - x, Y(t.lat) - y); if (d < bd) { bd = d; best = t; } } return best; }
+const pathD = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+const stPts = l => l.st.map(s => [X(s.lon), Y(s.lat)]);
+function terrainSvg() {
+  return COLORADO_RANGES.map(([x, y, sx, sy, h]) => { const cx = X(x), cy = Y(y), rx = sx / 3.8 * 1000, ry = sy * 340;
+    return [2.2, 1.5, 1.0, 0.55].map((k, i) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx * k}" ry="${ry * k}" class="contour c${i}" opacity="${(0.25 + i * 0.12) * (0.5 + h * 0.5)}"/>`).join(''); }).join('');
+}
+function existingSvg() {
+  return EXIST.map(e => `<path d="${pathD(e.p.map(p => [X(p[0]), Y(p[1])]))}" class="ex ex-${e.k}"><title>${esc(e.n)}</title></path>`).join('');
+}
+// Pan and zoom an SVG by changing its viewBox. Returns the view state, a setter, and a converter from client to map units.
+function panZoom(svg, vb, onChange) {
+  const set = () => { if (svg.clientWidth) vb.h = vb.w * svg.clientHeight / svg.clientWidth; svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); onChange && onChange(); };
+  const toMap = (cx, cy) => { const p = svg.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  svg.addEventListener('wheel', e => { e.preventDefault(); const p = toMap(e.clientX, e.clientY), k = Math.exp(e.deltaY * 0.0015);
+    const w = Math.min(1600, Math.max(60, vb.w * k)), f = w / vb.w; vb.x = p.x - (p.x - vb.x) * f; vb.y = p.y - (p.y - vb.y) * f; vb.w = w; vb.h *= f; set(); }, { passive: false });
+  let drag = null;
+  svg.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('[data-nopan]')) return; drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false }; });
+  window.addEventListener('pointermove', e => { if (!drag) return; const s = vb.w / svg.clientWidth, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true; if (drag.moved) { vb.x = drag.vx - dx * s; vb.y = drag.vy - dy * s; set(); } });
+  window.addEventListener('pointerup', () => { svg.dataset.dragged = drag && drag.moved ? '1' : ''; drag = null; });
+  window.addEventListener('resize', set); set();
+  return { set, toMap };
+}
+
+{
+const $ = id => document.getElementById(id);
+// Time-of-day bands for the service editor. UI-009 (headways by time of day) is Draft; the engine still takes one headway,
+// so the editor passes the equivalent headway that gives the same number of departures a day.
+const BANDS = [['Early', '5–7', 2], ['Morning peak', '7–9', 2], ['Midday', '9–15', 6], ['Evening peak', '15–18', 3], ['Evening', '18–23', 5]];
+const HW = [5, 8, 10, 15, 20, 30, 60, 120, 0];
+function withBands(l) { if (!l.bands) l.bands = BANDS.map((b, i) => (i === 1 || i === 3) ? Math.max(5, HW[Math.max(0, HW.indexOf(l.hw) - 1)]) : l.hw); return l; }
+function equivalent(l) { const deps = BANDS.reduce((s, b, i) => s + (l.bands[i] ? b[2] * 60 / l.bands[i] : 0), 0), hours = BANDS.reduce((s, b, i) => s + (l.bands[i] ? b[2] : 0), 0); return { deps, hours, hw: deps ? hours * 60 / deps : 60 }; }
+const forEngine = l => { const e = equivalent(l); return { ...l, hw: e.hw, hours: e.hours || 1 }; };
+const scen = [colorize(clone(SAMPLES[0])), colorize(clone(SAMPLES[0]))];
+scen[0].label = 'Base'; scen[1].label = 'Variant'; scen[1].lines[0].bands = [30, 20, 30, 20, 60];
+scen.forEach(s => s.lines.forEach(withBands));
+let cur = 1, sel = 0, tool = 'sel';
+const P = () => scen[cur];
+// ---------- Map ----------
+const svg = $('map'), vb = { x: 300, y: 180, w: 560, h: 400 };
+const pz = panZoom(svg, vb, drawMap);
+$('gTerrain').innerHTML = terrainSvg(); $('gExist').innerHTML = existingSvg();
+$('showEx').onchange = e => $('gExist').style.display = e.target.checked ? '' : 'none';
+function drawMap() {
+ const k = Math.max(.35, vb.w / 1000);
+ $('gTowns').innerHTML = TOWNS.map(t => `<circle class="town" cx="${X(t.lon)}" cy="${Y(t.lat)}" r="${(2 + Math.sqrt(t.pop) / 140) * k}" stroke-width="${k}"/>`).join('');
+ $('gLabels').innerHTML = TOWNS.filter(t => t.pop > 3000 || vb.w < 450).map(t => `<text class="tl" x="${X(t.lon) + 6 * k}" y="${Y(t.lat) - 4 * k}" style="font-size:${11 * k}px;stroke-width:${3 * k}px">${esc(t.n)}</text>`).join('');
+ $('gLines').innerHTML = P().lines.map((l, i) => { const d = pathD(stPts(l)), w = (l.mode === 'hsr' ? 5 : 3.6) * k;
+  return `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${w * (i === sel ? 1.5 : 1)}" stroke-linejoin="round" data-line="${i}" data-nopan style="cursor:pointer" opacity="${i === sel ? 1 : .55}"/>` + l.st.map((s, j) => `<rect x="${X(s.lon) - 3 * k}" y="${Y(s.lat) - 3 * k}" width="${6 * k}" height="${6 * k}" fill="${s.pass ? l.color : '#fff'}" stroke="${l.color}" stroke-width="${1.4 * k}" pointer-events="none"/>`).join(''); }).join('');
+}
+svg.addEventListener('click', e => {
+ if (svg.dataset.dragged) return;
+ const ln = e.target.closest('[data-line]');
+ if (tool === 'sel') { if (ln) { sel = +ln.dataset.line; render(); } return; }
+ const p = pz.toMap(e.clientX, e.clientY), t = nearestTown(p.x, p.y, 12 * vb.w / svg.clientWidth), l = P().lines[sel]; if (!l) return;
+ l.st.push(t ? T(t.id) : F(`Stop ${l.st.length + 1}`, +LON(p.x).toFixed(4), +LAT(p.y).toFixed(4))); render();
+});
+svg.addEventListener('pointermove', e => { const p = pz.toMap(e.clientX, e.clientY); $('coords').textContent = `${LAT(p.y).toFixed(3)}° N, ${(-LON(p.x)).toFixed(3)}° W`; });
+const setTool = t => { tool = t; $('tSel').setAttribute('aria-pressed', t === 'sel'); $('tAdd').setAttribute('aria-pressed', t === 'add'); svg.style.cursor = t === 'add' ? 'crosshair' : ''; };
+$('tSel').onclick = () => setTool('sel'); $('tAdd').onclick = () => setTool('add');
+// ---------- Left pane ----------
+let SC = [];
+function renderLines() {
+ const s = SC[cur];
+ $('lines').innerHTML = `<tr><th>Line</th><th>Mode</th><th class="num">km</th><th class="num">Riders</th></tr>` + P().lines.map((l, i) => { const a = analyzeLine(forEngine(l), REGION);
+  return `<tr data-sel="${i}" class="${i === sel ? 'sel' : ''}"><td><span class="sw" style="background:${l.color}"></span>${esc(l.name)}</td><td>${MODES[l.mode].n}</td><td class="num">${a.len.toFixed(0)}</td><td class="num">${fmt(s.riders.get(s.map.get(l)) || 0)}</td></tr>`; }).join('');
+ $('newMode').innerHTML = DRAWABLE.map(m => `<option value="${m}">${MODES[m].n}</option>`).join('');
+}
+$('lines').onclick = e => { const r = e.target.closest('[data-sel]'); if (r) { sel = +r.dataset.sel; render(); } };
+$('newLine').onclick = () => { const m = $('newMode').value, n = P().lines.filter(l => l.mode === m).length; P().lines.push(withBands({ name: `${MODES[m].n} line ${n + 1}`, mode: m, hw: MODES[m].hw, hours: 18, color: PALETTE[m][n % 3], st: [] })); sel = P().lines.length - 1; setTool('add'); render(); };
+function renderEditor() {
+ const l = P().lines[sel]; if (!l) { $('editor').innerHTML = '<p class="note">Select a line, or add one.</p>'; return; }
+ const e = equivalent(l), towns = TOWNS.slice().sort((a, b) => a.n.localeCompare(b.n));
+ $('editor').innerHTML = `<h2>Line</h2><div class="form">
+  <label for="eName">Name</label><input type="text" id="eName" value="${esc(l.name)}" data-f="name">
+  <label for="eMode">Mode</label><select id="eMode" data-f="mode">${DRAWABLE.map(m => `<option value="${m}" ${m === l.mode ? 'selected' : ''}>${MODES[m].n}</option>`).join('')}</select>
+  <label for="eRow">Right of way</label><select id="eRow" data-f="row">${[['auto', 'Automatic'], ['rail', 'On an existing railway'], ['new', 'New alignment'], ['road', 'Beside a road']].map(([v, n]) => `<option value="${v}" ${(l.row || 'auto') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+  <h2>Service by time of day</h2>
+  <table class="bands"><tr><th>Period</th><th>Hours</th><th>Every</th><th class="num">Trains</th></tr>${BANDS.map((b, i) => `<tr><td>${b[0]}</td><td>${b[1]}</td><td><select data-band="${i}" aria-label="${b[0]} headway">${HW.map(v => `<option value="${v}" ${v === l.bands[i] ? 'selected' : ''}>${v ? v + ' min' : 'No service'}</option>`).join('')}</select></td><td class="num">${l.bands[i] ? Math.round(b[2] * 60 / l.bands[i]) : 0}</td></tr>`).join('')}
+  <tr><td colspan="3"><b>Each way, a day</b></td><td class="num"><b>${Math.round(e.deps)}</b></td></tr></table>
+  <p class="note">Headways by time of day are a Draft requirement (UI-009). The engine scores the equivalent of one train every ${e.hw.toFixed(1)} min over ${e.hours} h.</p>
+  <h2>Stations</h2>
+  <table>${l.st.map((s, j) => `<tr><td>${j + 1}</td><td>${esc(s.name)}</td><td><label title="Trains pass without stopping (SIM-033)"><input type="checkbox" data-pass="${j}" ${s.pass ? 'checked' : ''} ${j === 0 || j === l.st.length - 1 ? 'disabled' : ''}> pass</label></td><td><button class="icon" data-up="${j}" aria-label="Move up">▲</button><button class="icon" data-down="${j}" aria-label="Move down">▼</button><button class="icon" data-rm="${j}" aria-label="Remove">✕</button></td></tr>`).join('')}</table>
+  <div class="tools"><select id="addTown" aria-label="Add a town">${towns.map(t => `<option value="${t.id}">${esc(t.n)}</option>`).join('')}</select><button id="addBtn">Add to end</button><button id="delLine">Delete line</button></div>`;
+}
+$('editor').addEventListener('change', e => { const l = P().lines[sel], t = e.target;
+ if (t.dataset.f === 'mode') { l.mode = t.value; l.color = PALETTE[t.value][0]; } else if (t.dataset.f === 'row') l.row = t.value; else if (t.dataset.f === 'name') l.name = t.value;
+ if (t.dataset.band) l.bands[+t.dataset.band] = +t.value; if (t.dataset.pass) l.st[+t.dataset.pass].pass = t.checked; render(); });
+$('editor').addEventListener('click', e => { const l = P().lines[sel], d = e.target.dataset; let j;
+ if (d.up !== undefined && (j = +d.up) > 0) [l.st[j - 1], l.st[j]] = [l.st[j], l.st[j - 1]];
+ else if (d.down !== undefined && (j = +d.down) < l.st.length - 1) [l.st[j + 1], l.st[j]] = [l.st[j], l.st[j + 1]];
+ else if (d.rm !== undefined) l.st.splice(+d.rm, 1);
+ else if (e.target.id === 'addBtn') l.st.push(T($('addTown').value));
+ else if (e.target.id === 'delLine') { P().lines.splice(sel, 1); sel = Math.min(sel, P().lines.length - 1); }
+ else return; render(); });
+// ---------- Bottom: profile and segments ----------
+function renderBottom() {
+ const l = P().lines[sel], W = $('prof').clientWidth || 400, H = 180;
+ if (!l || l.st.length < 2) { $('prof').innerHTML = ''; $('segs').innerHTML = '<tr><td class="note">Add two stations to see segments.</td></tr>'; return; }
+ const a = analyzeLine(forEngine(l), REGION), el = l.st.map(s => s.id ? TOWN[s.id].el : null);
+ // Stations without a town have no elevation in the sketch region; carry the previous one.
+ for (let i = 0; i < el.length; i++) if (el[i] === null) el[i] = i ? el[i - 1] : 1600;
+ let acc = [0]; a.segs.forEach(s => acc.push(acc.at(-1) + s.len));
+ const L = acc.at(-1) || 1, lo = Math.min(...el) - 100, hi = Math.max(...el) + 150, x = d => 40 + d / L * (W - 60), y = e => H - 22 - (e - lo) / (hi - lo) * (H - 40);
+ let s = `<line x1="40" x2="${W - 20}" y1="${H - 22}" y2="${H - 22}" stroke="var(--rule)"/>`;
+ [lo + 100, (lo + hi) / 2, hi - 50].forEach(v => s += `<text x="34" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--quiet)">${Math.round(v)} m</text><line x1="40" x2="${W - 20}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>`);
+ s += `<polyline fill="none" stroke="${l.color}" stroke-width="2.5" points="${acc.map((d, i) => x(d) + ',' + y(el[i])).join(' ')}"/>`;
+ a.segs.forEach((g, i) => { if (g.tunnel > .1) s += `<rect x="${x(acc[i])}" y="${H - 20}" width="${Math.max(2, x(acc[i] + g.tunnel) - x(acc[i]))}" height="5" fill="var(--ink)"><title>${g.tunnel.toFixed(1)} km of tunnel</title></rect>`; });
+ s += acc.map((d, i) => `<circle cx="${x(d)}" cy="${y(el[i])}" r="3.5" fill="#fff" stroke="${l.color}" stroke-width="2"/><text x="${x(d)}" y="${y(el[i]) - 8}" font-size="10" text-anchor="middle" fill="var(--ink)">${esc(l.st[i].name.split(' ')[0])}</text>`).join('');
+ $('prof').innerHTML = s + `<text x="${W - 20}" y="${H - 6}" font-size="10" text-anchor="end" fill="var(--quiet)">${L.toFixed(0)} km. Station heights from the sketch region; black bars are tunnels.</text>`;
+ $('segs').innerHTML = `<tr><th>From</th><th>To</th><th class="num">km</th><th class="num">min</th><th class="num">grade</th><th class="num">tunnel</th><th class="num">cost</th></tr>` + a.segs.map((g, i) => `<tr><td>${esc(l.st[i].name)}</td><td>${esc(l.st[i + 1].name)}</td><td class="num">${g.len.toFixed(1)}</td><td class="num">${g.time.toFixed(0)}</td><td class="num">${(g.grade * 100).toFixed(1)}%</td><td class="num">${g.tunnel ? g.tunnel.toFixed(1) : '–'}</td><td class="num">${money(g.cost)}</td></tr>`).join('') +
+  `<tr><td colspan="2"><b>Line</b> (${a.fleet} trains)</td><td class="num"><b>${a.len.toFixed(0)}</b></td><td class="num"><b>${Math.round(a.time)}</b></td><td></td><td class="num">${a.tunnel.toFixed(1)}</td><td class="num"><b>${money(a.capex)}</b></td></tr>`;
+}
+// ---------- Right pane: scorecard ----------
+function scoreScenario(p) { const ls = p.lines.map(forEngine), S = score(ls); S.map = new Map(p.lines.map((l, i) => [l, ls[i]])); return S; }
+function renderScore() {
+ const cmp = $('cmp').checked, o = 1 - cur, A = SC[o].R, B = SC[cur].R;
+ const rows = [['Riders a day', r => r.total, fmt, 1], ['Capital cost', r => r.capex, money, -1], ['Operating cost a year', r => r.opex, money, -1], ['Fares a year', r => r.revY, money, 1], ['Farebox recovery', r => r.recovery * 100, v => Math.round(v) + '%', 1], ['Cost per trip, 30 years', r => r.perTrip, v => '$' + v.toFixed(2), -1], ['CO2 avoided a year (t)', r => r.co2, fmt, 1]];
+ const cell = (v, f, dir) => { if (Math.abs(v) < 1e-6) return '<td class="num">0</td>'; const good = v * dir > 0; return `<td class="num delta ${good ? 'up' : 'down'}">${v > 0 ? '+' : '−'}${f(Math.abs(v))}</td>`; };
+ const ls = P().lines, max = Math.max(1, ...ls.map(l => SC[cur].riders.get(SC[cur].map.get(l)) || 0));
+ const parts = ls.map(l => analyzeLine(forEngine(l), REGION)), civ = parts.reduce((s, a) => s + a.civil, 0), sta = parts.reduce((s, a) => s + a.stations, 0), trn = parts.reduce((s, a) => s + a.trains, 0), tot = civ + sta + trn || 1;
+ const top = B.pairs.slice().sort((a, b) => b.T - a.T).slice(0, 10);
+ $('score').innerHTML = `<h2>Scorecard</h2><table><tr><th></th>${cmp ? `<th class="num">${esc(scen[o].label)}</th>` : ''}<th class="num">${esc(P().label)}</th>${cmp ? '<th class="num">Change</th>' : ''}</tr>
+  ${rows.map(([n, g, f, dir]) => `<tr><td>${n}</td>${cmp ? `<td class="num">${f(g(A))}</td>` : ''}<td class="num"><b>${f(g(B))}</b></td>${cmp ? cell(g(B) - g(A), f, dir) : ''}</tr>`).join('')}
+  <tr><td>Grade</td>${cmp ? `<td class="num">${SC[o].grade}</td>` : ''}<td class="num"><b>${SC[cur].grade}</b></td>${cmp ? '<td></td>' : ''}</tr></table>
+  <p class="note">Scores the proposal alone on the sketch region. The live app adds today's services as the baseline.</p>
+  <h2>Riders by line</h2><table>${ls.map(l => { const v = SC[cur].riders.get(SC[cur].map.get(l)) || 0; return `<tr><td style="width:40%"><span class="sw" style="background:${l.color}"></span>${esc(l.name)}</td><td><div class="bar" style="width:${v / max * 100}%;background:${l.color}"></div></td><td class="num">${fmt(v)}</td></tr>`; }).join('')}</table>
+  <h2>Capital cost</h2><div class="stack"><i style="width:${civ / tot * 100}%;background:var(--ink)"></i><i style="width:${sta / tot * 100}%;background:#6a7f9c"></i><i style="width:${trn / tot * 100}%;background:var(--hl)"></i></div>
+  <div class="legend"><span><span class="sw" style="background:var(--ink)"></span>Track and structures ${money(civ)}</span><span><span class="sw" style="background:#6a7f9c"></span>Stations ${money(sta)}</span><span><span class="sw" style="background:var(--hl)"></span>Trains ${money(trn)}</span></div>
+  <h2>Busiest trips</h2><table><tr><th>From</th><th>To</th><th class="num">A day</th><th class="num">Rail</th><th class="num">Car</th></tr>${top.map(p => `<tr><td>${esc(p.a.name)}</td><td>${esc(p.b.name)}</td><td class="num">${fmt(p.T)}</td><td class="num">${Math.round(p.tRail)}′</td><td class="num">${Math.round(p.tCar)}′</td></tr>`).join('')}</table>`;
+}
+$('cmp').onchange = renderScore;
+$('csv').onclick = () => { const R = SC[cur].R, rows = [['from', 'to', 'trips_per_day', 'rail_min', 'car_min'], ...R.pairs.map(p => [p.a.name, p.b.name, Math.round(p.T), Math.round(p.tRail), Math.round(p.tCar)])];
+ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'trips.csv'; a.click(); };
+// ---------- Scenarios ----------
+function renderTabs() { $('tabs').innerHTML = scen.map((s, i) => `<button aria-pressed="${i === cur}" data-scen="${i}">${esc(s.label)}</button>`).join(''); $('cmpName').textContent = scen[1 - cur].label; $('pname').value = P().name; }
+$('tabs').onclick = e => { const b = e.target.closest('[data-scen]'); if (b) { cur = +b.dataset.scen; sel = Math.min(sel, P().lines.length - 1); render(); } };
+$('dup').onclick = () => { scen[1 - cur] = clone(P()); scen[1 - cur].lines.forEach(withBands); scen[1 - cur].label = P().label.replace(/ copy$/, '') + ' copy'; render(); };
+$('pname').oninput = e => P().name = e.target.value;
+function render() { SC = scen.map(scoreScenario); renderTabs(); renderLines(); renderEditor(); drawMap(); renderBottom(); renderScore(); }
+render();
+}
+</script>
+</body>
+</html>

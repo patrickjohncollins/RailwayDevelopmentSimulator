@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype B: Network diagram</title>
+<style>
+:root{--bg:#f3f4f0;--ink:#232b31;--quiet:#7a858c;--river:#d9e4ea;--card:#fff;
+ --font:"Gill Sans","Gill Sans MT","Trebuchet MS","Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 var(--font);overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.edge{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.stn{fill:#fff;stroke:var(--ink);cursor:pointer}
+.stn.hot{stroke-width:4!important}
+.ring{fill:none;stroke:var(--ink);opacity:.14}
+.lbl{font:500 13px var(--font);fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.lbl.big{font-weight:700;font-size:15px}
+.train{stroke:#fff;stroke-width:1.5}
+.score{position:absolute;top:18px;left:22px;display:flex;gap:16px;align-items:center;pointer-events:none}
+.score .n{font:300 54px/1 var(--font);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.score small{display:block;color:var(--quiet);font-size:14px}
+.badge{width:58px;height:58px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 28px var(--font)}
+.view{position:absolute;top:18px;right:18px;display:flex;background:var(--card);border-radius:99px;padding:4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.view button{border:0;background:none;padding:8px 16px;border-radius:99px}
+.view button[aria-pressed=true]{background:var(--ink);color:#fff}
+.dock{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:var(--card);border-radius:22px;padding:10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.12);max-width:calc(100% - 24px);overflow-x:auto}
+.modes{display:flex;gap:4px}
+.modes button{border:0;background:none;border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--quiet);white-space:nowrap}
+.modes button i{width:26px;height:6px;border-radius:3px}
+.modes button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+.sep{width:1px;align-self:stretch;background:#e3e6e2}
+.tokens{display:flex;gap:8px;align-items:center}
+.tok{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px transparent}
+.tok[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+.tok.new{background:none;border:2px dashed #c5cbc6;color:var(--quiet);font-size:20px;line-height:1}
+.panel{position:absolute;left:50%;bottom:92px;width:max-content;transform:translateX(-50%);background:var(--card);border-radius:18px;padding:14px 18px;box-shadow:0 2px 10px rgba(0,0,0,.12);display:flex;gap:18px;align-items:center;max-width:calc(100% - 24px);flex-wrap:wrap}
+.panel input{font:600 18px var(--font);border:0;border-bottom:2px solid transparent;width:190px;background:none;color:var(--ink)}
+.panel input:focus{border-color:var(--ink);outline:0}
+.step{display:flex;align-items:center;gap:8px}
+.step button{width:32px;height:32px;border-radius:50%;border:0;background:var(--bg);font-size:18px}
+.step span{min-width:92px;text-align:center}
+.thick{width:60px;height:24px}
+.panel .meta{color:var(--quiet);font-size:14px}
+.panel .del{border:0;background:none;color:#b3261e}
+.coach{position:absolute;top:96px;left:22px;max-width:300px;color:var(--quiet);font-size:15px;pointer-events:none}
+.coach b{color:var(--ink)}
+.hidden{display:none!important}
+@media (max-width:700px){.score .n{font-size:38px}.badge{width:44px;height:44px;font-size:22px}.view{top:auto;bottom:156px;right:12px}.panel{bottom:150px}.coach{display:none}.modes button span{display:none}}
+@media (prefers-reduced-motion:reduce){.train{display:none}}
+</style>
+</head>
+<body>
+<svg id="map" role="application" aria-label="Network diagram. Drag from a station to other stations to build a line.">
+ <g id="gGhost"></g><g id="gEdges"></g><g id="gRings"></g><g id="gTrains"></g><g id="gStn"></g><g id="gLbl"></g><g id="gRubber"></g>
+</svg>
+<div class="score"><div class="badge" id="grade">–</div><div><div class="n" id="riders">0</div><small id="sub">riders a day</small></div></div>
+<p class="coach" id="coach"><b>Drag from a station</b> through other stations to draw a line. Drag from the end of the selected line to extend it.</p>
+<div class="view" role="group" aria-label="View"><button id="vSch" aria-pressed="true">Diagram</button><button id="vGeo" aria-pressed="false">Geography</button></div>
+<div class="panel hidden" id="panel"></div>
+<div class="dock"><div class="modes" id="modes" role="group" aria-label="Mode for new lines"></div><div class="sep"></div><div class="tokens" id="tokens"></div></div>
+<script>
+/*ENGINE*/
+/*KIT*/
+{
+const $ = id => document.getElementById(id), svg = $('map');
+// ---------- Schematic positions: spread the dense Front Range, then snap to a grid ----------
+const C = [X(-104.99), Y(39.74)], GRID = 26;
+function schem(lon, lat) {
+ const x = X(lon) - C[0], y = Y(lat) - C[1], r = Math.hypot(x, y) || 1, r2 = 330 * Math.pow(r / 330, 0.6);
+ return [C[0] + x / r * r2 * 1.7, C[1] + y / r * r2 * 1.7];
+}
+const SP = new Map(), used = new Set();
+TOWNS.slice().sort((a, b) => b.pop - a.pop).forEach(t => {
+ let [x, y] = schem(t.lon, t.lat); x = Math.round(x / GRID) * GRID; y = Math.round(y / GRID) * GRID;
+ for (let i = 0; used.has(x + ',' + y) && i < 12; i++) { const d = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]][i % 8]; x += d[0] * GRID; y += d[1] * GRID; }
+ used.add(x + ',' + y); SP.set(t.id, [x, y]);
+});
+const geoP = t => [X(t.lon), Y(t.lat)];
+let mix = 1, target = 1, px = 1; // px: map units per screen pixel // 1 is the diagram, 0 is geography
+const pos = t => { const g = geoP(t), s = SP.get(t.id); return [g[0] + (s[0] - g[0]) * mix, g[1] + (s[1] - g[1]) * mix]; };
+// Octilinear route between two points: a diagonal, then a straight run. Blended to a straight line in geography.
+function elbow(a, b) {
+ const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.min(Math.abs(dx), Math.abs(dy));
+ const e = [a[0] + Math.sign(dx) * m, a[1] + Math.sign(dy) * m], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+ return [mid[0] + (e[0] - mid[0]) * mix, mid[1] + (e[1] - mid[1]) * mix];
+}
+function linePts(l) { const out = []; l.st.forEach((s, i) => { const p = pos(TOWN[s.id]); if (i) out.push(elbow(out[out.length - 1], p)); out.push(p); }); return out; }
+// ---------- State ----------
+const prop = colorize(clone(SAMPLES[1]));
+let mode = 'reg', sel = 0, S = null, shown = 0;
+const HW = [5, 8, 10, 15, 20, 30, 60, 120];
+// Fit the view to the towns as they are drawn now, leaving room for the score above and the dock below.
+function fit() {
+ const all = TOWNS.map(pos), xs = all.map(p => p[0]), ys = all.map(p => p[1]), W = svg.clientWidth || 1000, H = svg.clientHeight || 800;
+ const minx = Math.min(...xs), miny = Math.min(...ys), bw = Math.max(...xs) - minx, bh = Math.max(...ys) - miny;
+ const top = W < 700 ? 110 : 80, bottom = W < 700 ? 250 : 200, side = W < 700 ? 90 : 220;
+ const sc = Math.min((W - side) / bw, (H - top - bottom) / bh);
+ px = 1 / sc;
+ svg.setAttribute('viewBox', `${minx - ((W - bw * sc) / 2) / sc} ${miny - top / sc} ${W / sc} ${H / sc}`);
+}
+// Labels: try right, left, above and below each station, biggest towns first, and skip a label that would overlap.
+function labels() {
+ const boxes = [], out = [];
+ TOWNS.slice().sort((a, b) => b.pop - a.pop).forEach(t => {
+  const p = pos(t), big = t.pop > 90000, w = t.n.length * (big ? 8.6 : 7) * px, h = (big ? 16 : 14) * px;
+  for (const [dx, dy, anchor] of [[11, 4, 'start'], [-11, 4, 'end'], [0, -12, 'middle'], [0, 22, 'middle']].map(([a, b, c]) => [a * px, b * px, c])) {
+   const x0 = anchor === 'start' ? p[0] + dx : anchor === 'end' ? p[0] + dx - w : p[0] - w / 2, y0 = p[1] + dy - h + 3 * px;
+   if (boxes.some(b => x0 < b[2] && x0 + w > b[0] && y0 < b[3] && y0 + h > b[1]) || TOWNS.some(o => o !== t && (() => { const q = pos(o); return q[0] > x0 - 4 * px && q[0] < x0 + w + 4 * px && q[1] > y0 - 4 * px && q[1] < y0 + h + 4 * px; })())) continue;
+   boxes.push([x0, y0, x0 + w, y0 + h]); out.push(`<text class="lbl ${big ? 'big' : ''}" x="${p[0] + dx}" y="${p[1] + dy}" text-anchor="${anchor}" style="font-size:${(big ? 15 : 13) * px}px;stroke-width:${4 * px}px">${esc(t.n)}</text>`); break;
+  }
+ });
+ return out.join('');
+}
+const width = l => 2 + 60 / l.hw * 2.2; // SIM: line width shows frequency; the scale is a design choice, not a model number
+function draw() {
+ fit();
+ const B = S ? boardings(S.R) : new Map(), maxB = Math.max(1, ...B.values());
+ $('gEdges').innerHTML = prop.lines.map((l, i) => l.st.length > 1 ? `<path class="edge" d="${pathD(linePts(l))}" stroke="${l.color}" stroke-width="${Math.min(14, width(l)) * px}" opacity="${sel < 0 || sel === i ? 1 : .35}" data-line="${i}"/>` : '').join('');
+ const on = new Set(prop.lines.flatMap(l => l.st.map(s => s.id)));
+ $('gRings').innerHTML = TOWNS.filter(t => B.has(t.id)).map(t => { const p = pos(t); return `<circle class="ring" cx="${p[0]}" cy="${p[1]}" r="${(8 + 22 * Math.sqrt(B.get(t.id) / maxB)) * px}" stroke-width="${px}"/>`; }).join('');
+ $('gStn').innerHTML = TOWNS.map(t => { const p = pos(t), big = t.pop > 90000; return `<circle class="stn" data-town="${t.id}" cx="${p[0]}" cy="${p[1]}" r="${(big ? 8 : 6) * px}" stroke-width="${(on.has(t.id) ? 3 : 1.5) * px}" opacity="${on.has(t.id) || t.pop > 2000 ? 1 : .7}"/>`; }).join('');
+ $('gLbl').innerHTML = labels();
+}
+function morph() { const step = () => { const d = target - mix; if (Math.abs(d) < .01) { mix = target; draw(); return; } mix += d * .16; draw(); requestAnimationFrame(step); }; if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mix = target; draw(); } else step(); }
+$('vSch').onclick = () => { target = 1; $('vSch').setAttribute('aria-pressed', true); $('vGeo').setAttribute('aria-pressed', false); morph(); };
+$('vGeo').onclick = () => { target = 0; $('vGeo').setAttribute('aria-pressed', true); $('vSch').setAttribute('aria-pressed', false); morph(); };
+// ---------- Trains ----------
+function along(pts, f) {
+ const seg = []; let L = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+ let t = f * L; for (let i = 0; i < seg.length; i++) { if (t <= seg[i]) { const u = seg[i] ? t / seg[i] : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]; } t -= seg[i]; }
+ return pts[pts.length - 1];
+}
+function trains(now) {
+ let s = '';
+ prop.lines.forEach(l => { if (l.st.length < 2) return; const pts = linePts(l), n = Math.min(10, Math.max(1, Math.round(120 / l.hw)));
+  for (let k = 0; k < n; k++) { const ph = ((now / 16000) + k / n) % 1, f = ph < .5 ? ph * 2 : 2 - ph * 2, p = along(pts, f); s += `<rect class="train" x="${p[0] - 6 * px}" y="${p[1] - 4 * px}" width="${12 * px}" height="${8 * px}" rx="${2 * px}" style="stroke-width:${1.5 * px}px" fill="${l.color}"/>`; } });
+ $('gTrains').innerHTML = s; requestAnimationFrame(trains);
+}
+// ---------- Score ----------
+function rescore() {
+ S = score(prop.lines);
+ const goal = S.R.total, from = shown, t0 = performance.now();
+ const tick = t => { const u = Math.min(1, (t - t0) / 700); shown = from + (goal - from) * (1 - Math.pow(1 - u, 3)); $('riders').textContent = fmt(shown); if (u < 1) requestAnimationFrame(tick); };
+ requestAnimationFrame(tick);
+ $('grade').textContent = S.grade;
+ $('sub').textContent = S.live.length ? `riders a day. Builds for ${money(S.R.capex)}, ${S.R.perTrip < 0 ? 'fares cover it' : '$' + S.R.perTrip.toFixed(2) + ' a trip over 30 years'}.` : 'riders a day';
+}
+// ---------- Dock ----------
+function dock() {
+ $('modes').innerHTML = DRAWABLE.map(m => `<button aria-pressed="${m === mode}" data-mode="${m}" title="${MODE_HINT[m]}"><i style="background:${MODES[m].col}"></i><span>${MODES[m].n.replace('Funicular and cable car', 'Cable')}</span></button>`).join('');
+ $('tokens').innerHTML = prop.lines.map((l, i) => `<button class="tok" style="background:${l.color}" aria-pressed="${i === sel}" data-sel="${i}" aria-label="${esc(l.name)}" title="${esc(l.name)}"></button>`).join('') + `<button class="tok new" id="newTok" aria-label="Start a new line" title="Start a new line">+</button>`;
+ const l = prop.lines[sel];
+ if (!l) { $('panel').classList.add('hidden'); return; }
+ const a = analyzeLine(l, REGION);
+ $('panel').classList.remove('hidden');
+ $('panel').innerHTML = `<input value="${esc(l.name)}" id="lname" aria-label="Line name">
+  <div class="step"><button data-hw="-1" aria-label="More trains">+</button><span>every <b>${l.hw}</b> min</span><button data-hw="1" aria-label="Fewer trains">−</button></div>
+  <svg class="thick" viewBox="0 0 60 24" aria-hidden="true" style="position:static"><line x1="4" y1="12" x2="56" y2="12" stroke="${l.color}" stroke-width="${Math.min(14, width(l))}" stroke-linecap="round"/></svg>
+  <span class="meta">${fmt(S.riders.get(l) || 0)} riders, ${l.st.length} stations, ${money(a.capex)}</span><button class="del" id="del">Delete</button>`;
+ $('lname').oninput = e => { l.name = e.target.value; };
+ $('del').onclick = () => { prop.lines.splice(sel, 1); sel = prop.lines.length - 1; update(); };
+}
+document.addEventListener('click', e => {
+ const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; dock(); }
+ const t = e.target.closest('[data-sel]'); if (t) { sel = +t.dataset.sel; dock(); draw(); }
+ if (e.target.id === 'newTok') { sel = -1; dock(); draw(); $('coach').innerHTML = `<b>Drag between stations</b> to draw a new ${MODES[mode].n.toLowerCase()} line.`; }
+ const h = e.target.closest('[data-hw]'); if (h) { const l = prop.lines[sel], i = Math.max(0, Math.min(HW.length - 1, HW.indexOf(l.hw) + +h.dataset.hw)); l.hw = HW[i]; update(); }
+});
+function update() { rescore(); dock(); draw(); }
+// ---------- Drag to draw ----------
+let drag = null;
+const townAt = (x, y, r = 16) => { let best = null, bd = r * px; for (const t of TOWNS) { const p = pos(t), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t; } } return best; };
+const toMap = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+svg.addEventListener('pointerdown', e => {
+ const p = toMap(e), t = townAt(p.x, p.y);
+ if (!t) { const ln = e.target.closest('[data-line]'); if (ln) { sel = +ln.dataset.line; update(); } return; }
+ svg.setPointerCapture(e.pointerId);
+ const cur = prop.lines[sel];
+ if (cur && cur.st.length && cur.st.at(-1).id === t.id) drag = { line: cur, added: false };
+ else if (cur && cur.st.length && cur.st[0].id === t.id) { cur.st.reverse(); drag = { line: cur, added: false }; }
+ else { const n = prop.lines.filter(l => l.mode === mode).length; const l = { name: `${MODES[mode].n} ${n + 1}`, mode, hw: MODES[mode].hw, hours: 18, color: PALETTE[mode][n % 3], st: [T(t.id)] }; prop.lines.push(l); sel = prop.lines.length - 1; drag = { line: l, added: true }; }
+});
+svg.addEventListener('pointermove', e => {
+ if (!drag) return; const p = toMap(e), l = drag.line, last = pos(TOWN[l.st.at(-1).id]), t = townAt(p.x, p.y, 12);
+ if (t && t.id !== l.st.at(-1).id && !l.st.some(s => s.id === t.id)) { l.st.push(T(t.id)); drag.added = true; draw(); }
+ $('gRubber').innerHTML = `<line x1="${last[0]}" y1="${last[1]}" x2="${p.x}" y2="${p.y}" stroke="${l.color}" stroke-width="${6 * px}" stroke-linecap="round" opacity=".5"/>`;
+});
+svg.addEventListener('pointerup', () => {
+ if (!drag) return; $('gRubber').innerHTML = '';
+ if (drag.line.st.length < 2) { prop.lines.splice(prop.lines.indexOf(drag.line), 1); sel = prop.lines.length - 1; }
+ drag = null; update();
+});
+window.addEventListener('resize', draw); update(); requestAnimationFrame(trains);
+}
+</script>
+</body>
+</html>

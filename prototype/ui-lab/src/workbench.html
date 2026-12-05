@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype C: Planner's workbench</title>
+<style>
+:root{--paper:#fbfcfd;--grid:#e3e9f0;--ink:#1b2a41;--quiet:#617089;--rule:#cfd8e3;--hl:#e8a400;--hlbg:#fff6dc;--good:#1d7a4f;--bad:#b42318;
+ --font:"IBM Plex Sans","Segoe UI",Roboto,system-ui,sans-serif;--cond:"IBM Plex Sans Condensed","Arial Narrow","Roboto Condensed",var(--font)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:13px/1.4 var(--font)}
+body{display:grid;grid-template-rows:44px 1fr;height:100vh;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--rule);background:#fff;border-radius:3px;padding:3px 9px}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--hl);outline-offset:1px}
+select,input[type=text]{border:1px solid var(--rule);border-radius:3px;padding:3px 6px;background:#fff}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+header.top{display:flex;align-items:center;gap:14px;padding:0 12px;border-bottom:1px solid var(--rule);background:#fff}
+header.top b{font-family:var(--cond);font-size:15px;letter-spacing:.01em}
+#pname{width:230px;font-weight:600}
+.tabs{display:flex;gap:0;margin-left:8px}.tabs button{border-radius:0;margin-left:-1px}.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs button:first-child{border-radius:3px 0 0 3px}.tabs button:last-child{border-radius:0 3px 3px 0}
+.top .sp{flex:1}.top label{display:flex;gap:6px;align-items:center}
+main{display:grid;grid-template-columns:350px 1fr 360px;min-height:0}
+section{min-height:0;overflow:auto}
+.pane{border-right:1px solid var(--rule)}.right{border-left:1px solid var(--rule);border-right:0}
+h2{font:600 11px var(--cond);color:var(--quiet);margin:0;padding:10px 12px 6px;letter-spacing:.04em;border-top:1px solid var(--rule);background:#f4f7fa;position:sticky;top:0;z-index:1}
+h2:first-child{border-top:0}
+table{width:100%;border-collapse:collapse}
+td,th{padding:4px 6px;border-bottom:1px solid var(--grid);text-align:left;white-space:nowrap}
+th{font:600 11px var(--cond);color:var(--quiet)}
+tr.sel td{background:var(--hlbg)}
+tr[data-sel]{cursor:pointer}tr[data-sel]:hover td{background:#f3f6f9}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.form{display:grid;grid-template-columns:96px 1fr;gap:6px 8px;padding:10px 12px;align-items:center}
+.form label{color:var(--quiet)}
+.bands td{padding:3px 4px}.bands select{width:100%}
+.note{color:var(--quiet);font-size:12px;padding:6px 12px;margin:0}
+.tools{display:flex;gap:6px;padding:8px 12px;flex-wrap:wrap}
+.center{display:grid;grid-template-rows:1fr 230px;min-height:0}
+.mapwrap{position:relative;min-height:0;background:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:40px 40px}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.contour{fill:none;stroke:#9fb0c4;stroke-width:.5;stroke-opacity:.5}.contour.c3{fill:#eef2f6;stroke:none}
+.ex{fill:none;stroke:#8a97a8;stroke-width:1.4}.ex-disused,.ex-abandoned{stroke-dasharray:4 3}.ex-urban{stroke:#5a8fa0}
+.town{fill:#fff;stroke:var(--ink)}
+.tl{font:500 11px var(--font);fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:3px;pointer-events:none}
+.maptools{position:absolute;top:8px;left:8px;display:flex;gap:4px;background:#fff;border:1px solid var(--rule);padding:4px;border-radius:3px}
+.maptools button[aria-pressed=true]{background:var(--ink);color:#fff}
+.coords{position:absolute;bottom:6px;right:8px;color:var(--quiet);font-size:11px;font-variant-numeric:tabular-nums;background:#fffc;padding:1px 4px}
+.bottom{border-top:1px solid var(--rule);display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.bottom>div{overflow:auto;min-height:0}.bottom>div+div{border-left:1px solid var(--rule)}
+#prof{width:100%;height:180px;display:block}
+.delta.up{color:var(--good)}.delta.down{color:var(--bad)}
+.bar{height:12px;background:var(--ink);border-radius:1px}
+.stack{display:flex;height:16px;margin:4px 12px 2px;border:1px solid var(--rule)}.stack i{display:block;height:100%}
+.legend{display:flex;gap:12px;padding:2px 12px 8px;color:var(--quiet);font-size:12px}
+.icon{border:0;background:none;padding:0 3px;color:var(--quiet)}.icon:hover{color:var(--ink)}
+@media (max-width:1100px){main{grid-template-columns:300px 1fr}.right{display:none}}
+@media (max-width:760px){body{overflow:auto;height:auto}main{grid-template-columns:1fr}.center{grid-template-rows:60vh auto}.bottom{grid-template-columns:1fr}.right{display:block}}
+</style>
+</head>
+<body>
+<header class="top">
+ <b>Rail workbench</b>
+ <input type="text" id="pname" aria-label="Proposal name">
+ <div class="tabs" id="tabs" role="group" aria-label="Scenarios"></div>
+ <button id="dup" title="Copy this scenario into a new one">Duplicate scenario</button>
+ <span class="sp"></span>
+ <label><input type="checkbox" id="cmp" checked> Compare with <span id="cmpName"></span></label>
+ <button id="csv">Export CSV</button>
+</header>
+<main>
+ <section class="pane">
+  <h2>Lines</h2>
+  <table id="lines"></table>
+  <div class="tools"><select id="newMode" aria-label="Mode for a new line"></select><button id="newLine">New line</button></div>
+  <div id="editor"></div>
+ </section>
+ <section class="center">
+  <div class="mapwrap">
+   <svg id="map" role="application" aria-label="Map"><g id="gTerrain"></g><g id="gExist"></g><g id="gLines"></g><g id="gTowns"></g><g id="gLabels"></g></svg>
+   <div class="maptools" role="group" aria-label="Map tools"><button id="tSel" aria-pressed="true">Select</button><button id="tAdd" aria-pressed="false">Add stations to line</button><label style="display:flex;gap:4px;align-items:center;padding:0 6px"><input type="checkbox" id="showEx" checked> Today's railways</label></div>
+   <div class="coords" id="coords"></div>
+  </div>
+  <div class="bottom">
+   <div><h2>Profile</h2><svg id="prof" aria-label="Elevation of the selected line's stations"></svg></div>
+   <div><h2>Segments</h2><table id="segs"></table></div>
+  </div>
+ </section>
+ <section class="pane right" id="score"></section>
+</main>
+<script>
+/*ENGINE*/
+/*KIT*/
+{
+const $ = id => document.getElementById(id);
+// Time-of-day bands for the service editor. UI-009 (headways by time of day) is Draft; the engine still takes one headway,
+// so the editor passes the equivalent headway that gives the same number of departures a day.
+const BANDS = [['Early', '5–7', 2], ['Morning peak', '7–9', 2], ['Midday', '9–15', 6], ['Evening peak', '15–18', 3], ['Evening', '18–23', 5]];
+const HW = [5, 8, 10, 15, 20, 30, 60, 120, 0];
+function withBands(l) { if (!l.bands) l.bands = BANDS.map((b, i) => (i === 1 || i === 3) ? Math.max(5, HW[Math.max(0, HW.indexOf(l.hw) - 1)]) : l.hw); return l; }
+function equivalent(l) { const deps = BANDS.reduce((s, b, i) => s + (l.bands[i] ? b[2] * 60 / l.bands[i] : 0), 0), hours = BANDS.reduce((s, b, i) => s + (l.bands[i] ? b[2] : 0), 0); return { deps, hours, hw: deps ? hours * 60 / deps : 60 }; }
+const forEngine = l => { const e = equivalent(l); return { ...l, hw: e.hw, hours: e.hours || 1 }; };
+const scen = [colorize(clone(SAMPLES[0])), colorize(clone(SAMPLES[0]))];
+scen[0].label = 'Base'; scen[1].label = 'Variant'; scen[1].lines[0].bands = [30, 20, 30, 20, 60];
+scen.forEach(s => s.lines.forEach(withBands));
+let cur = 1, sel = 0, tool = 'sel';
+const P = () => scen[cur];
+// ---------- Map ----------
+const svg = $('map'), vb = { x: 300, y: 180, w: 560, h: 400 };
+const pz = panZoom(svg, vb, drawMap);
+$('gTerrain').innerHTML = terrainSvg(); $('gExist').innerHTML = existingSvg();
+$('showEx').onchange = e => $('gExist').style.display = e.target.checked ? '' : 'none';
+function drawMap() {
+ const k = Math.max(.35, vb.w / 1000);
+ $('gTowns').innerHTML = TOWNS.map(t => `<circle class="town" cx="${X(t.lon)}" cy="${Y(t.lat)}" r="${(2 + Math.sqrt(t.pop) / 140) * k}" stroke-width="${k}"/>`).join('');
+ $('gLabels').innerHTML = TOWNS.filter(t => t.pop > 3000 || vb.w < 450).map(t => `<text class="tl" x="${X(t.lon) + 6 * k}" y="${Y(t.lat) - 4 * k}" style="font-size:${11 * k}px;stroke-width:${3 * k}px">${esc(t.n)}</text>`).join('');
+ $('gLines').innerHTML = P().lines.map((l, i) => { const d = pathD(stPts(l)), w = (l.mode === 'hsr' ? 5 : 3.6) * k;
+  return `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${w * (i === sel ? 1.5 : 1)}" stroke-linejoin="round" data-line="${i}" data-nopan style="cursor:pointer" opacity="${i === sel ? 1 : .55}"/>` + l.st.map((s, j) => `<rect x="${X(s.lon) - 3 * k}" y="${Y(s.lat) - 3 * k}" width="${6 * k}" height="${6 * k}" fill="${s.pass ? l.color : '#fff'}" stroke="${l.color}" stroke-width="${1.4 * k}" pointer-events="none"/>`).join(''); }).join('');
+}
+svg.addEventListener('click', e => {
+ if (svg.dataset.dragged) return;
+ const ln = e.target.closest('[data-line]');
+ if (tool === 'sel') { if (ln) { sel = +ln.dataset.line; render(); } return; }
+ const p = pz.toMap(e.clientX, e.clientY), t = nearestTown(p.x, p.y, 12 * vb.w / svg.clientWidth), l = P().lines[sel]; if (!l) return;
+ l.st.push(t ? T(t.id) : F(`Stop ${l.st.length + 1}`, +LON(p.x).toFixed(4), +LAT(p.y).toFixed(4))); render();
+});
+svg.addEventListener('pointermove', e => { const p = pz.toMap(e.clientX, e.clientY); $('coords').textContent = `${LAT(p.y).toFixed(3)}° N, ${(-LON(p.x)).toFixed(3)}° W`; });
+const setTool = t => { tool = t; $('tSel').setAttribute('aria-pressed', t === 'sel'); $('tAdd').setAttribute('aria-pressed', t === 'add'); svg.style.cursor = t === 'add' ? 'crosshair' : ''; };
+$('tSel').onclick = () => setTool('sel'); $('tAdd').onclick = () => setTool('add');
+// ---------- Left pane ----------
+let SC = [];
+function renderLines() {
+ const s = SC[cur];
+ $('lines').innerHTML = `<tr><th>Line</th><th>Mode</th><th class="num">km</th><th class="num">Riders</th></tr>` + P().lines.map((l, i) => { const a = analyzeLine(forEngine(l), REGION);
+  return `<tr data-sel="${i}" class="${i === sel ? 'sel' : ''}"><td><span class="sw" style="background:${l.color}"></span>${esc(l.name)}</td><td>${MODES[l.mode].n}</td><td class="num">${a.len.toFixed(0)}</td><td class="num">${fmt(s.riders.get(s.map.get(l)) || 0)}</td></tr>`; }).join('');
+ $('newMode').innerHTML = DRAWABLE.map(m => `<option value="${m}">${MODES[m].n}</option>`).join('');
+}
+$('lines').onclick = e => { const r = e.target.closest('[data-sel]'); if (r) { sel = +r.dataset.sel; render(); } };
+$('newLine').onclick = () => { const m = $('newMode').value, n = P().lines.filter(l => l.mode === m).length; P().lines.push(withBands({ name: `${MODES[m].n} line ${n + 1}`, mode: m, hw: MODES[m].hw, hours: 18, color: PALETTE[m][n % 3], st: [] })); sel = P().lines.length - 1; setTool('add'); render(); };
+function renderEditor() {
+ const l = P().lines[sel]; if (!l) { $('editor').innerHTML = '<p class="note">Select a line, or add one.</p>'; return; }
+ const e = equivalent(l), towns = TOWNS.slice().sort((a, b) => a.n.localeCompare(b.n));
+ $('editor').innerHTML = `<h2>Line</h2><div class="form">
+  <label for="eName">Name</label><input type="text" id="eName" value="${esc(l.name)}" data-f="name">
+  <label for="eMode">Mode</label><select id="eMode" data-f="mode">${DRAWABLE.map(m => `<option value="${m}" ${m === l.mode ? 'selected' : ''}>${MODES[m].n}</option>`).join('')}</select>
+  <label for="eRow">Right of way</label><select id="eRow" data-f="row">${[['auto', 'Automatic'], ['rail', 'On an existing railway'], ['new', 'New alignment'], ['road', 'Beside a road']].map(([v, n]) => `<option value="${v}" ${(l.row || 'auto') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+  <h2>Service by time of day</h2>
+  <table class="bands"><tr><th>Period</th><th>Hours</th><th>Every</th><th class="num">Trains</th></tr>${BANDS.map((b, i) => `<tr><td>${b[0]}</td><td>${b[1]}</td><td><select data-band="${i}" aria-label="${b[0]} headway">${HW.map(v => `<option value="${v}" ${v === l.bands[i] ? 'selected' : ''}>${v ? v + ' min' : 'No service'}</option>`).join('')}</select></td><td class="num">${l.bands[i] ? Math.round(b[2] * 60 / l.bands[i]) : 0}</td></tr>`).join('')}
+  <tr><td colspan="3"><b>Each way, a day</b></td><td class="num"><b>${Math.round(e.deps)}</b></td></tr></table>
+  <p class="note">Headways by time of day are a Draft requirement (UI-009). The engine scores the equivalent of one train every ${e.hw.toFixed(1)} min over ${e.hours} h.</p>
+  <h2>Stations</h2>
+  <table>${l.st.map((s, j) => `<tr><td>${j + 1}</td><td>${esc(s.name)}</td><td><label title="Trains pass without stopping (SIM-033)"><input type="checkbox" data-pass="${j}" ${s.pass ? 'checked' : ''} ${j === 0 || j === l.st.length - 1 ? 'disabled' : ''}> pass</label></td><td><button class="icon" data-up="${j}" aria-label="Move up">▲</button><button class="icon" data-down="${j}" aria-label="Move down">▼</button><button class="icon" data-rm="${j}" aria-label="Remove">✕</button></td></tr>`).join('')}</table>
+  <div class="tools"><select id="addTown" aria-label="Add a town">${towns.map(t => `<option value="${t.id}">${esc(t.n)}</option>`).join('')}</select><button id="addBtn">Add to end</button><button id="delLine">Delete line</button></div>`;
+}
+$('editor').addEventListener('change', e => { const l = P().lines[sel], t = e.target;
+ if (t.dataset.f === 'mode') { l.mode = t.value; l.color = PALETTE[t.value][0]; } else if (t.dataset.f === 'row') l.row = t.value; else if (t.dataset.f === 'name') l.name = t.value;
+ if (t.dataset.band) l.bands[+t.dataset.band] = +t.value; if (t.dataset.pass) l.st[+t.dataset.pass].pass = t.checked; render(); });
+$('editor').addEventListener('click', e => { const l = P().lines[sel], d = e.target.dataset; let j;
+ if (d.up !== undefined && (j = +d.up) > 0) [l.st[j - 1], l.st[j]] = [l.st[j], l.st[j - 1]];
+ else if (d.down !== undefined && (j = +d.down) < l.st.length - 1) [l.st[j + 1], l.st[j]] = [l.st[j], l.st[j + 1]];
+ else if (d.rm !== undefined) l.st.splice(+d.rm, 1);
+ else if (e.target.id === 'addBtn') l.st.push(T($('addTown').value));
+ else if (e.target.id === 'delLine') { P().lines.splice(sel, 1); sel = Math.min(sel, P().lines.length - 1); }
+ else return; render(); });
+// ---------- Bottom: profile and segments ----------
+function renderBottom() {
+ const l = P().lines[sel], W = $('prof').clientWidth || 400, H = 180;
+ if (!l || l.st.length < 2) { $('prof').innerHTML = ''; $('segs').innerHTML = '<tr><td class="note">Add two stations to see segments.</td></tr>'; return; }
+ const a = analyzeLine(forEngine(l), REGION), el = l.st.map(s => s.id ? TOWN[s.id].el : null);
+ // Stations without a town have no elevation in the sketch region; carry the previous one.
+ for (let i = 0; i < el.length; i++) if (el[i] === null) el[i] = i ? el[i - 1] : 1600;
+ let acc = [0]; a.segs.forEach(s => acc.push(acc.at(-1) + s.len));
+ const L = acc.at(-1) || 1, lo = Math.min(...el) - 100, hi = Math.max(...el) + 150, x = d => 40 + d / L * (W - 60), y = e => H - 22 - (e - lo) / (hi - lo) * (H - 40);
+ let s = `<line x1="40" x2="${W - 20}" y1="${H - 22}" y2="${H - 22}" stroke="var(--rule)"/>`;
+ [lo + 100, (lo + hi) / 2, hi - 50].forEach(v => s += `<text x="34" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--quiet)">${Math.round(v)} m</text><line x1="40" x2="${W - 20}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>`);
+ s += `<polyline fill="none" stroke="${l.color}" stroke-width="2.5" points="${acc.map((d, i) => x(d) + ',' + y(el[i])).join(' ')}"/>`;
+ a.segs.forEach((g, i) => { if (g.tunnel > .1) s += `<rect x="${x(acc[i])}" y="${H - 20}" width="${Math.max(2, x(acc[i] + g.tunnel) - x(acc[i]))}" height="5" fill="var(--ink)"><title>${g.tunnel.toFixed(1)} km of tunnel</title></rect>`; });
+ s += acc.map((d, i) => `<circle cx="${x(d)}" cy="${y(el[i])}" r="3.5" fill="#fff" stroke="${l.color}" stroke-width="2"/><text x="${x(d)}" y="${y(el[i]) - 8}" font-size="10" text-anchor="middle" fill="var(--ink)">${esc(l.st[i].name.split(' ')[0])}</text>`).join('');
+ $('prof').innerHTML = s + `<text x="${W - 20}" y="${H - 6}" font-size="10" text-anchor="end" fill="var(--quiet)">${L.toFixed(0)} km. Station heights from the sketch region; black bars are tunnels.</text>`;
+ $('segs').innerHTML = `<tr><th>From</th><th>To</th><th class="num">km</th><th class="num">min</th><th class="num">grade</th><th class="num">tunnel</th><th class="num">cost</th></tr>` + a.segs.map((g, i) => `<tr><td>${esc(l.st[i].name)}</td><td>${esc(l.st[i + 1].name)}</td><td class="num">${g.len.toFixed(1)}</td><td class="num">${g.time.toFixed(0)}</td><td class="num">${(g.grade * 100).toFixed(1)}%</td><td class="num">${g.tunnel ? g.tunnel.toFixed(1) : '–'}</td><td class="num">${money(g.cost)}</td></tr>`).join('') +
+  `<tr><td colspan="2"><b>Line</b> (${a.fleet} trains)</td><td class="num"><b>${a.len.toFixed(0)}</b></td><td class="num"><b>${Math.round(a.time)}</b></td><td></td><td class="num">${a.tunnel.toFixed(1)}</td><td class="num"><b>${money(a.capex)}</b></td></tr>`;
+}
+// ---------- Right pane: scorecard ----------
+function scoreScenario(p) { const ls = p.lines.map(forEngine), S = score(ls); S.map = new Map(p.lines.map((l, i) => [l, ls[i]])); return S; }
+function renderScore() {
+ const cmp = $('cmp').checked, o = 1 - cur, A = SC[o].R, B = SC[cur].R;
+ const rows = [['Riders a day', r => r.total, fmt, 1], ['Capital cost', r => r.capex, money, -1], ['Operating cost a year', r => r.opex, money, -1], ['Fares a year', r => r.revY, money, 1], ['Farebox recovery', r => r.recovery * 100, v => Math.round(v) + '%', 1], ['Cost per trip, 30 years', r => r.perTrip, v => '$' + v.toFixed(2), -1], ['CO2 avoided a year (t)', r => r.co2, fmt, 1]];
+ const cell = (v, f, dir) => { if (Math.abs(v) < 1e-6) return '<td class="num">0</td>'; const good = v * dir > 0; return `<td class="num delta ${good ? 'up' : 'down'}">${v > 0 ? '+' : '−'}${f(Math.abs(v))}</td>`; };
+ const ls = P().lines, max = Math.max(1, ...ls.map(l => SC[cur].riders.get(SC[cur].map.get(l)) || 0));
+ const parts = ls.map(l => analyzeLine(forEngine(l), REGION)), civ = parts.reduce((s, a) => s + a.civil, 0), sta = parts.reduce((s, a) => s + a.stations, 0), trn = parts.reduce((s, a) => s + a.trains, 0), tot = civ + sta + trn || 1;
+ const top = B.pairs.slice().sort((a, b) => b.T - a.T).slice(0, 10);
+ $('score').innerHTML = `<h2>Scorecard</h2><table><tr><th></th>${cmp ? `<th class="num">${esc(scen[o].label)}</th>` : ''}<th class="num">${esc(P().label)}</th>${cmp ? '<th class="num">Change</th>' : ''}</tr>
+  ${rows.map(([n, g, f, dir]) => `<tr><td>${n}</td>${cmp ? `<td class="num">${f(g(A))}</td>` : ''}<td class="num"><b>${f(g(B))}</b></td>${cmp ? cell(g(B) - g(A), f, dir) : ''}</tr>`).join('')}
+  <tr><td>Grade</td>${cmp ? `<td class="num">${SC[o].grade}</td>` : ''}<td class="num"><b>${SC[cur].grade}</b></td>${cmp ? '<td></td>' : ''}</tr></table>
+  <p class="note">Scores the proposal alone on the sketch region. The live app adds today's services as the baseline.</p>
+  <h2>Riders by line</h2><table>${ls.map(l => { const v = SC[cur].riders.get(SC[cur].map.get(l)) || 0; return `<tr><td style="width:40%"><span class="sw" style="background:${l.color}"></span>${esc(l.name)}</td><td><div class="bar" style="width:${v / max * 100}%;background:${l.color}"></div></td><td class="num">${fmt(v)}</td></tr>`; }).join('')}</table>
+  <h2>Capital cost</h2><div class="stack"><i style="width:${civ / tot * 100}%;background:var(--ink)"></i><i style="width:${sta / tot * 100}%;background:#6a7f9c"></i><i style="width:${trn / tot * 100}%;background:var(--hl)"></i></div>
+  <div class="legend"><span><span class="sw" style="background:var(--ink)"></span>Track and structures ${money(civ)}</span><span><span class="sw" style="background:#6a7f9c"></span>Stations ${money(sta)}</span><span><span class="sw" style="background:var(--hl)"></span>Trains ${money(trn)}</span></div>
+  <h2>Busiest trips</h2><table><tr><th>From</th><th>To</th><th class="num">A day</th><th class="num">Rail</th><th class="num">Car</th></tr>${top.map(p => `<tr><td>${esc(p.a.name)}</td><td>${esc(p.b.name)}</td><td class="num">${fmt(p.T)}</td><td class="num">${Math.round(p.tRail)}′</td><td class="num">${Math.round(p.tCar)}′</td></tr>`).join('')}</table>`;
+}
+$('cmp').onchange = renderScore;
+$('csv').onclick = () => { const R = SC[cur].R, rows = [['from', 'to', 'trips_per_day', 'rail_min', 'car_min'], ...R.pairs.map(p => [p.a.name, p.b.name, Math.round(p.T), Math.round(p.tRail), Math.round(p.tCar)])];
+ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'trips.csv'; a.click(); };
+// ---------- Scenarios ----------
+function renderTabs() { $('tabs').innerHTML = scen.map((s, i) => `<button aria-pressed="${i === cur}" data-scen="${i}">${esc(s.label)}</button>`).join(''); $('cmpName').textContent = scen[1 - cur].label; $('pname').value = P().name; }
+$('tabs').onclick = e => { const b = e.target.closest('[data-scen]'); if (b) { cur = +b.dataset.scen; sel = Math.min(sel, P().lines.length - 1); render(); } };
+$('dup').onclick = () => { scen[1 - cur] = clone(P()); scen[1 - cur].lines.forEach(withBands); scen[1 - cur].label = P().label.replace(/ copy$/, '') + ' copy'; render(); };
+$('pname').oninput = e => P().name = e.target.value;
+function render() { SC = scen.map(scoreScenario); renderTabs(); renderLines(); renderEditor(); drawMap(); renderBottom(); renderScore(); }
+render();
+}
+</script>
+</body>
+</html>
