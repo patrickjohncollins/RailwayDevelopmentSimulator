@@ -36,7 +36,7 @@ The [Switzerland analysis](../switzerland.md) left three questions about a Swiss
 
 The constitution's principle 2 names four modes, so it is amended first, in its own pull request, before any of this is built, as decision 0043 did for bus rapid transit. That amendment and the code wait for Patrick. Trams add hundreds of stations to the Swiss baseline, which makes precomputing the baseline (the first slice of decision 0032) close to certain. The first estimate of about 3 weeks grows to about 3 to 5 weeks. Whether to start building is still decision 0031's question.
 
-The first Swiss release, `data-switzerland-20261203`, was published on 5 December 2026: 668 MB, 420 lines from the national feed, and 3,684 places, 1,034 of them with placeholder populations. It lacks funiculars and cable cars until the fifth mode is built, so the baseline understates mountain transit for now; a rebuild adds them.
+The first Swiss release, `data-switzerland-20261203`, was published on 5 December 2026: 668 MB, 420 lines from the national feed, and 3,684 places, 1,034 of them with placeholder populations. It lacks funiculars and cable cars until the fifth mode is built, so the baseline understates mountain transit for now; a rebuild adds them. That rebuild, `data-switzerland-20261204`, was published the same day after SIM-043 and DATA-014 merged: 560 lines including funiculars and cable cars, 2,320 of 2,726 stations matched to OSM, and 3,938 places, of which 1,891 match BFS municipalities, 254 are added from BFS, and 980 keep placeholder populations.
 
 ## Sources
 
