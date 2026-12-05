@@ -58,16 +58,17 @@ Patrick found Switzerland slow to load on 5 December 2026. The `data-switzerland
 
 Two exact changes were added to SIM-042:
 
-- The app reuses the baseline's result while the proposal is empty, which halves the load.
+- The app scores today's services only once the proposal has a line, so opening a region scores nothing. Patrick pointed out that nothing needs the baseline before then.
 - Each search stops at a rail time beyond which no pair from that station could carry a trip. This is the exact form of C: the limit comes from each pair's car time and largest trips, so no result changes. The searches visit about 30% fewer stations.
 
 | Swiss baseline | Before | After |
 | --- | --- | --- |
 | One scorecard, with seasons | about 12 s | about 9.7 s |
 | One scorecard, average day | about 12.7 s | about 10 s |
-| Opening the region (scorecards run on load) | 2, about 25 s | 1, about 10 s |
+| Opening the region | about 25 s of scoring | none |
+| Drawing the first line | about 12 s | about 20 s (the baseline, then the network with the line) |
 
-The results were identical before and after, for seasons, the average day and ski days. Ten seconds is still too long to wait with a frozen page, so B, the Web Worker, is the next step. Caching each line's analysis between scorecards would also cut about 4 s from every edit once a proposal has lines.
+The results were identical before and after, for seasons, the average day and ski days. Each scorecard with the baseline still freezes the page for about 10 s, now on the first line and every edit after it, so B, the Web Worker, is the next step. Caching each line's analysis between scorecards would also cut about 4 s from every edit once a proposal has lines.
 
 ## Steps
 

@@ -147,10 +147,11 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   // SVC-008, SVC-009: today's services run underneath the proposal; headline figures are the change they make.
   const existing = useMemo(() => (existingOn ? services.lines : []), [existingOn, services]);
   const baseline = useMemo(() => (existingOn ? baselineLines(services) : []), [existingOn, services]); // SVC-018
-  const B = useMemo(() => (baseline.length ? network(baseline, { ski, seasons }, region) : null), [baseline, ski, seasons, region]);
-  // SIM-042: with no proposal lines the network is the baseline itself, so its result is reused rather than scored twice
-  const R = useMemo(() => (B && !live.length ? B : network([...baseline, ...live], { ski, seasons }, region)), [B, baseline, live, ski, seasons, region]);
-  const C = change(R, B), off = baseline.length;
+  // SIM-042: today's services are scored only once the proposal has a line, since nothing compares against them before that
+  const drawn = live.length > 0, scored = useMemo(() => (drawn ? baseline : []), [drawn, baseline]);
+  const B = useMemo(() => (scored.length ? network(scored, { ski, seasons }, region) : null), [scored, ski, seasons, region]);
+  const R = useMemo(() => network([...scored, ...live], { ski, seasons }, region), [scored, live, ski, seasons, region]);
+  const C = change(R, B), off = scored.length;
   const ridersOf = (l: Line) => (live.indexOf(l) >= 0 ? R.lineRiders[off + live.indexOf(l)] : 0);
   const adopt = (pi: number) => {
     const pr = services.projects[pi], n = proposal.lines.filter((l) => l.mode === pr.mode).length;
