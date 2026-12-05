@@ -789,11 +789,42 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
   };
   const inId = keys.map((k) => ids.get('in:' + k)!), outId = keys.map((k) => ids.get('out:' + k)!);
   const dist = new Float64Array(N), prev = new Int32Array(N), done = new Uint8Array(N), q = new Heap();
+  // SIM-042: for each source, the pairs that can carry riders, with their SIM-010 car times
+  type Cand = { bi: number; sb: Station; d: number; base: number; comm: number; fb: number[] | null; dCar: number; tCarN: number; tCarS: number };
+  const cand: Cand[] = [];
   keys.forEach((a, ai) => {
+    const sa = info.get(a)!, fa = opt.seasons ? fac(sa) : null;
+    cand.length = 0;
+    let limit = -1;
+    keys.forEach((b, bi) => {
+      if (b <= a) return;
+      const sb = info.get(b)!, d = km(sa, sb);
+      if (d < 6) return;
+      const base = (0.012 * mass(a, sa) * mass(b, sb)) / Math.pow(Math.max(d, 5), 1.4); // SIM-011, SIM-034
+      const comm = comms.size ? comms.get(a + '>' + b) ?? 0 : 0; // SIM-038 (keys are a < b here)
+      // SIM-011: the mode share is below one half, so a pair whose trips at one half stay under 1 has none on any day type.
+      // Skipping it before the car time changes no result and saves most of the work on a large network.
+      const fb = opt.seasons ? fac(sb) : null;
+      let top = base + comm;
+      if (fa && fb) { top = 0; for (let k = 0; k < types.length; k++) top = Math.max(top, base * Math.sqrt(fa[k] * fb[k]) + comm); }
+      if (top * 0.5 < 1) return;
+      // SIM-010 car time
+      let m = 0;
+      for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
+      const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
+      const drive = (dCar / vCar) * 60 + 10, pk = Math.max(park(a, sa), park(b, sb)); // SIM-039
+      const tCarN = drive + pk, tCarS = (m > 0.15 ? drive * 1.35 : drive) + pk;
+      // SIM-042: trips reach 1 only while 0.5 × top / (1 + e^((rail + 8 − car) / 25)) ≥ 1, so no rail time past
+      // car − 8 + 25 ln(top / 2 − 1) can count; the slower car time covers every day type. A minute of margin absorbs rounding.
+      limit = Math.max(limit, Math.max(tCarN, tCarS) - 8 + 25 * Math.log(top / 2 - 1) + 1);
+      cand.push({ bi, sb, d, base, comm, fb, dCar, tCarN, tCarS });
+    });
+    if (!cand.length) return;
     dist.fill(1e9); prev.fill(-1); done.fill(0); q.clear();
     dist[inId[ai]] = 0; q.push(inId[ai], 0);
     while (q.size) {
       const u = q.pop(), du = q.top;
+      if (du > limit) break; // SIM-042: no station still to come is near enough for a pair to carry riders
       if (done[u]) continue;
       done[u] = 1;
       for (let e = off[u], end = off[u + 1]; e < end; e++) {
@@ -801,34 +832,18 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
         if (nd < dist[v]) { dist[v] = nd; prev[v] = u; q.push(v, nd); }
       }
     }
-    keys.forEach((b, bi) => {
-      if (b <= a) return;
+    for (const { bi, sb, d, base, comm, fb, dCar, tCarN, tCarS } of cand) {
+      if (!done[outId[bi]]) continue; // not reached, or past the limit
       const tr = dist[outId[bi]];
-      if (tr === 1e9) return; // not reached
-      const sa = info.get(a)!, sb = info.get(b)!, d = km(sa, sb);
-      if (d < 6) return;
-      const base = (0.012 * mass(a, sa) * mass(b, sb)) / Math.pow(Math.max(d, 5), 1.4); // SIM-011, SIM-034
-      const comm = comms.size ? comms.get(a + '>' + b) ?? 0 : 0; // SIM-038 (keys are a < b here)
-      // SIM-011: the mode share is below one half, so a pair whose trips at one half stay under 1 has none on any day type.
-      // Skipping it before the car time changes no result and saves most of the work on a large network.
-      const fa = opt.seasons ? fac(sa) : null, fb = opt.seasons ? fac(sb) : null;
-      if (!fa || !fb) { if ((base + comm) * 0.5 < 1) return; }
-      else if (types.every((_, k) => (base * Math.sqrt(fa[k] * fb[k]) + comm) * 0.5 < 1)) return;
-      // SIM-010 car time
-      let m = 0;
-      for (let i = 0; i <= 8; i++) { const f = i / 8; m += region.terrain(sa.lon + (sb.lon - sa.lon) * f, sa.lat + (sb.lat - sa.lat) * f) / 9; }
-      const dCar = d * (1.2 + 0.3 * m), vCar = 100 - 35 * m;
-      const drive = (dCar / vCar) * 60 + 10, pk = Math.max(park(a, sa), park(b, sb)); // SIM-039
-      const tCarN = drive + pk, tCarS = (m > 0.15 ? drive * 1.35 : drive) + pk;
       const tRail = tr + 8;
       if (!fa || !fb) {
         // SIM-011 ridership on the one average day, kept as lean as before seasons existed (WEB-013)
         const tCar = opt.ski ? tCarS : tCarN, share = 0.5 / (1 + Math.exp((tRail - tCar) / 25));
         const T = (base + comm) * share;
-        if (T < 1) return;
+        if (T < 1) continue;
         const used = pathLines(prev, lineOf, outId[bi]);
-        if (!used.length) return; // SIM-036: a trip made only by getting to another station rides no line
-        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) return; // SIM-037
+        if (!used.length) continue; // SIM-036: a trip made only by getting to another station rides no line
+        if (d < 15 && used.every((i) => isUrban(lines[i].mode))) continue; // SIM-037
         const hsr = used.some((i) => lines[i].mode === 'hsr');
         for (const i of used) lineRiders[i] += 2 * T;
         total += 2 * T;
@@ -836,10 +851,10 @@ export function network(lines0: Line[], opt: NetworkOptions, region: Region): Ne
         rev += 2 * T * (2.5 + 0.12 * d) * (hsr ? 1.5 : 1); // SIM-014
         carKm += 2 * T * dCar * 0.6;
         pairs.push({ a: sa, b: sb, T: 2 * T, tRail, tCar, share });
-        return;
+        continue;
       }
       seasonal(sa, sb, outId[bi], d, dCar, tRail, tCarN, tCarS, base, comm, fa, fb);
-    });
+    }
   });
   // SIM-013 tram local riders (the same on every day type). SIM-034: tram stops share their people with each other.
   const tramStops = new Map<string, Station>();

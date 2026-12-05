@@ -148,7 +148,8 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
   const existing = useMemo(() => (existingOn ? services.lines : []), [existingOn, services]);
   const baseline = useMemo(() => (existingOn ? baselineLines(services) : []), [existingOn, services]); // SVC-018
   const B = useMemo(() => (baseline.length ? network(baseline, { ski, seasons }, region) : null), [baseline, ski, seasons, region]);
-  const R = useMemo(() => network([...baseline, ...live], { ski, seasons }, region), [baseline, live, ski, seasons, region]);
+  // SIM-042: with no proposal lines the network is the baseline itself, so its result is reused rather than scored twice
+  const R = useMemo(() => (B && !live.length ? B : network([...baseline, ...live], { ski, seasons }, region)), [B, baseline, live, ski, seasons, region]);
   const C = change(R, B), off = baseline.length;
   const ridersOf = (l: Line) => (live.indexOf(l) >= 0 ? R.lineRiders[off + live.indexOf(l)] : 0);
   const adopt = (pi: number) => {
