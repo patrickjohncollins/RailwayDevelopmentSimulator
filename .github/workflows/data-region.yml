@@ -113,6 +113,17 @@ jobs:
           node data/scripts/census-places.mjs $FILES -o build/census-places.json | tee -a "$GITHUB_STEP_SUMMARY"
           echo "PLACES_ARG=--places build/census-places.json" >> "$GITHUB_ENV"
 
+      - name: Download Swiss municipal populations from Wikidata (DATA-013, decision 0066)
+        if: ${{ env.SWISS_PLACES == '1' }}
+        run: |
+          set -o pipefail
+          node data/scripts/swiss-places.mjs query > build/swiss-query.rq
+          curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors -G https://query.wikidata.org/sparql \
+            -H 'Accept: application/sparql-results+json' -H 'User-Agent: RailwayDevelopmentSimulator-data-build/1.0' \
+            --data-urlencode query@build/swiss-query.rq -o build/swiss-results.json
+          node data/scripts/swiss-places.mjs build/swiss-results.json -o build/official-places.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PLACES_ARG=--places build/official-places.json" >> "$GITHUB_ENV"
+
       - name: Fit seasonal profiles from FHWA continuous counts, one set per state (CAL-008, CAL-009)
         if: ${{ env.TMAS_STATES != '' }}
         # A change in FHWA's files should not stop the data build: the region then keeps the built-in placeholder profiles.

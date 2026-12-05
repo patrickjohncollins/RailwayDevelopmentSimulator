@@ -12,7 +12,8 @@
       "name": "Switzerland",
       "extract": "https://download.geofabrik.de/europe/switzerland-latest.osm.pbf",
       "outline": "https://download.geofabrik.de/europe/switzerland.poly",
-      "curated": "switzerland"
+      "curated": "switzerland",
+      "places": "ch-bfs"
     }
   ]
 }
