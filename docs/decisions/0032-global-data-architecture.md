@@ -22,7 +22,7 @@ Tiled data the engine loads by area, zone-based demand from a population grid, a
 
 ## Consequences
 
-Written as a spec and plan before any of it is built.
+Written as a spec and plan before any of it is built. Decision 0069 brings the tiled data forward as stage 1 of one seamless world (spec 011); the population grid and precomputed baselines stay here as later stages.
 
 ## Sources
 
