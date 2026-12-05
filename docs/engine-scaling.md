@@ -70,6 +70,14 @@ Two exact changes were added to SIM-042:
 
 The results were identical before and after, for seasons, the average day and ski days. Each scorecard with the baseline still freezes the page for about 10 s, now on the first line and every edit after it, so B, the Web Worker, is the next step. Caching each line's analysis between scorecards would also cut about 4 s from every edit once a proposal has lines.
 
+## Result of B
+
+B landed as WEB-031. The app sends the region to a Web Worker once and the baseline only when it changes. The worker scores today's services as soon as the region loads, and each edit sends only the proposal's lines. In a headless browser on a cloud machine, Switzerland was measured with a two-station line from Bern to Thun in the address:
+
+- The scorecard strip showed after 0.8 s, with "Scoring today's services".
+- The page stayed responsive throughout: its longest task was 0.3 s, and a script on the page never waited more than 0.15 s.
+- The full scorecard, compared against today's services, arrived after about 15 s.
+
 ## Steps
 
 1. Spec: a Draft requirement for the scorecard with a baseline (a benchmark region and budget), and A's rules as a refactor of SIM-009 that keeps every result.
