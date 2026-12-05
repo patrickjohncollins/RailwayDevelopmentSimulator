@@ -130,7 +130,7 @@ Acceptance:
 ### UI-016 Today, with the proposal, and the change
 Status: Implemented · Verification: test
 
-When today's services are included (SVC-010), the Results tab SHALL open with three figures side by side: average daily riders on today's network, on the network with the proposal, and the change between them (SVC-009). The change SHALL be the same number the heads-up strip shows. Without today's services the tab SHALL show only the proposal's own riders. The Results tab SHALL list the proposal's changes, one row each: a new line names its mode and station count; once SHR-015 adds changes to existing services, each SHALL be listed by its action. The grade SHALL be explained in words with its thresholds (SIM-015).
+When today's services are included (SVC-010), the Results tab SHALL open with three figures side by side: average daily riders on today's network, on the network with the proposal, and the change between them (SVC-009). The change SHALL be the same number the heads-up strip shows. Without today's services the tab SHALL show only the proposal's own riders. Today's network is scored once the proposal has a line (SIM-042), so the three figures appear with the first line. The Results tab SHALL list the proposal's changes, one row each: a new line names its mode and station count; once SHR-015 adds changes to existing services, each SHALL be listed by its action. The grade SHALL be explained in words with its thresholds (SIM-015).
 
 ### UI-017 Busiest trips: your changes or the whole network
 Status: Implemented · Verification: test

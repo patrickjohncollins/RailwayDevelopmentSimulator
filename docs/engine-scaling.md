@@ -48,6 +48,28 @@ A landed as SIM-042, with one addition found in the profile: a pair that could n
 
 The rest of the time is now the shortest-path searches themselves and the heap. A Swiss baseline of 3,000 to 4,000 stations would take several seconds, so B (a Web Worker) is still needed, and C may be.
 
+## Measured on the Swiss baseline
+
+Patrick found Switzerland slow to load on 5 December 2026. The `data-switzerland-20261204` baseline has 560 lines and 2,495 boarding stations. On a cloud machine, one call to `network()` took 12 to 13 s, and the app made two identical calls on load: one for the baseline and one for the network with the proposal, which had no lines yet. The time split into three parts:
+
+- about 4 s analysing the lines, because the timetabled lines follow their OpenStreetMap geometry, and every bend is sampled for terrain, reuse and urban area
+- about 6 s in the shortest-path searches
+- about 2 s finding the station pairs
+
+Two exact changes were added to SIM-042:
+
+- The app scores today's services only once the proposal has a line, so opening a region scores nothing. Patrick pointed out that nothing needs the baseline before then.
+- Each search stops at a rail time beyond which no pair from that station could carry a trip. This is the exact form of C: the limit comes from each pair's car time and largest trips, so no result changes. The searches visit about 30% fewer stations.
+
+| Swiss baseline | Before | After |
+| --- | --- | --- |
+| One scorecard, with seasons | about 12 s | about 9.7 s |
+| One scorecard, average day | about 12.7 s | about 10 s |
+| Opening the region | about 25 s of scoring | none |
+| Drawing the first line | about 12 s | about 20 s (the baseline, then the network with the line) |
+
+The results were identical before and after, for seasons, the average day and ski days. Each scorecard with the baseline still freezes the page for about 10 s, now on the first line and every edit after it, so B, the Web Worker, is the next step. Caching each line's analysis between scorecards would also cut about 4 s from every edit once a proposal has lines.
+
 ## Steps
 
 1. Spec: a Draft requirement for the scorecard with a baseline (a benchmark region and budget), and A's rules as a refactor of SIM-009 that keeps every result.
