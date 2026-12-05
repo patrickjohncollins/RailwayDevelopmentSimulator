@@ -66,7 +66,7 @@ interface Props {
 const TILT_3D = 45, MAX_DRAW_PITCH = 50; // WEB-018, WEB-019: 3D starts at 45°; drawing works up to the spikes view's 50°
 const TILT_HINT = { title: 'Tilt the map down to draw', lines: [`Drawing works up to ${MAX_DRAW_PITCH}° of tilt`] };
 const money = (m: number) => (m >= 1000 ? '$' + (m / 1000).toFixed(1) + 'B' : '$' + Math.round(m) + 'M');
-const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram', 'brt'];
+const LINE_TOOLS: Tool[] = ['hsr', 'reg', 'tram', 'brt', 'cable'];
 const compactAttribution = () => innerWidth < 900; // UI-022: placeholder breakpoint, matches UI-020
 /** UI-006: the model's people first, then town centres inside the circle, in words when there are none. */
 const catchmentLines = (c: { radius: number; covered: number; towns: number; model: number }) => [
@@ -77,7 +77,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 /** UI-006: the mode whose catchment the cursor shows, or null when no station is being placed. */
 function placingMode(P: Props): ModeId | null {
   if (P.drawing >= 0) return P.proposal.lines[P.drawing]?.mode ?? null;
-  if (P.tool === 'hsr' || P.tool === 'reg' || P.tool === 'tram' || P.tool === 'brt') return P.tool;
+  if (P.tool === 'hsr' || P.tool === 'reg' || P.tool === 'tram' || P.tool === 'brt' || P.tool === 'cable') return P.tool;
   if (P.tool === 'station' && P.sel >= 0) return P.proposal.lines[P.sel]?.mode ?? null;
   return null;
 }
@@ -464,7 +464,7 @@ export function MapView(props: Props) {
     const ex: Feature[] = [];
     existing.forEach((l, xi) => {
       const color = l.color || MODES[l.mode].col;
-      ex.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(l.st) }, properties: { xi, color } });
+      ex.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(l.st) }, properties: { xi, color, mode: l.mode } }); // UI-028: the mode marks cable lines
       l.st.forEach((s) => ex.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { xi, color } }));
     });
     (map.getSource('existing') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: ex });
@@ -553,10 +553,11 @@ function setFeatures(map: maplibregl.Map, proposal: Proposal, sel: number, regio
   if (!src) return;
   const features: Feature[] = [];
   proposal.lines.forEach((l0, li) => {
-    const l = override && override.li === li ? override.line : l0, st = l.st;
-    const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' || l.mode === 'brt' ? 4 : l.mode === 'hsr' ? 7 : 5.5, mode = l.mode; // UI-018
+    const l = override && override.li === li ? override.line : l0;
+    const st: Station[] = l.mode === 'cable' ? l.st.map(({ via: _v, ...s }) => s) : l.st; // UI-028, SIM-043: a rope runs straight, whatever bend points it holds
+    const color = l.color || MODES[l.mode].col, width = l.mode === 'tram' || l.mode === 'brt' || l.mode === 'cable' ? 4 : l.mode === 'hsr' ? 7 : 5.5, mode = l.mode; // UI-018
     const dim = sel >= 0 && sel !== li;
-    if (st.length > 1 && region.elevation) { // WEB-020: draw each segment as its surface, tunnel and viaduct runs
+    if (st.length > 1 && region.elevation && l.mode !== 'cable') { // WEB-020: draw each segment as its surface, tunnel and viaduct runs
       for (const r of lineSlices(st, analyzeLine(l, region).segs)) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords }, properties: { li, color, width, dim, mode, run: r.kind } });
     } else if (st.length > 1) features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: linePath(st) }, properties: { li, color, width, dim, mode } });
     st.forEach((s, si) => {

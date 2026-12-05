@@ -28,7 +28,7 @@ test('SIM-001 distance uses 111.32 km per degree of latitude and cos(latitude) f
 
 test('SIM-002 mode parameters match the spec table', () => {
   assert.deepEqual(
-    Object.fromEntries(Object.entries(MODES).map(([k, m]) => [k, [m.vmax, m.grade, m.newC, m.upgC, m.st, m.train, m.tkm, m.stop, m.dwell, m.curv, m.hw]])),
+    Object.fromEntries(Object.entries(MODES).filter(([k]) => k !== 'cable').map(([k, m]) => [k, [m.vmax, m.grade, m.newC, m.upgC, m.st, m.train, m.tkm, m.stop, m.dwell, m.curv, m.hw]])),
     {
       hsr: [300, 0.035, 60, 30, 150, 40, 45, 4, 2, 1.05, 30],
       reg: [130, 0.03, 20, 6, 25, 12, 25, 2.5, 1, 1.12, 60],

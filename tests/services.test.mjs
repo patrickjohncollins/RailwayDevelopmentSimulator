@@ -323,3 +323,11 @@ test('SVC-023 streaming a feed keeps only the stop times it needs and derives th
   assert.deepEqual(G.deriveLines(f, opts).lines, G.deriveLines(G.readFeed(dir), opts).lines);
   assert.deepEqual(G.splitCsvLine('a,"b,""c""",d'), ['a', 'b,"c"', 'd']);
 });
+
+test('SVC-024 funiculars and passenger aerial lifts are kept as cable lines; chair and drag lifts are not', () => {
+  const opts = { feedId: 'test', bbox: [-1, -1, 1, 1], osmStations: osm, date: '20261208', meta: {} };
+  const as = (type) => ({ ...feed, routes: csv(`route_id,agency_id,route_short_name,route_long_name,route_type,route_color\nL,A,X,Line,${type},\nB,A,9,Bus,3,`) });
+  for (const t of [7, 1400, 6, 1300, 1301, 1302, 1303]) assert.deepEqual(G.deriveLines(as(t), opts).lines.map((l) => l.mode), ['cable'], `type ${t}`);
+  for (const t of [1304, 1305, 1306]) assert.equal(G.deriveLines(as(t), opts).lines.length, 0, `type ${t}`);
+  assert.ok(G.isCableType('1400') && !G.isCableType(1304) && !G.isRailType(1400));
+});

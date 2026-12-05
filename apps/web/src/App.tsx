@@ -26,7 +26,7 @@ import { Knowledge } from './Knowledge.tsx';
 import { ARTICLES } from './articles.ts';
 import { articleForFarebox, articleForMode, articleForWarning } from './lib/knowledge.ts';
 
-const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'], brt: ['#c25e00', '#a34a7a', '#b8860b'], bus: ['#6b7280', '#57534e', '#78716c'] };
+const PALETTE: Record<ModeId, string[]> = { hsr: ['#d0103a', '#a3123f', '#e2543a'], reg: ['#1f5fbf', '#0f7fa3', '#4b4fc4'], tram: ['#178a5c', '#5c8a17', '#0f8a85'], brt: ['#c25e00', '#a34a7a', '#b8860b'], bus: ['#6b7280', '#57534e', '#78716c'], cable: ['#7c3aed', '#9333ea', '#6d28d9'] }; // SIM-043
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 // WEB-030: the served region's currency. Set once when its region file loads; choosing another region reloads the page (WEB-029).
 let CURRENCY: Currency = USD;
@@ -83,7 +83,7 @@ const NEXT_SHEET: Record<Sheet, Sheet> = { peek: 'half', half: 'full', full: 'pe
 const WELCOMED = 'rds-web-welcomed'; // UI-019
 const seenWelcome = () => { try { return localStorage.getItem(WELCOMED) === '1'; } catch { return false; } };
 const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches; // UI-015, UI-020: placeholder breakpoint
-const LINE_TOOL = (t: Tool): t is ModeId => t === 'hsr' || t === 'reg' || t === 'tram' || t === 'brt';
+const LINE_TOOL = (t: Tool): t is ModeId => t === 'hsr' || t === 'reg' || t === 'tram' || t === 'brt' || t === 'cable'; // UI-028
 
 function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; hasTerrain: boolean; services: ServicesFile }) {
   const [terrain3d, setTerrain3d] = useState(false);
@@ -259,7 +259,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select></label>}
             {outside > 0 && <p className="small" role="status">{outside} {outside === 1 ? 'station lies' : 'stations lie'} outside {region.name}, so {outside === 1 ? 'it is' : 'they are'} scored without this region's towns and terrain.</p>}
-            <p className="small">Pick <b>High speed</b>, <b>Regional</b> or <b>Tram</b> on the map (keys 1, 2, 3), then click towns or stations. {/* KB-007 */}
+            <p className="small">Pick <b>High speed</b>, <b>Regional</b>, <b>Tram</b>, <b>Bus rapid transit</b> or <b>Funicular and cable car</b> on the map (keys 1 to 5), then click towns or stations. {/* KB-007 */}
               Read about {DRAWABLE.map((m, i) => { const a = articleForMode(ARTICLES, m); return a && <Fragment key={m}>{i > 0 && ' · '}<button className="kblink" onClick={() => setKb(a.id)}>{MODES[m].n.toLowerCase()}</button></Fragment>; })}.</p>
           </section>
           <section className="sec">
@@ -486,7 +486,7 @@ function Toolbar({ tool, onPick }: { tool: Tool; onPick(t: Tool): void }) {
   return <div className="toolbar" role="toolbar" aria-label="Map tools" aria-orientation="vertical">
     {TOOLS.map((t) => <button key={t.id} aria-pressed={tool === t.id} title={`${t.label} (${t.key === 'Delete' ? 'Delete key' : t.key})`} onClick={() => onPick(t.id)} className={t.id === 'tram' || t.id === 'remove' ? 'grpend' : undefined}>
       {LINE_TOOL(t.id) && <i className={'sw mode-' + t.id} style={{ background: MODES[t.id].col }} />}
-      <span>{t.id === 'hsr' ? 'High speed' : t.id === 'reg' ? 'Regional' : t.id === 'tram' ? 'Tram' : t.id === 'brt' ? 'BRT' : t.id === 'station' ? 'Station' : t.id === 'bend' ? 'Bend' : t.label}</span><kbd>{t.key === 'Delete' ? 'Del' : t.key}</kbd>
+      <span>{t.id === 'hsr' ? 'High speed' : t.id === 'reg' ? 'Regional' : t.id === 'tram' ? 'Tram' : t.id === 'brt' ? 'BRT' : t.id === 'cable' ? 'Cable' : t.id === 'station' ? 'Station' : t.id === 'bend' ? 'Bend' : t.label}</span><kbd>{t.key === 'Delete' ? 'Del' : t.key}</kbd>
     </button>)}
   </div>;
 }
