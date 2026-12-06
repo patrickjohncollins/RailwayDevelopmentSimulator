@@ -1,0 +1,68 @@
+# Builds a preview of each pull request in GitHub Actions and uploads it to Cloudflare Pages (spec 005 WEB-024,
+# decision 0070). Cloudflare's own build queue runs one build at a time on the free plan, so one stuck build there
+# held up every preview and production; an upload from here uses no Cloudflare build slot.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN  an API token with only Account → Cloudflare Pages → Edit, for this account
+#   R2_ACCOUNT_ID         the Cloudflare account id, already set for the data build
+#   VITE_PROTOMAPS_KEY    the Protomaps key (decision 0067); public in the page, but kept out of the repository
+# Without CLOUDFLARE_API_TOKEN the job builds the app and skips the upload with a warning.
+name: Preview
+
+on:
+  pull_request:
+    # WEB-024: no preview for specs and documentation only. knowledge/ is shown in the app, so it still gets one.
+    paths:
+      - '**'
+      - '!specs/**'
+      - '!docs/**'
+      - '!**/*.md'
+      - 'knowledge/**'
+
+# WEB-024: a newer push cancels the older preview build of the same pull request.
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  deploy:
+    # Forks get no secrets, so they get no preview (WEB-024).
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the web app
+        env:
+          VITE_PROTOMAPS_KEY: ${{ secrets.VITE_PROTOMAPS_KEY }}
+        run: npm run build:web
+      - name: Upload to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN is not set, so the preview was built but not uploaded"; exit 0; fi
+          # wrangler.toml names the output folder and the R2 binding; functions/ is picked up from the repository root.
+          npx --yes wrangler@4.171.0 pages deploy --project-name railsimulator \
+            --branch "$BRANCH" --commit-hash "$SHA" --commit-message "$TITLE" --commit-dirty=true | tee deploy.log
+          URL=$(grep -oE 'https://[a-z0-9]+\.railsimulator\.pages\.dev' deploy.log | head -1)
+          ALIAS=$(grep -oE 'https://[a-z0-9-]+\.railsimulator\.pages\.dev' deploy.log | grep -v "^$URL$" | head -1)
+          if [ -z "$URL" ]; then echo "::error::No preview URL in wrangler's output"; exit 1; fi
+          echo "Preview: $URL${ALIAS:+ (branch: $ALIAS)}" >> "$GITHUB_STEP_SUMMARY"
+          # WEB-024: reported as a status with its link, not as a comment.
+          gh api "repos/${{ github.repository }}/statuses/$SHA" -f state=success -f context=Preview \
+            -f target_url="$URL" -f description="Preview deployed" > /dev/null
