@@ -34,7 +34,7 @@ export function WorldRoot({ render }: { render: (region: LoadedRegion, onLines: 
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
-    // WLD-013, WLD-016: an older link that names a region opens the region site, where it was made, until stage B
+    // WLD-016: an older link that names a region opens the region site, where it was made, until stage B
     if (new URLSearchParams(location.search).has('region')) { location.replace('regions.html' + location.search + location.hash); return; }
     document.title = 'Railway Development Simulator'; // WLD-001: no region in the title
     fetch(asset(WORLD_DIR + 'world.json'))

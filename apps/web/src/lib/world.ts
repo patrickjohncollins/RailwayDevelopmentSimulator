@@ -137,3 +137,13 @@ export function earthRegion(tiles: EngineTile[], terrain: TerrainLevel[], osmDat
     places: [], railways, stations, ranges: [], terrain: heightTerrain(elevation), elevation,
   };
 }
+
+/** WLD-016: the box around every station and bend of the lines, with a margin of a tenth of its size, or null with no stations. */
+export function proposalBounds(lines: { st: { lon: number; lat: number; via?: [number, number][] }[] }[]): [number, number, number, number] | null {
+  const pts = lines.flatMap((l) => l.st.flatMap((s) => [[s.lon, s.lat] as [number, number], ...(s.via ?? [])]));
+  if (!pts.length) return null;
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of pts) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  const mx = Math.max(0.01, (e - w) / 10), my = Math.max(0.01, (n - s) / 10);
+  return [w - mx, Math.max(-85, s - my), e + mx, Math.min(85, n + my)];
+}
