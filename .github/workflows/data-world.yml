@@ -10,9 +10,6 @@ on:
         description: Publish the files as a GitHub release
         type: boolean
         default: false
-  push: # TEMPORARY: one test run from this branch before review; removed before merging
-    branches: [claude/world-rail]
-    paths: [.github/workflows/data-world.yml]
 
 permissions:
   contents: write
@@ -24,7 +21,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 360 # WLD-014: GitHub's limit for one job
+    timeout-minutes: 360 # WLD-014: GitHub's limit for one job; the first run, on 6 December 2026, took 1 h 45 min
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -131,7 +128,7 @@ jobs:
           TOTAL=0; TOO_BIG=""
           for F in dist/*; do
             S=$(stat -c %s "$F"); TOTAL=$((TOTAL + S))
-            echo "| $(basename "$F") | $((S / 1000000)) |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| $(basename "$F") | $((S / 1000000)) |" | tee -a "$GITHUB_STEP_SUMMARY"
             if [ "$S" -gt 1900000000 ]; then TOO_BIG="$TOO_BIG $(basename "$F")"; fi
           done
           echo "Total: $((TOTAL / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
