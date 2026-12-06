@@ -1,0 +1,152 @@
+# Builds the Earth's railway data in one job from OpenStreetMap's planet file (spec 011 WLD-002, WLD-003, WLD-007, WLD-014).
+# The 96 GB planet file is streamed twice from OpenStreetMap's official AWS mirror and never stored.
+# Run it by hand: Actions → "Build world data" → Run workflow.
+name: Build world data
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the files as a GitHub release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  MIRROR: https://osm-planet-eu-central-1.s3.amazonaws.com
+  TILE_ZOOM: 8 # WLD-003, a placeholder
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # WLD-014: GitHub's limit for one job; the first run, on 6 December 2026, took 1 h 45 min
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Free disk space
+        # The runner has 14 GB free; the railway features for tippecanoe need more.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+
+      - name: Install osmium, tippecanoe and pmtiles
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q osmium-tool build-essential libsqlite3-dev zlib1g-dev
+          git clone -q --depth 1 https://github.com/felt/tippecanoe.git /tmp/tippecanoe
+          make -s -C /tmp/tippecanoe -j"$(nproc)"
+          sudo make -s -C /tmp/tippecanoe install
+          pip install -q pmtiles==3.8.1
+          osmium --version | head -1; tippecanoe --version
+
+      - name: Find the latest planet file
+        run: |
+          set -o pipefail
+          KEY=""
+          for YEAR in $(date -u +%Y) $(( $(date -u +%Y) - 1 )); do
+            KEY=$(curl -fsS --retry 4 "$MIRROR/?list-type=2&prefix=planet/pbf/$YEAR/" \
+              | grep -oE 'planet/pbf/[0-9]{4}/planet-[0-9]{6}\.osm\.pbf<' | tr -d '<' | sort | tail -1 || true)
+            if [ -n "$KEY" ]; then break; fi
+          done
+          if [ -z "$KEY" ]; then echo "::error::No planet file found on $MIRROR"; exit 1; fi
+          curl -fsS --retry 4 -o build-planet.md5 "$MIRROR/$KEY.md5"
+          D=$(basename "$KEY" | grep -oE '[0-9]{6}')
+          echo "PLANET_URL=$MIRROR/$KEY" >> "$GITHUB_ENV"
+          echo "OSM_DATE=20${D:0:2}-${D:2:2}-${D:4:2}" >> "$GITHUB_ENV"
+          echo "Planet file: \`$KEY\`" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: First pass, railway and aerial lift ways and stations (WLD-002)
+        run: |
+          set -o pipefail
+          mkdir -p build dist
+          curl -fsS --retry 4 "$PLANET_URL" \
+            | tee >(md5sum | cut -d' ' -f1 > build/pass1.md5) \
+            | osmium tags-filter -F pbf - -R \
+                w/railway w/aerialway=cable_car,gondola,mixed_lift \
+                n/railway=station,halt,tram_stop n/public_transport=station n/aerialway=station \
+                -o build/pass1.osm.pbf --overwrite
+          sleep 2 # let the checksum finish
+          if [ "$(cat build/pass1.md5)" != "$(cut -d' ' -f1 build-planet.md5)" ]; then echo "::error::The first pass's checksum does not match the mirror's"; exit 1; fi
+          osmium fileinfo -e build/pass1.osm.pbf | grep -E 'Number of (nodes|ways)' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Second pass, the nodes of those ways (WLD-002)
+        run: |
+          set -o pipefail
+          osmium cat build/pass1.osm.pbf -t way -f opl \
+            | awk '{ for (i = 1; i <= NF; i++) if (substr($i, 1, 1) == "N") { n = split(substr($i, 2), a, ","); for (j = 1; j <= n; j++) print a[j] } }' \
+            | sort -u -S 2G > build/nodes.txt
+          echo "$(wc -l < build/nodes.txt) nodes referred to" | tee -a "$GITHUB_STEP_SUMMARY"
+          # osmium getid exits 1 when some ids are missing, which happens when a way refers to a deleted node.
+          set +e
+          curl -fsS --retry 4 "$PLANET_URL" \
+            | tee >(md5sum | cut -d' ' -f1 > build/pass2.md5) \
+            | osmium getid -F pbf - -i build/nodes.txt -o build/pass2.osm.pbf --overwrite
+          CODES=("${PIPESTATUS[@]}")
+          set -e
+          if [ "${CODES[0]}" != 0 ] || [ "${CODES[2]}" -gt 1 ]; then echo "::error::The second pass failed: ${CODES[*]}"; exit 1; fi
+          sleep 2
+          if [ "$(cat build/pass2.md5)" != "$(cut -d' ' -f1 build-planet.md5)" ]; then echo "::error::The second pass's checksum does not match the mirror's"; exit 1; fi
+          osmium merge build/pass1.osm.pbf build/pass2.osm.pbf -o build/rail.osm.pbf --overwrite
+          rm build/pass1.osm.pbf build/pass2.osm.pbf build/nodes.txt
+          ls -la build/rail.osm.pbf
+
+      - name: Convert to map features and engine tiles (WLD-003)
+        run: |
+          set -o pipefail
+          osmium export build/rail.osm.pbf -f geojsonseq -a type,id -o - \
+            | node --max-old-space-size=12000 data/scripts/world-rail.mjs - build | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 data/scripts/tiles-to-pmtiles.py build/tiles "$TILE_ZOOM" dist/tiles.pmtiles | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "ENGINE_TILES=$(find build/tiles -name '*.json' | wc -l)" >> "$GITHUB_ENV"
+          rm -rf build/tiles
+          df -h / | tail -1
+
+      - name: Build railway and station tiles for the map (WLD-003, WEB-005, WEB-006)
+        run: |
+          tippecanoe -q -o dist/rail.pmtiles -Z2 -z14 --force \
+            --attribution='© OpenStreetMap contributors' \
+            -L rail:build/rail.geojsonseq -L stations:build/stations.geojsonseq \
+            --drop-densest-as-needed --extend-zooms-if-still-dropping
+
+      - name: Write world.json (WLD-003)
+        run: |
+          node -e '
+            const [osmDate, zoom, count] = process.argv.slice(1);
+            const w = { v: 1, built: new Date().toISOString().slice(0, 10), osmDate, source: "OpenStreetMap",
+              attribution: "© OpenStreetMap contributors", license: "ODbL-1.0", tiles: { file: "tiles.pmtiles", zoom: +zoom, count: +count } };
+            require("node:fs").writeFileSync("dist/world.json", JSON.stringify(w, null, 2) + "\n");
+          ' "$OSM_DATE" "$TILE_ZOOM" "$ENGINE_TILES"
+          cat dist/world.json
+
+      - name: Check sizes (WLD-014, DATA-019)
+        run: |
+          echo "| File | MB |" >> "$GITHUB_STEP_SUMMARY"; echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          TOTAL=0; TOO_BIG=""
+          for F in dist/*; do
+            S=$(stat -c %s "$F"); TOTAL=$((TOTAL + S))
+            echo "| $(basename "$F") | $((S / 1000000)) |" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$S" -gt 1900000000 ]; then TOO_BIG="$TOO_BIG $(basename "$F")"; fi
+          done
+          echo "Total: $((TOTAL / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$TOO_BIG" ]; then echo "::error::Over 1.9 GB, the limit per release file:$TOO_BIG"; exit 1; fi
+          if [ "$TOTAL" -gt 4000000000 ]; then echo "::error::The release is over 4 GB (WLD-014)"; exit 1; fi
+
+      - name: Publish as a release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="data-world-$(date -u +%Y%m%d)"
+          {
+            echo "The Earth's railways and stations from OpenStreetMap, planet file of $OSM_DATE (spec 011 WLD-002, WLD-003)."
+            echo
+            echo "| File | Licence |"
+            echo "| --- | --- |"
+            echo "| rail.pmtiles, tiles.pmtiles, world.json | ODbL 1.0 (https://opendatacommons.org/licenses/odbl/), © OpenStreetMap contributors (https://www.openstreetmap.org/copyright) |"
+          } > build/notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then gh release upload "$TAG" dist/* --clobber
+          else gh release create "$TAG" dist/* --title "World data $(date -u +%F)" --notes-file build/notes.md; fi

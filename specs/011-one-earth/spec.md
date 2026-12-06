@@ -33,7 +33,7 @@ Each stage is a release someone can use. Effort is Claude's working time; Patric
 
 | Stage | What a user gets | Main work | Effort |
 | --- | --- | --- | --- |
-| A. Rails and terrain | The whole Earth's railways on one map. Draw a line anywhere and get its route, grades, tunnels, run time and construction cost. No ridership yet | Planet railway build (WLD-002), tiles (WLD-003), elevation read from Mapterhorn (WLD-005), the app without regions (WLD-001) | 2 to 3 weeks |
+| A. Rails and terrain | The whole Earth's railways on one map. Draw a line anywhere and get its route, grades, tunnels, run time and construction cost. No ridership yet | Planet railway build on GitHub Actions (WLD-002), tiles (WLD-003), elevation read from Mapterhorn (WLD-005), the app without regions (WLD-001) | 2 to 3 weeks |
 | B. People | Ridership and cost per trip anywhere, from a global population grid, labelled by how well calibrated the country is | Population grid (WLD-004), demand from grid zones (WLD-009), recalibration against US, Swiss and other open counts (WLD-012) | 3 to 4 weeks |
 | C. Today's services | Today's timetabled rail services as the baseline wherever an open feed exists, and "No timetable data here yet" elsewhere | Global feed build (WLD-006), baselines worked out in the build (WLD-010) | 3 to 4 weeks |
 | D. Continental scale | Fast scoring in dense networks such as Europe and Japan | Profiling, baselines per tile, possibly WebAssembly (decision 0032) | 2 to 3 weeks |
@@ -52,17 +52,28 @@ Acceptance:
 - A proposal with one line from Zürich to Denver can be drawn, saved, shared and reopened.
 
 ### WLD-002 Planet railways
-Status: Draft · Verification: test
+Status: Implemented · Verification: manual
 
-The build SHALL read every railway on Earth from OpenStreetMap in one job, with no extract per area. That covers main lines, branches, urban rail (trams, metros, light rail), funiculars and aerial lifts, with their status (WEB-008), and every station and stop. The railways SHALL come from the rail segments of the Overture Maps transportation theme, which come from OpenStreetMap under the ODbL. DuckDB reads them by fetching only the columns and rows it needs from Overture's Parquet files, since the 90 GB planet file does not fit a GitHub-hosted runner's 14 GB disk. If a check of 5 sample countries finds Overture's railways incomplete against OpenStreetMap, the build SHALL instead filter the planet file with `osmium` on a rented machine (WLD-014). The check is to be recorded in `docs/data-sources.md`. Each railway and station SHALL keep its OpenStreetMap id.
+The build SHALL read every railway on Earth from OpenStreetMap's own planet file in one job, with no extract per area. That covers main lines, branches, sidings, urban rail (trams, metros, light rail), funiculars, cable cars and gondolas, with the tags that set their kind and status (DATA-009, WEB-008), and every station and stop. The planet file, about 96 GB in December 2026, does not fit a GitHub-hosted runner's 14 GB disk, so the build SHALL stream it twice from OpenStreetMap's official mirror on AWS (`osm-planet-eu-central-1`) without storing it:
+- first pass: `osmium tags-filter` keeps the railway and aerial lift ways and the station nodes, without the nodes the ways refer to;
+- second pass: `osmium getid` keeps exactly the nodes those ways refer to, since a planet file holds every node before any way;
+- the two results are merged into one small file, and each pass's MD5 checksum SHALL match the mirror's, or the build fails.
+
+Each railway and station SHALL keep its OpenStreetMap id. Overture Maps' rail segments were checked first (decision 0069). They come from OpenStreetMap, and reading them was quick, but they leave out stations, aerial lifts, and the `usage`, `service` and heritage tags that DATA-009 uses to tell main lines from branches, sidings and heritage lines. So they were not used.
+
+Check by the build's summary: both checksums match, and the counts of railway ways, stations and engine tiles are in line with the previous build. The first run, on 6 December 2026 from the planet file of 30 November, took 1 h 45 min (44 and 46 min for the two passes). It kept 4.2 million ways and 0.26 million station nodes, which refer to 39 million nodes, and wrote 4.1 million railway features and 0.21 million stations for the map, 2.4 million simplified railway lines in 5,390 engine tiles, and a release of 1.1 GB.
 
 ### WLD-003 One tile format
-Status: Draft · Verification: test
+Status: Implemented · Verification: test
 
 The release SHALL be one set of files for the Earth:
-- `rail.pmtiles`: railways and stations as vector tiles, zoom 2 to 14, for the map;
-- engine tiles: what the engine needs in each tile, namely railway geometry, stations, population cells (WLD-004) and services (WLD-006). They SHALL be stored as `tiles/<z>/<x>/<y>.bin`, or as one PMTiles archive, at zoom 8 of the Web Mercator tile grid, so a tile is about 156 km across at the equator and 107 km at 47°N (a placeholder). They are cut at tile edges as WLD-008 allows;
-- `world.json`: the release date, the data date of every source, the list of tiles with their sizes, countries with their currencies (WLD-013), and where each kind of data exists (WLD-001).
+- `rail.pmtiles`: railways and stations as vector tiles, zoom 2 to 14, for the map, in the layers `rail` and `stations` as today (WEB-005, WEB-006). Sidings and yards SHALL appear only from zoom 12, so the file stays under GitHub's 1.9 GB limit per release file (DATA-019);
+- `tiles.pmtiles`: the engine tiles, one PMTiles archive of gzip-compressed JSON tiles at zoom 8 of the Web Mercator tile grid, so a tile is about 156 km across at the equator and 107 km at 47°N (a placeholder). Each tile holds what the engine needs there: in stage A its railways (simplified to 50 m, as DATA-012) and its stations, and later its population cells (WLD-004) and services (WLD-006). A railway goes into every tile that one of its segments touches, split into one piece per run of consecutive segments in that tile, so a segment that crosses an edge is in both tiles. Duplicates on a tile edge are harmless, since corridor reuse takes the best railway near a point (SIM-003), and WLD-008's join removes them by id and position;
+- `world.json`: the release date, the data date of every source, the tile zoom and the number of engine tiles, and, once later stages add them, countries with their currencies (WLD-013) and where each kind of data exists (WLD-001).
+
+Acceptance:
+- A railway crossing a tile edge appears in both tiles, and together its pieces hold every one of its points.
+- A station lies in exactly one tile.
 
 Every id SHALL be unique on Earth: an OpenStreetMap type and id where one exists (`w123456`), and otherwise the source and its id (`ghsl-<cell>`, `gtfs-<feed>-<trip>`).
 
@@ -128,7 +139,7 @@ Each country SHALL show money in its own currency (WEB-030), at a dated placehol
 ### WLD-014 Cost and size
 Status: Draft · Verification: test
 
-A release SHALL be under 4 GB in total (DATA-019), so it and the one before it fit in R2's 10 GB free tier. The base map and terrain stay with Protomaps and Mapterhorn (decisions 0067 and 0068), so they take no space. If the build needs a rented machine (WLD-002), the machine SHALL be created for one build and deleted afterwards, at a cost under €5 a build (a placeholder). The build SHALL fail before publishing if a limit is broken.
+A release SHALL be under 4 GB in total (DATA-019), so it and the one before it fit in R2's 10 GB free tier. The base map and terrain stay with Protomaps and Mapterhorn (decisions 0067 and 0068), so they take no space. The build runs on GitHub-hosted runners, free for a public repository, and SHALL finish within their 6-hour job limit. It SHALL fail before publishing if a limit is broken.
 
 ### WLD-015 Reuse and retirement
 Status: Draft · Verification: review
@@ -151,7 +162,6 @@ Retired when stage B replaces them:
 
 ## Open questions
 
-- Overture or the planet file for railways (WLD-002): the completeness check decides.
 - The tile zoom of WLD-003, and the 150 km baseline radius of WLD-008.
 - How far Mapterhorn can be relied on during scoring (WLD-005). The fallback is a coarse elevation grid stored in the tiles.
 - Which ridership sources to add for calibration beyond the US, Switzerland and Great Britain.
