@@ -198,7 +198,7 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <line x1="3038" y1="90" x2="3054" y2="90" stroke="var(--rejected)" stroke-width="4"/>
 <text class="n m" x="3046" y="82" text-anchor="middle">×3</text>
 <path d="M3030 150 L3046 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
-<text class="n" x="3046" y="216" text-anchor="middle" style="fill:var(--deferred)">×2</text>
+<text class="n" x="3046" y="216" text-anchor="middle" style="fill:var(--deferred)">×3</text>
 <g><title>0001 Web app first</title><circle cx="80" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
 <text class="n" x="80" y="174" text-anchor="middle">1</text></g>
 <g><title>0002 Global from day one</title><circle cx="130" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>

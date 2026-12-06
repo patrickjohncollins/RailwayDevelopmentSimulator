@@ -6,7 +6,7 @@ Related: decision 0071 (this spec); specs 001 (SIM-006, SIM-008, SIM-015, SIM-02
 
 ## Purpose
 
-Patrick, 6 December 2026: "there needs to be a distinction between railways and rail service. a railway must be build first, or use an existing one where possible. this is capital expense, and some maintenance, but not much. rail service is a different matter, requiring trainsets, drivers, other human operators, and service schedules. rail service runs over railways, but may use different sections."
+Patrick, 6 December 2026: "there needs to be a distinction between railways and rail service. a railway must be build first, or use an existing one where possible. this is capital expense, and some maintenance, but not much. rail service is a different matter, requiring trainsets, drivers, other human operators, and service schedules. rail service runs over railways, but may use different sections." Then: "railways are physical reality, they can be observed from the sky. rail service is a social reality, apart from the trainsets themselves. who to display rail service on a map is more tricky. it is an overlay on top of the rail map." And: "there may be a rail corridor with no passenger service at all, only carrying freight", and "one railway line may carry multiple rail services".
 
 Today a proposal is a list of lines, and a line is one thing: its drawing is both the track and the train service, and its cost adds the track, the stations and the trains together (SIM-008). That makes it impossible to run two services over one new railway without paying for the track twice, to run a service over part of a new railway and part of an existing one, or to see what the infrastructure costs apart from what running trains costs. This spec splits the two. A **railway** is infrastructure that is built once: track, stations and their upkeep. A **service** is trains running to a timetable over railways: trainsets, crews and schedules.
 
@@ -21,7 +21,7 @@ In scope:
 - the map: railways as the physical layer, services as an overlay on it (NET-013).
 
 Out of scope:
-- freight services, which use railways but are not modelled;
+- freight trains as services: freight-only railways are shown and reused (NET-003, NET-013), but freight trains are not modelled;
 - signalling and timetable conflicts between individual trains; NET-008 checks capacity only as trains per hour;
 - costs that differ by country (decision 0069 defers them).
 
@@ -58,10 +58,11 @@ Acceptance:
 ### NET-003 Existing railways come first
 Status: Draft · Verification: test
 
-Existing railways from OpenStreetMap (WLD-002), including disused corridors (constitution principle 3), SHALL be railways that are already built. A service over an existing railway in use SHALL pay no construction cost for it. A proposal MAY upgrade a section of existing railway, at the upgrade costs of SIM-006 and SIM-025, to raise its top speed or its number of tracks. A disused or abandoned railway SHALL be used only after it is reopened, at SIM-025's upgrade cost. When a service is planned, its route SHALL use existing railways where they join its stops (NET-006), and the app SHALL offer new railway only where no existing railway joins them.
+Existing railways from OpenStreetMap (WLD-002), including disused corridors (constitution principle 3), SHALL be railways that are already built. Each existing railway SHALL be classed as one of: carrying passenger service, freight only, or disused, from its OpenStreetMap tags (`usage`, `service`, `railway=disused` or `abandoned`, and passenger route relations) until open timetables (WLD-006) say which railways carry passenger trains. A service over an existing railway that carries passenger service SHALL pay no construction cost for it. A service over a freight-only railway SHALL pay SIM-025's minimal upgrade, for passing loops, signalling and platforms beside freight traffic. A proposal MAY upgrade a section of existing railway, at the upgrade costs of SIM-006 and SIM-025, to raise its top speed or its number of tracks. A disused or abandoned railway SHALL be used only after it is reopened, at SIM-025's upgrade cost. When a service is planned, its route SHALL use existing railways where they join its stops (NET-006), and the app SHALL offer new railway only where no existing railway joins them.
 
 Acceptance:
-- A regional service between two towns joined by a main line in use costs nothing for track.
+- A regional service between two towns joined by a main line with passenger service costs nothing for track.
+- The same service over a freight-only line pays the minimal upgrade, and the line stays a railway with no passenger service where the proposal does not use it.
 - The same service over a disused line pays the upgrade cost for the length it reopens.
 
 ### NET-004 Railway construction cost
@@ -124,10 +125,11 @@ Acceptance:
 ### NET-008 Sharing a railway section
 Status: Draft · Verification: test
 
-The trains per hour in each direction on a railway section SHALL be the sum over the services that use it of 60 / headway. Each section SHALL have a capacity, in trains per hour in each direction, of 15 on two tracks and 4 on one (placeholders). A section over its capacity SHALL be shown with a warning, naming the services that share it, and SHALL still be scored. A section's existing services (SVC-008) SHALL count towards its trains.
+The trains per hour in each direction on a railway section SHALL be the sum over the services that use it of 60 / headway. Each section SHALL have a capacity, in trains per hour in each direction, of 15 on two tracks and 4 on one (placeholders). A section over its capacity SHALL be shown with a warning, naming the services that share it, and SHALL still be scored. One railway MAY carry many services, and each service MAY use parts of many railways. Services sharing a section MAY stop at different stations on it (SIM-033), each at its own headway. Where services whose top speeds on the section differ by more than 30% share two tracks, the capacity SHALL fall to 10 trains per hour (a placeholder), since faster trains catch up with slower ones. A section's existing services (SVC-008) SHALL count towards its trains.
 
 Acceptance:
 - Three services every 15 minutes on one single-track section put 12 trains per hour on it and warn.
+- An express and a stopping service share a two-track main line, each stopping only at its own stations; with 12 trains per hour between them the section warns, as mixed speeds give it a capacity of 10.
 
 ### NET-009 Scorecard split
 Status: Draft · Verification: test
@@ -163,7 +165,7 @@ Today's services from open timetables (SVC-008, WLD-006) SHALL be services over 
 Status: Draft · Verification: manual
 
 The map SHALL show railways and services as two layers, since a railway is physical and can be seen from the sky, and a service is a social arrangement that runs over it:
-- **Railway layer:** every railway, existing and proposed, drawn where it lies, styled by type (NET-002) and number of tracks, with stations as physical places. Proposed railways SHALL be told apart from existing ones (for example by an outline or a hatched casing, never by colour alone), and a railway's colour SHALL never stand for a service. A railway that carries no service SHALL look like one: drawn plain, with no service colour on it.
+- **Railway layer:** every railway, existing and proposed, drawn where it lies, styled by type (NET-002) and number of tracks, with stations as physical places. Proposed railways SHALL be told apart from existing ones (for example by an outline or a hatched casing, never by colour alone), and a railway's colour SHALL never stand for a service. A railway that carries no passenger service SHALL look like one: drawn plain, with no service colour on it, and freight-only and disused railways SHALL each have their own style and say so in the legend and on their card, so a freight corridor is never mistaken for a gap in the data.
 - **Service overlay:** each service drawn on top of the railway layer as a coloured ribbon that follows its route along the track, not a straight line between its stops. Where several services share a section (NET-008), their ribbons SHALL run side by side, offset from the track and in the same order along the whole shared stretch, like a schematic transit map laid on the real one. A ribbon's width SHALL grow with the service's trains per hour. Stops SHALL be marked on the ribbon, and passed stations (SIM-033) SHALL not be.
 - **Zoomed out**, below zoom 9 (a placeholder), the ribbons on a section SHALL merge into one band whose width shows the section's total trains per hour, so a country reads as a frequency map; they SHALL separate again on zooming in.
 - The overlay SHALL be switchable on and off from the layer control (UI-011), leaving the railways alone. Choosing a service SHALL bring its ribbon forward and fade the others; choosing a railway SHALL fade the overlay and list the services on it.
@@ -173,10 +175,12 @@ Acceptance:
 - With the overlay off, the map shows only track and stations, existing and proposed.
 - Two services sharing 30 km of new railway show as two parallel ribbons on one track for those 30 km and part where their routes part.
 - A railway with no service shows no service colour.
+- A freight-only line shows as freight only, with no ribbon, until a proposed service runs over it.
 
 ## Open questions
 
 - Whether SIM-019's prototype results are kept by giving the fixture's region today's single cost per train-km, or re-recorded with a note.
+- How many freight trains a freight-only or shared line carries, so they count towards NET-008's capacity; OpenStreetMap does not say.
 - Tram-trains that run on tram track and main lines; and buses on busways shared with trams.
 - Maintenance of stations, and of existing railways a proposal makes busier.
 - Whether a railway can be built in phases, with a year for each section.
