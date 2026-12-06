@@ -34,8 +34,8 @@ export interface Region {
   terrain(lon: number, lat: number): number;
   /** CAL-003: the region's own seasonal profiles, by id. They override the built-in PROFILES of the same id. */
   profiles?: Record<string, SeasonalProfile>;
-  /** Ground elevation grid (DATA-006). When present, SIM-022 replaces the terrain index for grades and tunnels. */
-  elevation?: ElevationGrid;
+  /** Ground elevation grid (DATA-006), or a sampler of hosted terrain (WLD-005). When present, SIM-022 replaces the terrain index for grades and tunnels. */
+  elevation?: ElevationGrid | ElevationSampler;
   /** SIM-041: how far from a railway a sample still counts as on it, km. Absent means CORRIDOR.km, 200 m. */
   corridorKm?: number;
 }
@@ -168,7 +168,11 @@ export function parseElevationGrid(header: ElevationHeader, points: Uint8Array):
 }
 
 /** SIM-022: bilinear ground height in metres; points outside the grid take its nearest edge. */
-export function elevationAt(g: ElevationGrid, lon: number, lat: number): number {
+/** WLD-005: ground height read point by point from another source, such as hosted terrain tiles the app has fetched. */
+export interface ElevationSampler { at(lon: number, lat: number): number }
+
+export function elevationAt(g: ElevationGrid | ElevationSampler, lon: number, lat: number): number {
+  if ('at' in g) return g.at(lon, lat); // WLD-005
   const fx = Math.max(0, Math.min(g.w - 1, ((lon - g.west) / (g.east - g.west)) * (g.w - 1)));
   const fy = Math.max(0, Math.min(g.h - 1, ((g.north - lat) / (g.north - g.south)) * (g.h - 1)));
   const x0 = Math.min(g.w - 2, Math.floor(fx)), y0 = Math.min(g.h - 2, Math.floor(fy)), tx = fx - x0, ty = fy - y0, d = g.data, i = y0 * g.w + x0;
@@ -474,7 +478,7 @@ export interface Segment {
 const DEM_STEP_KM = 0.1, DEM_MAX_STEPS = 1000, DEM_SMOOTH = 5, TUNNEL_COVER_M = 30, VIADUCT_HEIGHT_M = 15, VIADUCT_FACTOR = 1.5; // SIM-022, placeholders
 
 /** SIM-022: samples the ground along a path and fits a grade-limited track to it. */
-function demTrack(path: Pt[], pieces: number[], d: number, ea: number, eb: number, M: Mode, g: ElevationGrid) {
+function demTrack(path: Pt[], pieces: number[], d: number, ea: number, eb: number, M: Mode, g: ElevationGrid | ElevationSampler) {
   // SIM-022: G is rise per unit length and heights are in metres, so G·s needs s in metres (G × 1000 per km)
   const n = Math.min(DEM_MAX_STEPS, Math.max(1, Math.ceil(d / DEM_STEP_KM))), L = d * M.curv, ds = L / n, G = M.grade * 1000;
   const ground: number[] = [], s: number[] = [];

@@ -30,9 +30,14 @@ export function outsideRegion(lines: Line[], bbox: [number, number, number, numb
   return lines.reduce((k, l) => k + l.st.filter((p) => p.lon < w || p.lon > e || p.lat < s || p.lat > n).length, 0);
 }
 
+/** WLD-001, WLD-016: the home page (index.html) sets this before the app loads; it reads the world release instead of a region. */
+export const WORLD: boolean = typeof window !== 'undefined' && (window as { RDS_WORLD?: boolean }).RDS_WORLD === true;
+/** WLD-003: the folder the world release's files are served from. */
+export const WORLD_DIR = 'data/world/';
+
 /** The region this page shows (WEB-029), chosen once when the app loads. */
 export const REGION_ID: string = pickRegion(typeof location === 'undefined' ? '' : location.search);
-export const DATA_DIR: string = dataDir(REGION_ID);
+export const DATA_DIR: string = WORLD ? WORLD_DIR : dataDir(REGION_ID);
 
 /** File names of a region's data release (WEB-010). */
 export function regionFiles(id: string = REGION_ID) {

@@ -11,6 +11,7 @@ import { MODES, analyzeLine, km, skey, type Line, type ModeId, type Proposal, ty
 import { addBend, freehandVia, linePath, moveBend, moveStation, removeBend, removeStation, segmentPath, insertStation } from './lib/bends.ts';
 import { previewSegment, type Tool } from './lib/preview.ts';
 import { catchment, circle } from './lib/cards.ts';
+import { WORLD } from './lib/dataFiles.ts';
 import { buildStyle, hillshadeLayer, RAIL_LAYERS, skyFor, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
 import { prefersDark } from './theme.ts';
 import { lineSlices, viewForKey } from './lib/terrain.ts';
@@ -83,7 +84,7 @@ function placingMode(P: Props): ModeId | null {
 }
 const OSM_DIMMED = 0.45; // UI-018: placeholder
 const HIT_PX = 6; // UI-026: placeholder
-const MIN_ZOOM = 3; // WEB-002: far enough out to see the region within its continent
+const MIN_ZOOM = WORLD ? 1 : 3; // WEB-002: far enough out to see the region within its continent; WLD-001: the whole Earth
 const EDIT_LAYERS = ['proposal-bends', 'proposal-stations', 'proposal-lines', 'proposal-tunnels'];
 
 /** UI-026: features under the pointer or, failing that, within HIT_PX of it, so thin lines are easy to click. */
