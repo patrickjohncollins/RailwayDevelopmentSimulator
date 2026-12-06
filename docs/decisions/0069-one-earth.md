@@ -26,7 +26,8 @@ The site serves two regions, Colorado with its neighbours and Switzerland, built
 - **Chosen:** Spec and decision first, reviewed by Patrick before any code (Patrick, on the decision card)
 - **Chosen:** Railways from OpenStreetMap's planet file, streamed twice from its AWS mirror through osmium on a free GitHub runner, so the 96 GB file is never stored (Claude, when Stage A started; WLD-002)
 - **Rejected:** Railways from Overture Maps' rail segments through DuckDB, the spec's first choice: quick to read (Switzerland in 12 s), but without stations, aerial lifts, or the usage, service and heritage tags that tell main lines from branches and sidings
-- **Chosen:** During stages A and B, the One Earth app is its own page, `earth.html`, built with the region site, which stays unchanged until stage B replaces it (Claude, WLD-016)
+- **Chosen:** The Earth is the site's home page, railsimulator.pages.dev, from stage A (Patrick, 6 December 2026: "not railsimulator.pages.dev/earth but railsimulator.pages.dev"); the region site moves, unchanged and unlinked, to /regions until stage B, and older links that name a region open it (Claude, WLD-016)
+- **Rejected:** The Earth at its own page, /earth, beside the region site at the home page (Claude's first plan)
 - **Chosen:** Grades from Mapterhorn tiles fetched along each line, zoom 8 for the whole line and zoom 12 up to 200 tiles, with a terrain index from height alone as a placeholder (Claude, WLD-016)
 - **Rejected:** The planet file on a rented machine, since streaming makes the extra machine and account unnecessary
 - **Rejected:** Keep the region picker and add regions one by one

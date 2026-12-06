@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: 'es2022', chunkSizeWarningLimit: 1500,
-    // WLD-001, stage A: earth.html is the One Earth page beside the region site, until stage B replaces the region site.
-    rollupOptions: { input: { main: 'index.html', earth: 'earth.html' } },
+    // WLD-016: the home page is the whole Earth; regions.html keeps the region site until stage B replaces it.
+    rollupOptions: { input: { main: 'index.html', regions: 'regions.html' } },
   },
 });

@@ -91,7 +91,8 @@ test('WLD-016 WLD-003 the world release is served from its own prefix, and pruni
   assert.deepEqual(releaseTarget(r, ['world', 'tiles.pmtiles']), { prefix: 'data-world-20261206', path: 'tiles.pmtiles' });
   assert.deepEqual(releaseTarget({ ...r, world: undefined }, ['world', 'tiles.pmtiles']).prefix, 'data-a-1');
   assert.deepEqual(servedPrefixes(r), ['data-a-1', 'data-world-20261206']);
-  const page = readFileSync(join(root, 'apps/web/earth.html'), 'utf8');
-  assert.match(page, /window\.RDS_WORLD = true/);
+  const page = readFileSync(join(root, 'apps/web/index.html'), 'utf8'), regions = readFileSync(join(root, 'apps/web/regions.html'), 'utf8');
+  assert.match(page, /window\.RDS_WORLD = true/); // the home page is the Earth
   assert.match(page, /<title>Railway Development Simulator<\/title>/);
+  assert.doesNotMatch(regions, /RDS_WORLD/); // the region site stays at /regions until stage B
 });

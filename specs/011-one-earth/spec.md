@@ -160,19 +160,22 @@ Retired when stage B replaces them:
 
 `packages/engine/src/regions/colorado.ts` and the Colorado and Swiss releases remain only as test fixtures.
 
-### WLD-016 The One Earth page beside the region site
+### WLD-016 The Earth at the site's home page
 Status: Accepted · Verification: test
 
-Until stage B retires the region site, the One Earth app SHALL be served as its own page, `earth.html`, from the same build as the region site, so the region site stays unchanged. The page SHALL set itself apart before the app loads, then read the world release (WLD-003) from `data/world/`, which the data route SHALL serve from the R2 prefix named under `world` in `apps/web/data-release.json`. Pruning (WEB-027) SHALL keep that prefix. The page SHALL:
+The One Earth app SHALL be the site's home page, `railsimulator.pages.dev` (`index.html`), as Patrick asked on 6 December 2026. Until stage B brings riders to the whole Earth, the region site SHALL stay, unchanged, at `/regions` (`regions.html`), built with the home page, so the ridership figures that stage B must match (WLD-012) stay visible. Nothing on the home page SHALL link to it, and an older link that names a region (`?region=<id>`) SHALL open it, keeping the rest of the address. The home page SHALL set itself apart before the app loads, then read the world release (WLD-003) from `data/world/`, which the data route SHALL serve from the R2 prefix named under `world` in `apps/web/data-release.json`. Pruning (WEB-027) SHALL keep that prefix. The home page SHALL:
 - open on the whole Earth, zoomable out to zoom 1, with no region picker or region name, and with "Railway Development Simulator" alone as its title (WLD-001);
 - load the engine tiles within 5 km of every line's path (SIM-041's widest corridor distance, plus a margin), so corridor reuse and following railways work anywhere (WLD-008);
 - load Mapterhorn tiles at zoom 8 along every line, and at zoom 12 up to 200 tiles (a placeholder, about 100 MB), and read grades from the most detailed tile it holds (WLD-005);
 - use, until the build works out local relief, a terrain index of 0 below 500 m rising to 1 at 3,000 m (a placeholder for SIM-006);
 - say that riders, and so cost per trip and grades, come in stage B.
 
+The world release SHALL be published and served before this page replaces the region site at the home page, so the home page never shows the site without its data.
+
 Acceptance:
 - A line drawn across a slope of hosted terrain gets its climb and tunnels from that terrain.
 - The data route serves `data/world/tiles.pmtiles` from the world prefix.
+- `index.html` is the Earth, and `regions.html` the region site.
 
 ## Open questions
 
