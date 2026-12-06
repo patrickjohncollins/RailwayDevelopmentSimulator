@@ -52,7 +52,7 @@ Acceptance:
 - A proposal with one line from Zürich to Denver can be drawn, saved, shared and reopened.
 
 ### WLD-002 Planet railways
-Status: Accepted · Verification: manual
+Status: Implemented · Verification: manual
 
 The build SHALL read every railway on Earth from OpenStreetMap's own planet file in one job, with no extract per area. That covers main lines, branches, sidings, urban rail (trams, metros, light rail), funiculars, cable cars and gondolas, with the tags that set their kind and status (DATA-009, WEB-008), and every station and stop. The planet file, about 96 GB in December 2026, does not fit a GitHub-hosted runner's 14 GB disk, so the build SHALL stream it twice from OpenStreetMap's official mirror on AWS (`osm-planet-eu-central-1`) without storing it:
 - first pass: `osmium tags-filter` keeps the railway and aerial lift ways and the station nodes, without the nodes the ways refer to;
@@ -61,10 +61,10 @@ The build SHALL read every railway on Earth from OpenStreetMap's own planet file
 
 Each railway and station SHALL keep its OpenStreetMap id. Overture Maps' rail segments were checked first (decision 0069). They come from OpenStreetMap, and reading them was quick, but they leave out stations, aerial lifts, and the `usage`, `service` and heritage tags that DATA-009 uses to tell main lines from branches, sidings and heritage lines. So they were not used.
 
-Check by the build's summary: both checksums match, and the counts of railway ways, stations and engine tiles are in line with the previous build.
+Check by the build's summary: both checksums match, and the counts of railway ways, stations and engine tiles are in line with the previous build. The first run, on 6 December 2026 from the planet file of 30 November, took 1 h 45 min (44 and 46 min for the two passes). It kept 4.2 million ways and 0.26 million station nodes, which refer to 39 million nodes, and wrote 4.1 million railway features and 0.21 million stations for the map, 2.4 million simplified railway lines in 5,390 engine tiles, and a release of 1.1 GB.
 
 ### WLD-003 One tile format
-Status: Accepted · Verification: test
+Status: Implemented · Verification: test
 
 The release SHALL be one set of files for the Earth:
 - `rail.pmtiles`: railways and stations as vector tiles, zoom 2 to 14, for the map, in the layers `rail` and `stations` as today (WEB-005, WEB-006). Sidings and yards SHALL appear only from zoom 12, so the file stays under GitHub's 1.9 GB limit per release file (DATA-019);
