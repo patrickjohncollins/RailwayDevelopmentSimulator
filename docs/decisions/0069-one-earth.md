@@ -6,7 +6,7 @@ phase: real-map
 source: chat
 requirements: WEB-029, WEB-002, WEB-018
 specs: 004, 005, 011
-prs: 109, 110, 111
+prs: 109, 110, 111, 112
 size: large, in stages
 ---
 
@@ -26,6 +26,8 @@ The site serves two regions, Colorado with its neighbours and Switzerland, built
 - **Chosen:** Spec and decision first, reviewed by Patrick before any code (Patrick, on the decision card)
 - **Chosen:** Railways from OpenStreetMap's planet file, streamed twice from its AWS mirror through osmium on a free GitHub runner, so the 96 GB file is never stored (Claude, when Stage A started; WLD-002)
 - **Rejected:** Railways from Overture Maps' rail segments through DuckDB, the spec's first choice: quick to read (Switzerland in 12 s), but without stations, aerial lifts, or the usage, service and heritage tags that tell main lines from branches and sidings
+- **Chosen:** During stages A and B, the One Earth app is its own page, `earth.html`, built with the region site, which stays unchanged until stage B replaces it (Claude, WLD-016)
+- **Chosen:** Grades from Mapterhorn tiles fetched along each line, zoom 8 for the whole line and zoom 12 up to 200 tiles, with a terrain index from height alone as a placeholder (Claude, WLD-016)
 - **Rejected:** The planet file on a rented machine, since streaming makes the extra machine and account unnecessary
 - **Rejected:** Keep the region picker and add regions one by one
 - **Rejected:** Load whole regions as the map moves, with labelled outlines, each proposal belonging to the region of its first station (Claude's first plan)

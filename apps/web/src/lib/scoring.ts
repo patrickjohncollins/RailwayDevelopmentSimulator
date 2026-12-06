@@ -13,7 +13,11 @@ export type ScoreReply =
   | { id: number; error: string };
 
 /** The region without its terrain function, ready to post to the worker. */
-export const regionMessage = (r: LoadedRegion): RegionMessage => { const { terrain: _t, ...rest } = r; return rest; };
+// WLD-005: a terrain sampler holds functions, which cannot be posted; the world page has no services, so it never uses the worker (WEB-031).
+export const regionMessage = (r: LoadedRegion): RegionMessage => {
+  const { terrain: _t, elevation, ...rest } = r;
+  return { ...rest, elevation: elevation && !('at' in elevation) ? elevation : undefined };
+};
 
 /** WEB-031: the worker's state. Messages are taken in as they arrive; `run` scores only the newest request. */
 export function scoreQueue(score: typeof network = network) {

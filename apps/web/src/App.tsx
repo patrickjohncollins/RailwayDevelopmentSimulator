@@ -3,7 +3,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MODES, DRAWABLE, isUrban, analyzeLine, passes, network, skey, type NetworkResult, grade, encodeProposal, decodeProposal, sanitizeProposal, type Line, type ModeId, type Proposal, type RightOfWay, type Station } from '@rds/engine';
 import { MapView, type HoverInfo } from './MapView.tsx';
 import { toRegion, type LoadedRegion, type RegionFile } from './lib/region.ts';
-import { regionFiles, DATA_DIR, REGION_ID, REGIONS, regionHref, outsideRegion } from './lib/dataFiles.ts';
+import { regionFiles, DATA_DIR, REGION_ID, REGIONS, regionHref, outsideRegion, WORLD } from './lib/dataFiles.ts';
+import { WorldRoot } from './WorldRoot.tsx';
 import { amount, currencyOf, gradeBands, money as moneyIn, USD, type Currency } from './lib/money.ts';
 // SHR-005: the Colorado drafts load on demand, so they stay out of the main bundle.
 const loadDrafts = () => import('./lib/drafts.ts');
@@ -44,6 +45,10 @@ async function inflate(b: Uint8Array): Promise<Uint8Array> {
 const blank = (): Proposal => ({ name: 'My proposal', author: '', lines: [], comments: [] });
 
 export function App() {
+  return WORLD ? <WorldRoot render={(region, onLines) => <Simulator region={region} hasTerrain services={EMPTY_SERVICES} onLines={onLines} />} /> : <RegionApp />; // WLD-001
+}
+
+function RegionApp() {
   const [region, setRegion] = useState<LoadedRegion | null>(null);
   const [rawServices, setRawServices] = useState<unknown>(null);
   const [error, setError] = useState('');
@@ -89,14 +94,15 @@ const seenWelcome = () => { try { return localStorage.getItem(WELCOMED) === '1';
 const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches; // UI-015, UI-020: placeholder breakpoint
 const LINE_TOOL = (t: Tool): t is ModeId => t === 'hsr' || t === 'reg' || t === 'tram' || t === 'brt' || t === 'cable'; // UI-028
 
-function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; hasTerrain: boolean; services: ServicesFile }) {
+function Simulator({ region, hasTerrain, services, onLines }: { region: LoadedRegion; hasTerrain: boolean; services: ServicesFile; onLines?: (lines: Line[]) => void }) {
   const [terrain3d, setTerrain3d] = useState(false);
   const dark = useDarkTheme(); // UI-022
   const fromHash = useMemo(() => proposalFromHash(location.hash, region), [region]);
   const [welcome, setWelcome] = useState(() => !fromHash && !seenWelcome()); // UI-019
   const [hist, setHist] = useState<History<Proposal>>(() => start(fromHash ?? blank())); // UI-019: a blank proposal unless the address holds one);
   const proposal = hist.present;
-  const outside = useMemo(() => outsideRegion(proposal.lines, region.bbox), [proposal, region]); // WEB-029
+  const outside = useMemo(() => (WORLD ? 0 : outsideRegion(proposal.lines, region.bbox)), [proposal, region]); // WEB-029; WLD-001: the Earth has no outside
+  useEffect(() => { onLines?.(proposal.lines); }, [proposal, onLines]); // WLD-008: the world page loads the tiles around the lines
   const [sel, setSel] = useState(proposal.lines.length ? 0 : -1);
   const [drawing, setDrawing] = useState(-1);
   const [tool, setTool] = useState<Tool>('select'); // UI-001
@@ -260,7 +266,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
               <button onClick={() => setFitKey((k) => k + 1)}>Show all of {region.name}</button>
             </div>
             {/* WEB-029: the region picker reloads the app on the chosen region's data, keeping the proposal in the address */}
-            {REGIONS.length > 1 && <label className="row">Region <select value={REGION_ID} onChange={(e) => location.assign(regionHref(location.href, e.target.value))}>
+            {!WORLD && REGIONS.length > 1 && <label className="row">Region <select value={REGION_ID} onChange={(e) => location.assign(regionHref(location.href, e.target.value))}>
               {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select></label>}
             {outside > 0 && <p className="small" role="status">{outside} {outside === 1 ? 'station lies' : 'stations lie'} outside {region.name}, so {outside === 1 ? 'it is' : 'they are'} scored without this region's towns and terrain.</p>}
@@ -286,6 +292,7 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
         </div>}
 
         {tab === 'results' && <div role="tabpanel" id="tab-results" aria-labelledby="tabbtn-results">
+          {WORLD && <p className="small" role="note">This page covers the whole Earth with railways and terrain so far: routes, grades, tunnels, run times and costs. Riders, and so cost per trip and grades, come in the next stage, from a global population grid.</p>}
           {before && <section className="sec"><div className="before" aria-label="Average daily riders">
             <div><small>Today</small><b>{fmt(before.today)}</b></div>
             <div><small>With your proposal</small><b>{fmt(before.withProposal)}</b></div>
@@ -396,10 +403,14 @@ function Simulator({ region, hasTerrain, services }: { region: LoadedRegion; has
 /** UI-013: the figures a player watches, along the top of the map. */
 function Hud({ live, change, riders, capex, perTrip, updating, onOpen }: { live: boolean; change: boolean; riders: number; capex: number; perTrip: number; updating: Updating; onOpen(): void }) {
   const note = live ? updatingNote(updating) : '';
-  const said = live ? `${note ? note + ' ' : ''}${change && riders > 0 ? 'Plus ' : ''}${fmt(riders)} riders a day, ${money(capex)} to build, grade ${grade(perTrip)}.` : 'Draw a line to see results.';
+  const said = !live ? 'Draw a line to see results.' : WORLD ? `${money(capex)} to build. Riders come in the next stage.` // WLD-016
+    : `${note ? note + ' ' : ''}${change && riders > 0 ? 'Plus ' : ''}${fmt(riders)} riders a day, ${money(capex)} to build, grade ${grade(perTrip)}.`;
   return <button className="hud" onClick={onOpen} aria-label={`Results: ${said} Open the Results tab`}>
     <span className="sr" aria-live="polite">{said}</span>
-    {!live ? <span className="hudcell"><small>Results</small><b>Draw a line to see results</b></span> : <>
+    {!live ? <span className="hudcell"><small>Results</small><b>Draw a line to see results</b></span> : WORLD ? <>
+      <span className="hudcell"><small>Capital</small><b>{money(capex)}</b></span>
+      <span className="hudcell"><small>Riders</small><b>next stage</b></span>
+    </> : <>
       <span className="hudcell"><small>Riders{change && <span className="wide"> added</span>}</small><b className={riders > 0 ? 'up' : undefined}>{change && riders > 0 ? '+' : ''}{fmt(riders)}<em>/day</em></b></span>
       <span className="hudcell"><small>Capital</small><b>{money(capex)}</b></span>
       <span className="hudcell"><small>Cost<span className="wide"> per trip</span></small><b><span className="gr">{grade(perTrip)}</span>{perTrip < 0 ? 'fares cover it' : amount(perTrip, CURRENCY, 0)}</b></span>
@@ -453,8 +464,8 @@ function Welcome({ name, onStart, onDraft, onClose }: { name: string; onStart():
   return <div className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-h">
     <div className="welcomebox">
       <button className="x" aria-label="Close" onClick={onClose}>×</button>
-      <h2 id="welcome-h">Build a railway for {name}</h2>
-      <p>Draw high speed, regional and tram lines on a real map. See what they cost, how long trips take and who would ride, then share your proposal.</p>
+      <h2 id="welcome-h">{WORLD ? 'Build a railway anywhere on Earth' : `Build a railway for ${name}`}</h2>
+      <p>{WORLD ? 'Draw high speed, regional and tram lines anywhere on Earth. See their route, grades, tunnels, run times and costs, then share your proposal.' : 'Draw high speed, regional and tram lines on a real map. See what they cost, how long trips take and who would ride, then share your proposal.'}</p>
       <div className="row"><button className="primary" onClick={onStart}>Start drawing</button><button className="linkish" onClick={onDraft}>Open the Colorado statewide draft</button></div>
       <p className="small">Every cost and ridership figure is a placeholder estimate from the project's open specs, not an engineering study.</p>
     </div>
