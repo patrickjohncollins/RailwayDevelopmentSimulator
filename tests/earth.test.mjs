@@ -96,3 +96,13 @@ test('WLD-016 WLD-003 the world release is served from its own prefix, and pruni
   assert.match(page, /<title>Railway Development Simulator<\/title>/);
   assert.doesNotMatch(regions, /RDS_WORLD/); // the region site stays at /regions until stage B
 });
+
+test('WLD-016 a proposal opened on the Earth is fitted to its lines', () => {
+  assert.equal(W.proposalBounds([]), null);
+  assert.equal(W.proposalBounds([{ st: [] }]), null);
+  const b = W.proposalBounds([{ st: [{ lon: 8.54, lat: 47.38, via: [[9.0, 47.5]] }, { lon: 9.53, lat: 46.85 }] }]);
+  assert.ok(b[0] < 8.54 && b[2] > 9.53 && b[1] < 46.85 && b[3] > 47.5);
+  assert.ok(b[2] - b[0] < 1.3);
+  const one = W.proposalBounds([{ st: [{ lon: 1, lat: 2 }] }]);
+  assert.deepEqual(one, [0.99, 1.99, 1.01, 2.01]);
+});

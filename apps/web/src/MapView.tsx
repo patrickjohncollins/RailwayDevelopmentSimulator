@@ -12,6 +12,7 @@ import { addBend, freehandVia, linePath, moveBend, moveStation, removeBend, remo
 import { previewSegment, type Tool } from './lib/preview.ts';
 import { catchment, circle } from './lib/cards.ts';
 import { WORLD } from './lib/dataFiles.ts';
+import { proposalBounds } from './lib/world.ts';
 import { buildStyle, hillshadeLayer, RAIL_LAYERS, skyFor, terrainSource, TERRAIN_EXAGGERATION } from './mapStyle.ts';
 import { prefersDark } from './theme.ts';
 import { lineSlices, viewForKey } from './lib/terrain.ts';
@@ -111,10 +112,12 @@ export function MapView(props: Props) {
   // Create the map once.
   useEffect(() => {
     if (!protocolAdded) { maplibregl.addProtocol('pmtiles', new Protocol().tile); protocolAdded = true; }
-    const { region } = live.current;
+    const { region, proposal } = live.current;
     shownDark.current = prefersDark(); // UI-022: applyTheme repaints the map when the theme changes
+    // WLD-016: on the Earth, a proposal opened from a link or the browser opens fitted to its lines
+    const start = (WORLD && proposalBounds(proposal.lines)) || (region.bbox as [number, number, number, number]);
     const map = new maplibregl.Map({
-      container: el.current!, style: buildStyle(shownDark.current), bounds: region.bbox as [number, number, number, number],
+      container: el.current!, style: buildStyle(shownDark.current), bounds: start, fitBoundsOptions: { padding: 40, maxZoom: 12 },
       minZoom: MIN_ZOOM, maxZoom: 16, maxPitch: 60, dragRotate: false, pitchWithRotate: true, // WEB-018, WEB-026: right-drag rotates and tilts once 3D enables it
       attributionControl: false, // SVC-007: added below, and replaced when today's services change
     });
