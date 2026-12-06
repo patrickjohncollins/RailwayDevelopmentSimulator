@@ -6,7 +6,7 @@ phase: real-map
 source: chat
 requirements: WEB-029, WEB-002, WEB-018
 specs: 004, 005, 011
-prs: 109, 110
+prs: 109, 110, 111
 size: large, in stages
 ---
 
@@ -24,8 +24,9 @@ The site serves two regions, Colorado with its neighbours and Switzerland, built
 - **Chosen:** Scoring area set by distance, never by tiles, so results have no seams (Claude's proposal, WLD-008)
 - **Chosen:** Stages that are each usable: rails and terrain, then people, then today's services, then continental speed (Claude's proposal)
 - **Chosen:** Spec and decision first, reviewed by Patrick before any code (Patrick, on the decision card)
-- **Chosen:** Railways from Overture Maps' rail segments through DuckDB on GitHub Actions, free and within a runner's disk (Claude's proposal, subject to a completeness check, WLD-002)
-- **Deferred:** The planet file filtered with osmium on a rented machine, if Overture's railways prove incomplete
+- **Chosen:** Railways from OpenStreetMap's planet file, streamed twice from its AWS mirror through osmium on a free GitHub runner, so the 96 GB file is never stored (Claude, when Stage A started; WLD-002)
+- **Rejected:** Railways from Overture Maps' rail segments through DuckDB, the spec's first choice: quick to read (Switzerland in 12 s), but without stations, aerial lifts, or the usage, service and heritage tags that tell main lines from branches and sidings
+- **Rejected:** The planet file on a rented machine, since streaming makes the extra machine and account unnecessary
 - **Rejected:** Keep the region picker and add regions one by one
 - **Rejected:** Load whole regions as the map moves, with labelled outlines, each proposal belonging to the region of its first station (Claude's first plan)
 - **Rejected:** Stitch the existing region builds into a world grid and add countries one by one (Claude's second plan, rejected as not a blank slate)
@@ -41,7 +42,7 @@ The current site stays live and unchanged until stage B scores at least as well 
 
 Outside the countries with open ridership counts, ridership is labelled "estimated". Where no open timetable exists (much of Asia, Africa and the former Soviet Union), the baseline is empty and the scorecard says so.
 
-Estimated effort: 10 to 14 weeks of Claude's time across four stages, plus Patrick's review. Hosting stays within R2's free 10 GB, with a release under 4 GB. A rented build machine, if needed, costs a few euros a build.
+Estimated effort: 10 to 14 weeks of Claude's time across four stages, plus Patrick's review. Hosting stays within R2's free 10 GB, with a release under 4 GB. The planet build runs on free GitHub runners.
 
 ## Sources
 
