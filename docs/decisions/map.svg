@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="3520" height="325" viewBox="0 0 3520 325" role="img" aria-label="Decision map: 59 decisions on one line, then 11 proposed branches">
+<svg xmlns="http://www.w3.org/2000/svg" width="3570" height="325" viewBox="0 0 3570 325" role="img" aria-label="Decision map: 60 decisions on one line, then 11 proposed branches">
 <style>
 :root{--ink:#16202a;--muted:#5a6876;--rule:#c9d1da;--chosen:#c8501a;--rejected:#9aa5b1;--deferred:#2f62c9;--open:#a3650a;--open-bg:#fbf1df;--node:#ffffff}
 @media (prefers-color-scheme: dark){:root{--ink:#e4eaf0;--muted:#94a3b2;--rule:#3a4652;--chosen:#ff8a4f;--rejected:#6f7c89;--deferred:#7ea6ff;--open:#f0b357;--open-bg:#2a2114;--node:#151d25}}
@@ -15,11 +15,11 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <text class="ph" x="1280" y="272" text-anchor="middle">HONEST GEOGRAPHY</text>
 <path d="M859 246 V252 H2301 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
 <text class="ph" x="1580" y="272" text-anchor="middle">DEMAND AND CALIBRATION</text>
-<path d="M959 246 V252 H2501 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
-<text class="ph" x="1730" y="272" text-anchor="middle">PLAY AND OPERATIONS</text>
+<path d="M959 246 V252 H3051 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
+<text class="ph" x="2005" y="272" text-anchor="middle">PLAY AND OPERATIONS</text>
 <path d="M1109 246 V252 H3001 V246" fill="none" stroke="var(--rule)" stroke-width="2"/>
 <text class="ph" x="2055" y="272" text-anchor="middle">HOSTING</text>
-<line x1="40" y1="150" x2="3020" y2="150" stroke="var(--chosen)" stroke-width="6" stroke-linecap="round"/>
+<line x1="40" y1="150" x2="3070" y2="150" stroke="var(--chosen)" stroke-width="6" stroke-linecap="round"/>
 <path d="M80 150 L96 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
 <line x1="88" y1="90" x2="104" y2="90" stroke="var(--rejected)" stroke-width="4"/>
 <path d="M130 150 L146 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
@@ -194,6 +194,11 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <line x1="2988" y1="90" x2="3004" y2="90" stroke="var(--rejected)" stroke-width="4"/>
 <text class="n m" x="2996" y="82" text-anchor="middle">×2</text>
 <path d="M2980 150 L2996 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
+<path d="M3030 150 L3046 116 V92" fill="none" stroke="var(--rejected)" stroke-width="3"/>
+<line x1="3038" y1="90" x2="3054" y2="90" stroke="var(--rejected)" stroke-width="4"/>
+<text class="n m" x="3046" y="82" text-anchor="middle">×3</text>
+<path d="M3030 150 L3046 180 V202" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="5 4"/>
+<text class="n" x="3046" y="216" text-anchor="middle" style="fill:var(--deferred)">×2</text>
 <g><title>0001 Web app first</title><circle cx="80" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
 <text class="n" x="80" y="174" text-anchor="middle">1</text></g>
 <g><title>0002 Global from day one</title><circle cx="130" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
@@ -312,39 +317,41 @@ text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--
 <text class="n" x="2930" y="174" text-anchor="middle">69</text></g>
 <g><title>0070 Build previews in GitHub Actions</title><circle cx="2980" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
 <text class="n" x="2980" y="174" text-anchor="middle">70</text></g>
-<line x1="3020" y1="124" x2="3020" y2="176" stroke="var(--ink)" stroke-width="2"/>
-<text class="n" x="3020" y="118" text-anchor="middle">today</text>
-<path d="M3020 150 C 3100 150, 3110 5, 3190 5" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0026 Validate and explain the model</title><circle cx="3190" cy="5" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
-<text class="f" x="3206" y="9"><tspan class="n m">26</tspan>  Validate and explain the model</text></g>
-<path d="M3020 150 C 3100 150, 3110 34, 3190 34" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0027 Proposal format v2</title><circle cx="3190" cy="34" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="38"><tspan class="n m">27</tspan>  Proposal format v2</text></g>
-<path d="M3020 150 C 3100 150, 3110 63, 3190 63" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0028 Spec and test sweep</title><circle cx="3190" cy="63" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="67"><tspan class="n m">28</tspan>  Spec and test sweep</text></g>
-<path d="M3020 150 C 3100 150, 3110 92, 3190 92" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0029 Publishing and accounts</title><circle cx="3190" cy="92" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="96"><tspan class="n m">29</tspan>  Publishing and accounts</text></g>
-<path d="M3020 150 C 3100 150, 3110 121, 3190 121" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0030 Discussion, forks and compare</title><circle cx="3190" cy="121" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
-<text class="f" x="3206" y="125"><tspan class="n m">30</tspan>  Discussion, forks and compare</text></g>
-<path d="M3020 150 C 3100 150, 3110 150, 3190 150" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0031 A second, contrasting region</title><circle cx="3190" cy="150" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="154"><tspan class="n m">31</tspan>  A second, contrasting region</text></g>
-<path d="M3020 150 C 3100 150, 3110 179, 3190 179" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0032 Global data architecture</title><circle cx="3190" cy="179" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
-<text class="f" x="3206" y="183"><tspan class="n m">32</tspan>  Global data architecture</text></g>
-<path d="M3020 150 C 3100 150, 3110 208, 3190 208" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0038 Connecting Colorado at three scales</title><circle cx="3190" cy="208" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="212"><tspan class="n m">38</tspan>  Connecting Colorado at three scales</text></g>
-<path d="M3020 150 C 3100 150, 3110 237, 3190 237" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0048 Improve the Colorado statewide draft</title><circle cx="3190" cy="237" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="241"><tspan class="n m">48</tspan>  Improve the Colorado statewide draft</text></g>
-<path d="M3020 150 C 3100 150, 3110 266, 3190 266" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0049 Summit County lines along the highways</title><circle cx="3190" cy="266" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="270"><tspan class="n m">49</tspan>  Summit County lines along the highways</text></g>
-<path d="M3020 150 C 3100 150, 3110 295, 3190 295" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
-<g><title>0060 Expand to the whole globe</title><circle cx="3190" cy="295" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
-<text class="f" x="3206" y="299"><tspan class="n m">60</tspan>  Expand to the whole globe</text></g>
+<g><title>0071 Railways and services as separate things</title><circle cx="3030" cy="150" r="7" fill="var(--node)" stroke="var(--ink)" stroke-width="3"/>
+<text class="n" x="3030" y="174" text-anchor="middle">71</text></g>
+<line x1="3070" y1="124" x2="3070" y2="176" stroke="var(--ink)" stroke-width="2"/>
+<text class="n" x="3070" y="118" text-anchor="middle">today</text>
+<path d="M3070 150 C 3150 150, 3160 5, 3240 5" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0026 Validate and explain the model</title><circle cx="3240" cy="5" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
+<text class="f" x="3256" y="9"><tspan class="n m">26</tspan>  Validate and explain the model</text></g>
+<path d="M3070 150 C 3150 150, 3160 34, 3240 34" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0027 Proposal format v2</title><circle cx="3240" cy="34" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="38"><tspan class="n m">27</tspan>  Proposal format v2</text></g>
+<path d="M3070 150 C 3150 150, 3160 63, 3240 63" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0028 Spec and test sweep</title><circle cx="3240" cy="63" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="67"><tspan class="n m">28</tspan>  Spec and test sweep</text></g>
+<path d="M3070 150 C 3150 150, 3160 92, 3240 92" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0029 Publishing and accounts</title><circle cx="3240" cy="92" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="96"><tspan class="n m">29</tspan>  Publishing and accounts</text></g>
+<path d="M3070 150 C 3150 150, 3160 121, 3240 121" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0030 Discussion, forks and compare</title><circle cx="3240" cy="121" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
+<text class="f" x="3256" y="125"><tspan class="n m">30</tspan>  Discussion, forks and compare</text></g>
+<path d="M3070 150 C 3150 150, 3160 150, 3240 150" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0031 A second, contrasting region</title><circle cx="3240" cy="150" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="154"><tspan class="n m">31</tspan>  A second, contrasting region</text></g>
+<path d="M3070 150 C 3150 150, 3160 179, 3240 179" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0032 Global data architecture</title><circle cx="3240" cy="179" r="7" fill="var(--node)" stroke="var(--deferred)" stroke-width="3"/>
+<text class="f" x="3256" y="183"><tspan class="n m">32</tspan>  Global data architecture</text></g>
+<path d="M3070 150 C 3150 150, 3160 208, 3240 208" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0038 Connecting Colorado at three scales</title><circle cx="3240" cy="208" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="212"><tspan class="n m">38</tspan>  Connecting Colorado at three scales</text></g>
+<path d="M3070 150 C 3150 150, 3160 237, 3240 237" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0048 Improve the Colorado statewide draft</title><circle cx="3240" cy="237" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="241"><tspan class="n m">48</tspan>  Improve the Colorado statewide draft</text></g>
+<path d="M3070 150 C 3150 150, 3160 266, 3240 266" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0049 Summit County lines along the highways</title><circle cx="3240" cy="266" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="270"><tspan class="n m">49</tspan>  Summit County lines along the highways</text></g>
+<path d="M3070 150 C 3150 150, 3160 295, 3240 295" fill="none" stroke="var(--deferred)" stroke-width="3" stroke-dasharray="7 5"/>
+<g><title>0060 Expand to the whole globe</title><circle cx="3240" cy="295" r="7" fill="var(--open-bg)" stroke="var(--open)" stroke-width="3"/>
+<text class="f" x="3256" y="299"><tspan class="n m">60</tspan>  Expand to the whole globe</text></g>
 </svg>

@@ -29,11 +29,12 @@ Out of scope:
 
 ## Stages
 
-Each stage is a release someone can use. Effort is Claude's working time; Patrick's review comes on top.
+Each stage is a release someone can use. Stage A2 comes before B because riders belong to services, so stage B's demand and calibration are built on services rather than on lines. Effort is Claude's working time; Patrick's review comes on top.
 
 | Stage | What a user gets | Main work | Effort |
 | --- | --- | --- | --- |
 | A. Rails and terrain | The whole Earth's railways on one map. Draw a line anywhere and get its route, grades, tunnels, run time and construction cost. No ridership yet | Planet railway build on GitHub Actions (WLD-002), tiles (WLD-003), elevation read from Mapterhorn (WLD-005), the app without regions (WLD-001) | 2 to 3 weeks |
+| A2. Railways and services | Railways and services drawn and costed apart: build track once, run several services over it and over existing railways, and see construction, maintenance, trains and crews separately (spec 012, Patrick, 6 December 2026) | Engine split, route finding over the railway network, proposal format with old links still opening, two drawing tools | 2 to 3 weeks |
 | B. People | Ridership and cost per trip anywhere, from a global population grid, labelled by how well calibrated the country is | Population grid (WLD-004), demand from grid zones (WLD-009), recalibration against US, Swiss and other open counts (WLD-012) | 3 to 4 weeks |
 | C. Today's services | Today's timetabled rail services as the baseline wherever an open feed exists, and "No timetable data here yet" elsewhere | Global feed build (WLD-006), baselines worked out in the build (WLD-010) | 3 to 4 weeks |
 | D. Continental scale | Fast scoring in dense networks such as Europe and Japan | Profiling, baselines per tile, possibly WebAssembly (decision 0032) | 2 to 3 weeks |
