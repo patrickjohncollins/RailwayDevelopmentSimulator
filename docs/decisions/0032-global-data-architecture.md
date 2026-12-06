@@ -22,7 +22,7 @@ Tiled data the engine loads by area, zone-based demand from a population grid, a
 
 ## Consequences
 
-Written as a spec and plan before any of it is built.
+Written as a spec and plan before any of it is built. Superseded for data by decision 0069 (One Earth, spec 011), which builds the whole Earth from planet-wide sources from a blank slate.
 
 ## Sources
 

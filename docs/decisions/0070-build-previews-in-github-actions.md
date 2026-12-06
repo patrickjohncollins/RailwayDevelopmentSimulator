@@ -9,7 +9,7 @@ specs: 005
 prs: 
 ---
 
-# 0069 Build previews in GitHub Actions
+# 0070 Build previews in GitHub Actions
 
 ## Question
 

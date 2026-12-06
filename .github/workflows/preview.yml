@@ -1,5 +1,5 @@
 # Builds a preview of each pull request in GitHub Actions and uploads it to Cloudflare Pages (spec 005 WEB-024,
-# decision 0069). Cloudflare's own build queue runs one build at a time on the free plan, so one stuck build there
+# decision 0070). Cloudflare's own build queue runs one build at a time on the free plan, so one stuck build there
 # held up every preview and production; an upload from here uses no Cloudflare build slot.
 #
 # Secrets (Settings → Secrets and variables → Actions):
