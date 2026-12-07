@@ -37,3 +37,22 @@ export function terrainTiles(setting: string | undefined, localPmtiles: string):
 
 /** The terrain setting the build was given in VITE_TERRAIN_SOURCE, if any. */
 export const TERRAIN_SOURCE: string | undefined = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_TERRAIN_SOURCE;
+
+type BaseLayer = { id: string; layout?: Record<string, unknown>; minzoom?: number };
+const ICON_KEYS = ['icon-image', 'icon-size', 'icon-padding'];
+
+/**
+ * WEB-002: the basemap layers to draw. Layers with symbols are dropped, since no sprite is loaded. On the Earth
+ * (WLD-016) the town and city names are kept as text alone, since it has no towns of its own until stage B;
+ * the region site draws its own towns, so it leaves them out.
+ */
+export function baseLayers<L extends BaseLayer>(all: L[], world: boolean): L[] {
+  return all.flatMap((l) => {
+    if (!l.layout || !('icon-image' in l.layout)) return [l];
+    if (!world || l.id !== 'places_locality') return [];
+    return [{ ...l, layout: Object.fromEntries(Object.entries(l.layout).filter(([k]) => !ICON_KEYS.includes(k))) }];
+  });
+}
+
+/** WLD-003, WLD-016: on the Earth, the zoom from which the map draws each kind of railway, matching the release's tiles (placeholders). */
+export const WORLD_RAIL_MINZOOM: Record<string, number> = { branch: 7, heritage: 8, disused: 8, urban: 9 };

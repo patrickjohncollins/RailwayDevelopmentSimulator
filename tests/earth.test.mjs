@@ -106,3 +106,16 @@ test('WLD-016 a proposal opened on the Earth is fitted to its lines', () => {
   const one = W.proposalBounds([{ st: [{ lon: 1, lat: 2 }] }]);
   assert.deepEqual(one, [0.99, 1.99, 1.01, 2.01]);
 });
+
+test('WLD-016 the Earth keeps the base map town names as text, and the region site leaves them out', async () => {
+  const { baseLayers } = await import('../apps/web/src/lib/basemap.ts');
+  const all = [
+    { id: 'water' },
+    { id: 'places_locality', layout: { 'icon-image': 'townspot', 'icon-size': 0.7, 'text-field': 'n', 'text-font': ['Noto Sans Regular'] } },
+    { id: 'pois', layout: { 'icon-image': 'x', 'text-field': 'p' } },
+  ];
+  const world = baseLayers(all, true);
+  assert.deepEqual(world.map((l) => l.id), ['water', 'places_locality']);
+  assert.deepEqual(Object.keys(world[1].layout), ['text-field', 'text-font']);
+  assert.deepEqual(baseLayers(all, false).map((l) => l.id), ['water']);
+});
