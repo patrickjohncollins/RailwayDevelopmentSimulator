@@ -6,7 +6,7 @@ phase: play
 source: chat
 requirements: SIM-006, SIM-008, SIM-015, SHR-001, UI-011
 specs: 001, 003, 008, 011, 012
-prs: 
+prs: 114
 size: large, its own stage
 ---
 
@@ -36,7 +36,7 @@ A proposal is a list of lines, and each line is both its track and its trains: i
 
 ## Consequences
 
-Spec 012 holds the requirements (NET-001 to NET-013), Draft until Patrick accepts them; no code changes until then. When built, SIM-008's capital line, SIM-015's lifetime cost and SHR-001's format change with it, and older share codes open as one railway and one service per line. Stage A2 adds 2 to 3 weeks before stage B. All new costs are placeholders.
+Spec 012 holds the requirements (NET-001 to NET-013), accepted by Patrick on 7 December 2026. When built, SIM-008's capital line, SIM-015's lifetime cost and SHR-001's format change with it, and older share codes open as one railway and one service per line. Stage A2 adds 2 to 3 weeks before stage B. All new costs are placeholders.
 
 ## Sources
 
