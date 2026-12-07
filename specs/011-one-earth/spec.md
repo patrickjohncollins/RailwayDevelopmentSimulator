@@ -68,13 +68,14 @@ Check by the build's summary: both checksums match, and the counts of railway wa
 Status: Implemented · Verification: test
 
 The release SHALL be one set of files for the Earth:
-- `rail.pmtiles`: railways and stations as vector tiles, zoom 2 to 14, for the map, in the layers `rail` and `stations` as today (WEB-005, WEB-006). Sidings and yards SHALL appear only from zoom 12, so the file stays under GitHub's 1.9 GB limit per release file (DATA-019);
+- `rail.pmtiles`: railways and stations as vector tiles, zoom 2 to 14, for the map, in the layers `rail` and `stations` as today (WEB-005, WEB-006). Each railway SHALL first appear at the zoom its kind allows: main lines from zoom 2, lines under construction from 6, branch lines from 7, heritage and disused lines from 8, urban rail and funiculars and cable cars from 9, abandoned, razed and proposed lines, platforms and other kinds from 11, and sidings and yards from 12 (placeholders), so the file stays under GitHub's 1.9 GB limit per release file (DATA-019) and tiles zoomed out stay under tippecanoe's tile size limit without dropping pieces of main lines. A main line SHALL be drawn whole at every zoom, with no pieces dropped to fit a tile;
 - `tiles.pmtiles`: the engine tiles, one PMTiles archive of gzip-compressed JSON tiles at zoom 8 of the Web Mercator tile grid, so a tile is about 156 km across at the equator and 107 km at 47°N (a placeholder). Each tile holds what the engine needs there: in stage A its railways (simplified to 50 m, as DATA-012) and its stations, and later its population cells (WLD-004) and services (WLD-006). A railway goes into every tile that one of its segments touches, split into one piece per run of consecutive segments in that tile, so a segment that crosses an edge is in both tiles. Duplicates on a tile edge are harmless, since corridor reuse takes the best railway near a point (SIM-003), and WLD-008's join removes them by id and position;
 - `world.json`: the release date, the data date of every source, the tile zoom and the number of engine tiles, and, once later stages add them, countries with their currencies (WLD-013) and where each kind of data exists (WLD-001).
 
 Acceptance:
 - A railway crossing a tile edge appears in both tiles, and together its pieces hold every one of its points.
 - A station lies in exactly one tile.
+- A branch line is absent from the map's tiles below zoom 7, and a main line is present from zoom 2.
 
 Every id SHALL be unique on Earth: an OpenStreetMap type and id where one exists (`w123456`), and otherwise the source and its id (`ghsl-<cell>`, `gtfs-<feed>-<trip>`).
 
@@ -166,6 +167,7 @@ Status: Accepted · Verification: test
 
 The One Earth app SHALL be the site's home page, `railsimulator.pages.dev` (`index.html`), as Patrick asked on 6 December 2026. Until stage B brings riders to the whole Earth, the region site SHALL stay, unchanged, at `/regions` (`regions.html`), built with the home page, so the ridership figures that stage B must match (WLD-012) stay visible. Nothing on the home page SHALL link to it, and an older link that names a region (`?region=<id>`) SHALL open it, keeping the rest of the address. The home page SHALL set itself apart before the app loads, then read the world release (WLD-003) from `data/world/`, which the data route SHALL serve from the R2 prefix named under `world` in `apps/web/data-release.json`. Pruning (WEB-027) SHALL keep that prefix. The home page SHALL:
 - open on the whole Earth, zoomable out to zoom 1, with no region picker or region name, and with "Railway Development Simulator" alone as its title (WLD-001);
+- show the base map's own place names (countries, regions, cities, towns and villages) as text without symbols, since it has no towns of its own until stage B;
 - open a proposal that has stations, from a shared link or from the browser's storage, fitted to its stations and bends with a margin of a tenth of their extent, at zoom 12 at most, instead of on the whole Earth;
 - load the engine tiles within 5 km of every line's path (SIM-041's widest corridor distance, plus a margin), so corridor reuse and following railways work anywhere (WLD-008);
 - load Mapterhorn tiles at zoom 8 along every line, and at zoom 12 up to 200 tiles (a placeholder, about 100 MB), and read grades from the most detailed tile it holds (WLD-005);

@@ -49,7 +49,10 @@ export function splitByTile(points, z = TILE_ZOOM) {
 
 const AERIAL_PASSENGER = new Set(['cable_car', 'gondola', 'mixed_lift']);
 const RAIL_PROPS = ['railway', 'aerialway', 'usage', 'service', 'name', 'operator', 'gauge', 'electrified', 'maxspeed', 'ref', 'tunnel', 'bridge'];
-const SIDING_MINZOOM = 12; // WLD-003: sidings and yards only from zoom 12
+/** WLD-003: the zoom each kind of railway first appears at on the map (placeholders); main lines from the map's lowest zoom. */
+export const MAP_MINZOOM = { main: 2, construction: 6, branch: 7, heritage: 8, disused: 8, urban: 9, cable: 9, siding: 12 };
+const OTHER_MINZOOM = 11; // WLD-003: abandoned, razed, proposed, platforms and other kinds
+export const mapMinzoom = (kind) => MAP_MINZOOM[kind] ?? OTHER_MINZOOM;
 const r5 = (n) => Math.round(n * 1e5) / 1e5;
 
 function pointOf(g) {
@@ -96,7 +99,8 @@ export function createWorld() {
       const props = { kind: kind || t.railway };
       for (const k of RAIL_PROPS) if (t[k] != null) props[k] = t[k];
       counts.mapLines++;
-      const rail = { type: 'Feature', geometry: g, properties: props, ...(kind === 'siding' ? { tippecanoe: { minzoom: SIDING_MINZOOM } } : {}) };
+      const minzoom = mapMinzoom(props.kind);
+      const rail = { type: 'Feature', geometry: g, properties: props, ...(minzoom > 2 ? { tippecanoe: { minzoom } } : {}) }; // WLD-003
       if (!kind || kind === 'siding') return { rail };
       for (const line of g.type === 'LineString' ? [g.coordinates] : g.coordinates) {
         const p = simplify(line, 50).map(([x, y]) => [r5(x), r5(y)]);

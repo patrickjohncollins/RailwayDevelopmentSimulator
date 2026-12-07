@@ -7,8 +7,8 @@ const PROTOMAPS_ATTRIBUTION = '<a href="https://protomaps.com" target="_blank" r
 
 import { TOWN_RADIUS } from './lib/declutter.ts';
 import { RAIL_COLORS, mapColors, railColors, townColors, type RailColors } from './lib/colors.ts';
-import { DATA_DIR } from './lib/dataFiles.ts';
-import { basemapUrl, PROTOMAPS_KEY, terrainTiles, TERRAIN_SOURCE } from './lib/basemap.ts';
+import { DATA_DIR, WORLD } from './lib/dataFiles.ts';
+import { basemapUrl, baseLayers, PROTOMAPS_KEY, terrainTiles, TERRAIN_SOURCE, WORLD_RAIL_MINZOOM } from './lib/basemap.ts';
 export { RAIL_COLORS };
 
 /** WEB-017, UI-022: population spike colours for the light or dark map. */
@@ -20,8 +20,10 @@ const kind = (...k: string[]): ExpressionSpecification => ['all', ['!', tunnel],
 const width = (z6: number, z14: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 6, z6, 14, z14];
 
 function railLayers(RAIL_COLORS: RailColors, dark: boolean): LayerSpecification[] {
+  // WLD-003, WLD-016: on the Earth, branch, heritage, disused and urban lines wait for the zoom their tiles start at
+  const later = (id: string, minzoom: number) => (WORLD ? Math.max(minzoom, WORLD_RAIL_MINZOOM[id.replace('rail-', '')] ?? 0) : minzoom);
   const line = (id: string, filter: ExpressionSpecification, paint: Record<string, unknown>, minzoom = 0): LayerSpecification =>
-    ({ id, type: 'line', source: 'rail', 'source-layer': 'rail', minzoom, filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint } as LayerSpecification);
+    ({ id, type: 'line', source: 'rail', 'source-layer': 'rail', minzoom: later(id, minzoom), filter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint } as LayerSpecification);
   return [
     line('rail-abandoned', kind('abandoned'), { 'line-color': RAIL_COLORS.abandoned, 'line-width': width(0.8, 1.6), 'line-opacity': 0.55, 'line-dasharray': [0.5, 2.5] }, 9),
     // SVC-014: lines being built in OSM, from zoom 6. Proposed lines (railway=proposed) are not drawn (decision 0056).
@@ -82,7 +84,7 @@ export const asset = (path: string) => new URL(path, document.baseURI).href;
 /** WEB-002; UI-022: the light or dark basemap and overlays. MapView applies a new theme's paint in place when the theme changes. */
 export function buildStyle(dark = false): StyleSpecification {
   const C = railColors(dark), T = townColors(dark), M = mapColors(dark), S = spikeColors(dark);
-  const base = layers('protomaps', namedFlavor(dark ? 'dark' : 'light'), { lang: 'en' }).filter((l) => !('layout' in l && l.layout && 'icon-image' in l.layout));
+  const base = baseLayers(layers('protomaps', namedFlavor(dark ? 'dark' : 'light'), { lang: 'en' }), WORLD); // WEB-002, WLD-016
   return {
     version: 8,
     sky: skyFor(dark), // UI-022
