@@ -42,6 +42,16 @@ export function readServices(x: unknown, region: ServiceLookup): ServicesFile {
   return { region: String(f.region ?? ''), built: String(f.built ?? ''), feeds: Array.isArray(f.feeds) ? f.feeds : [], lines, projects };
 }
 
+/** WLD-017: the station names and positions of the Earth's services, from OpenStreetMap (ODbL), by id. */
+export interface WorldStations { stations: Record<string, [name: string, lon: number, lat: number]> }
+
+/** WLD-017: the Earth's services, with stations joined from stations.json; either file missing gives no services (SVC-006). */
+export function readWorldServices(services: unknown, stations: unknown): ServicesFile {
+  const st = (stations as Partial<WorldStations> | null)?.stations;
+  if (!st) return EMPTY_SERVICES;
+  return readServices(services, { stations: Object.entries(st).map(([id, [name, lon, lat]]) => ({ id, name, lon, lat })), places: [] });
+}
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** SVC-007: the map's attribution for today's services: each agency's label, linked to its terms, and that it is unofficial. */

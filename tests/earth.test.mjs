@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import * as W from '../apps/web/src/lib/world.ts';
 import { tileOf as buildTileOf } from '../data/scripts/world-rail.mjs';
 import { releaseTarget, servedPrefixes } from '../apps/web/src/lib/release.ts';
+import { worldServices } from '../data/scripts/world-services.mjs';
+import { readWorldServices, EMPTY_SERVICES } from '../apps/web/src/lib/services.ts';
 import { analyzeLine, elevationAt } from '../packages/engine/src/index.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,4 +120,43 @@ test('WLD-016 the Earth keeps the base map town names as text, and the region si
   assert.deepEqual(world.map((l) => l.id), ['water', 'places_locality']);
   assert.deepEqual(Object.keys(world[1].layout), ['text-field', 'text-font']);
   assert.deepEqual(baseLayers(all, false).map((l) => l.id), ['water']);
+});
+
+const publicServices = (f) => JSON.parse(readFileSync(join(root, 'apps/web/public/services', f), 'utf8'));
+
+test("WLD-017 every one of the Earth's services is drawn, with none by bus and no OpenStreetMap data among the timetables", () => {
+  const raw = publicServices('services.json'), st = publicServices('stations.json');
+  assert.equal(st.license, 'ODbL-1.0');
+  const s = readWorldServices(raw, st);
+  assert.ok(raw.lines.length > 0);
+  assert.equal(s.lines.length, raw.lines.length);
+  const feeds = new Set(s.feeds.map((f) => f.id));
+  for (const l of s.lines) {
+    assert.notEqual(l.mode, 'bus');
+    assert.ok(feeds.has(l.feed), l.name);
+    for (const p of l.st) assert.ok(p.name && Number.isFinite(p.lon) && Number.isFinite(p.lat), l.name);
+  }
+  for (const l of raw.lines) for (const p of l.st) if (st.stations[p.id]) assert.deepEqual(Object.keys(p), ['id']);
+  for (const f of s.feeds) assert.ok(f.label && f.terms);
+  assert.deepEqual(readWorldServices(null, st), EMPTY_SERVICES);
+  assert.deepEqual(readWorldServices(raw, null), EMPTY_SERVICES);
+});
+
+test('WLD-017 joining releases leaves out buses, lines with an unknown station and projects not running today', () => {
+  const line = (name, mode, ids) => ({ name, mode, hw: 30, hours: 10, feed: mode === 'bus' ? 'b' : 'r', base: { hw: 30, hours: 10 }, st: ids.map((id) => ({ id })) });
+  const project = (name, status) => ({ name, status, mode: 'tram', st: [{ name: 'P', lon: 1, lat: 1 }, { name: 'Q', lon: 2, lat: 1 }] });
+  const services = { built: '2026-12-01', feeds: [{ id: 'r', lines: 2 }, { id: 'b', lines: 1 }], projects: [project('Now', 'existing'), project('Later', 'proposed')],
+    lines: [line('Good', 'reg', ['n1', 'n2']), line('Lost', 'reg', ['n1', 'n9']), line('Bus', 'bus', ['n1', 'n3'])] };
+  const region = { osmDate: '2026-12-01', stations: [1, 2, 3].map((i) => ({ id: `n${i}`, name: `S${i}`, lon: i, lat: 0 })) };
+  const w = worldServices([{ services, region }]);
+  assert.deepEqual(w.services.lines.map((l) => l.name), ['Good']);
+  assert.deepEqual(w.services.feeds, [{ id: 'r', lines: 1 }]);
+  assert.deepEqual(w.services.projects.map((p) => p.name), ['Now']);
+  assert.deepEqual(w.stations.stations, { n1: ['S1', 1, 0], n2: ['S2', 2, 0] });
+  assert.throws(() => worldServices([{ services, region }, { services, region }]), /two inputs/);
+});
+
+test("WLD-017 the control for today's services is never ticked while it is disabled", () => {
+  const app = readFileSync(join(root, 'apps/web/src/App.tsx'), 'utf8');
+  assert.match(app, /checked=\{existingOn && services\.lines\.length > 0\}.*disabled=\{!services\.lines\.length\}/);
 });

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { PMTiles } from 'pmtiles';
 import type { Line } from '@rds/engine';
 import { asset } from './mapStyle.ts';
-import { WORLD_DIR } from './lib/dataFiles.ts';
+import { WORLD_DIR, WORLD_SERVICES_DIR } from './lib/dataFiles.ts';
+import { EMPTY_SERVICES, readWorldServices, type ServicesFile } from './lib/services.ts';
 import type { LoadedRegion } from './lib/region.ts';
 import {
   COARSE_TERRAIN_ZOOM, MAX_TERRAIN_TILES, RAIL_REACH_KM, TERRAIN_ZOOM, TILE_ZOOM,
@@ -24,8 +25,9 @@ async function terrainTile(z: number, x: number, y: number): Promise<TerrainTile
   return decodeTerrarium(g.getImageData(0, 0, img.width, img.height).data, img.width);
 }
 
-export function WorldRoot({ render }: { render: (region: LoadedRegion, onLines: (lines: Line[]) => void) => ReactNode }) {
+export function WorldRoot({ render }: { render: (region: LoadedRegion, services: ServicesFile, onLines: (lines: Line[]) => void) => ReactNode }) {
   const [world, setWorld] = useState<WorldFile | null>(null);
+  const [services, setServices] = useState<ServicesFile>(EMPTY_SERVICES);
   const [error, setError] = useState('');
   const archive = useRef<PMTiles | null>(null);
   const tiles = useRef(new Map<string, EngineTile | null>()); // null: requested, or empty
@@ -41,6 +43,14 @@ export function WorldRoot({ render }: { render: (region: LoadedRegion, onLines: 
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<WorldFile>; })
       .then((w) => { archive.current = new PMTiles(asset(WORLD_DIR + w.tiles.file)); setWorld(w); })
       .catch((e) => setError(`The world data could not be loaded (${e.message}). It is published by the "Build world data" workflow.`));
+  }, []);
+
+  // WLD-017: optional, as SVC-006; without them the map has no services and the control says so.
+  useEffect(() => {
+    const get = (f: string) => fetch(asset(WORLD_SERVICES_DIR + f)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+    Promise.all([get('services.json'), get('stations.json')])
+      .then(([s, st]) => setServices(readWorldServices(s, st)))
+      .catch((e) => console.info('No services for today:', e.message));
   }, []);
 
   // WLD-008: load every engine tile and terrain tile the lines need; tiles already held or requested are skipped.
@@ -82,5 +92,5 @@ export function WorldRoot({ render }: { render: (region: LoadedRegion, onLines: 
 
   if (error) return <div className="loading" role="alert">{error}</div>;
   if (!region) return <div className="loading">Loading the map…</div>;
-  return <>{render(region, onLines)}</>;
+  return <>{render(region, services, onLines)}</>;
 }

@@ -182,6 +182,19 @@ Acceptance:
 - `index.html` is the Earth, and `regions.html` the region site.
 - A shared link to a line from Zürich to Chur opens on that line, not on the whole Earth.
 
+### WLD-017 Today's services on the Earth until the global build
+Status: Implemented · Verification: test
+
+Until the global timetable build (WLD-006) replaces it, the home page SHALL show the timetabled rail services already derived for the published releases (SVC-005), joined into one set for the Earth by `data/scripts/world-services.mjs` and served with the site from `apps/web/public/services/`:
+- `services.json`: every line but bus routes (as WLD-006), its feed with label and terms (SVC-007), and hand-entered lines running today (SVC-021), with matched stations by id only (SVC-017);
+- `stations.json`: the names and positions of those stations, from OpenStreetMap under the ODbL, kept apart from the timetables. A line with a station that has none SHALL be left out.
+
+They SHALL be drawn, clicked and credited as in SVC-010 and SVC-007, on by default. The control SHALL name the feeds they come from, say that some lines stop at the edge of the area built so far, and say there is no timetable data yet everywhere else (WLD-001). On a phone the map's attribution SHALL start collapsed behind its button while services are drawn, so the list of agencies does not cover the map. They SHALL NOT enter a proposal's results until stage B, since the Earth has no riders yet, and the page SHALL say so. The OpenStreetMap railways SHALL keep their full strength on the Earth (UI-018), since most of it has no services drawn. On any page, when no services are loaded, the control SHALL be unticked and disabled, with a note, never ticked and disabled.
+
+Acceptance:
+- `services.json` holds no bus line and no name or position of a matched station, and every line in it is drawn.
+- With either file missing, the app runs with no services.
+
 ## Open questions
 
 - The tile zoom of WLD-003, and the 150 km baseline radius of WLD-008.
