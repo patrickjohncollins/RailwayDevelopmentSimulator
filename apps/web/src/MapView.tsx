@@ -485,9 +485,10 @@ export function MapView(props: Props) {
     (map.getSource('overlays') as GeoJSONSource | undefined)?.setData(overlayFeatures(live.current.overlays) as never); // UI-024
     map.setLayoutProperty('rail-construction', 'visibility', planned ? 'visible' : 'none'); // SVC-014
     // UI-018: while today's services are drawn, OpenStreetMap railways step back so the services read above them.
+    // WLD-017: not on the Earth, where most railways have no services drawn over them.
     for (const id of RAIL_LAYERS) {
       if (!osmOpacity.current.has(id)) osmOpacity.current.set(id, (map.getPaintProperty(id, 'line-opacity') as number | undefined) ?? 1);
-      map.setPaintProperty(id, 'line-opacity', osmOpacity.current.get(id)! * (existing.length ? OSM_DIMMED : 1));
+      map.setPaintProperty(id, 'line-opacity', osmOpacity.current.get(id)! * (existing.length && !WORLD ? OSM_DIMMED : 1));
     }
   }
   useEffect(drawServices, [props.existing, props.projects, props.planned, props.servicesOn, props.overlays]);
@@ -500,6 +501,11 @@ export function MapView(props: Props) {
     map.removeControl(attrRef.current);
     attrRef.current = new maplibregl.AttributionControl({ compact: compactAttribution(), ...(servicesCredit ? { customAttribution: servicesCredit } : {}) });
     map.addControl(attrRef.current);
+    // WLD-017: the Earth's list of agencies would cover a phone's map, so it starts behind the control's (i) button.
+    if (WORLD && servicesCredit && compactAttribution()) {
+      const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+      el?.classList.remove('maplibregl-compact-show'); el?.removeAttribute('open');
+    }
   }, [servicesCredit]);
 
   // WEB-017: clusters are rebuilt at the current zoom so they keep their screen size.

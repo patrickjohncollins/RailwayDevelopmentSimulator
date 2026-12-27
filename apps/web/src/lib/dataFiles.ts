@@ -34,6 +34,8 @@ export function outsideRegion(lines: Line[], bbox: [number, number, number, numb
 export const WORLD: boolean = typeof window !== 'undefined' && (window as { RDS_WORLD?: boolean }).RDS_WORLD === true;
 /** WLD-003: the folder the world release's files are served from. */
 export const WORLD_DIR = 'data/world/';
+/** WLD-017: today's services on the Earth, built into the site from apps/web/public/services until WLD-006. */
+export const WORLD_SERVICES_DIR = 'services/';
 
 /** The region this page shows (WEB-029), chosen once when the app loads. */
 export const REGION_ID: string = pickRegion(typeof location === 'undefined' ? '' : location.search);

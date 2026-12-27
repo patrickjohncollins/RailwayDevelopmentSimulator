@@ -13,7 +13,7 @@ export type ScoreReply =
   | { id: number; error: string };
 
 /** The region without its terrain function, ready to post to the worker. */
-// WLD-005: a terrain sampler holds functions, which cannot be posted; the world page has no services, so it never uses the worker (WEB-031).
+// WLD-005: a terrain sampler holds functions, which cannot be posted; the world page draws today's services but does not score them (WLD-017), so it never uses the worker (WEB-031).
 export const regionMessage = (r: LoadedRegion): RegionMessage => {
   const { terrain: _t, elevation, ...rest } = r;
   return { ...rest, elevation: elevation && !('at' in elevation) ? elevation : undefined };
